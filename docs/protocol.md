@@ -1,6 +1,6 @@
 # Datanexis Protocol
 
-**Version:** 0.1 (draft for supervisor review)
+**Version:** 0.2 (draft: deep learning models added)
 **Status:** Definitions below are fixed BEFORE any model is trained. Items marked `[DECISION]` must be confirmed, then this file is frozen and any later change is logged in the Change Log at the bottom.
 
 Principle: Python calculates every number. Text (template or optional local LLM) only explains a validated payload.
@@ -141,8 +141,27 @@ Using confirmed pivots only:
 - Rows without a complete future window are dropped.
 - Features at time `t` use only candles closed at or before `t`.
 - **Metrics:** balanced accuracy (primary), ROC-AUC, log loss, Brier score, F1. Always reported next to the base-rate and persistence baselines.
-- Models compared: base-rate, persistence, logistic regression, analog k-NN, LightGBM or XGBoost. One model family is chosen for TreeSHAP before the test period is touched.
+- Models compared: base-rate, persistence, logistic regression, analog k-NN, LightGBM or XGBoost, and the deep learning models in Section 9b (GRU and LSTM; small Transformer as a stretch goal). One tree model is chosen for TreeSHAP before the test period is touched.
 - A result where ML does not beat the baselines is reported as a valid result.
+
+---
+
+## 9b. Deep learning models
+
+- **Models:** GRU and LSTM (core). Small Transformer encoder (stretch, only after GRU and LSTM are finished).
+- **Input:** the last `W = 48` closed 1h candles ending at time `t`. `[DECISION]` Window sizes {24, 48, 96} are tried during tuning.
+- **Features per step** `[DECISION]`: log return, (high - low) / close, body ratio, RSI(14), (close - EMA20) / ATR, (close - EMA50) / ATR, ATR / close, Bollinger %B, change in log volume.
+- **Gaps:** any window that contains a data gap is dropped.
+- **Label, splits and purge gap:** identical to Sections 9 and 10, so all models are compared fairly.
+- **Scaling:** fitted on the training period only.
+- **Training:** Adam optimiser, learning rate 1e-3, batch size 128, maximum 50 epochs, early stopping with patience 5 on validation log loss, gradient clipping at 1.0. Class-weighted loss only if the classes are more imbalanced than 55/45.
+- **Tuning (validation set only):** the search space is fixed before running: window {24, 48, 96}, hidden size {32, 64}, layers {1, 2}, dropout {0.1, 0.3}, learning rate {1e-3, 3e-4}. Maximum 12 trials per model. Every trial is logged in `ml/results/tuning_log.csv`.
+- **Seeds:** each final deep model is trained with 5 seeds; results are reported as mean and standard deviation.
+- **Hardware:** laptop CPU or free Colab GPU. Hardware choice must not change the protocol.
+- **Explanations:** TreeSHAP for the tree model. Permutation importance (and integrated gradients if time allows) for the deep models.
+- **Calibration:** reliability curves and Brier score for every model. Any calibrator is fitted on validation data only.
+- **Ablation:** models are retrained with feature groups (indicators only; + candle geometry; + market structure and zones; everything) to show which groups help.
+- **Uncertainty:** results include bootstrap 95% confidence intervals on the test set so small differences are not over-claimed.
 
 ---
 
@@ -196,3 +215,4 @@ Using confirmed pivots only:
 | Date | Version | Change | Reason |
 | --- | --- | --- | --- |
 | 2026-11-29 | 0.1 | First draft | Created before feature engineering |
+| 2026-11-29 | 0.2 | Added Section 9b (GRU, LSTM, optional Transformer, tuning, seeds, calibration, ablation) | Deep learning made a core part of the project, declared before any training |
