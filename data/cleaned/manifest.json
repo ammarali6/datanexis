@@ -3,9 +3,2844 @@
   "source_exchange": "binance",
   "files": [
     {
+      "path": "BTCUSDT/15m/2021-01.parquet",
+      "row_count": 2976,
+      "sha256": "ca7cd95c45e46618bbbbc722dba21ab422edfc5a64a79a7631fe5118b85b06a0"
+    },
+    {
+      "path": "BTCUSDT/15m/2021-02.parquet",
+      "row_count": 2683,
+      "sha256": "2f2fc871ee88781f2e4060cfe1838aea2bd5430acfa1eff0cc61dcea43426f55"
+    },
+    {
+      "path": "BTCUSDT/15m/2021-03.parquet",
+      "row_count": 2970,
+      "sha256": "100ccc3b6acaed5d898e2e1d2b2e5cd261ad499bf904b1b06fd12578b53ba471"
+    },
+    {
+      "path": "BTCUSDT/15m/2021-04.parquet",
+      "row_count": 2852,
+      "sha256": "5d184150092c03fe3e8b9a18a65b57d799febf81a53fc5e829c49603a1b2758a"
+    },
+    {
+      "path": "BTCUSDT/15m/2021-05.parquet",
+      "row_count": 2976,
+      "sha256": "df090703f4173b14afa8cc7a60428dadc6df771902cd043018fe3f3ee269af5a"
+    },
+    {
+      "path": "BTCUSDT/15m/2021-06.parquet",
+      "row_count": 2880,
+      "sha256": "ea4539aff37369a20c5b37fffb03f1fe439eaa3d02448c244de7b09fa2f06698"
+    },
+    {
+      "path": "BTCUSDT/15m/2021-07.parquet",
+      "row_count": 2976,
+      "sha256": "c8a4711814a779b41cdd2f716d0106bfa8512b207e79dd3f39ed6861ef2e483a"
+    },
+    {
+      "path": "BTCUSDT/15m/2021-08.parquet",
+      "row_count": 2958,
+      "sha256": "84798aabf4d62a4b817ed37d99a8e292dd5bf14a9c32bb277fe718da523fe458"
+    },
+    {
+      "path": "BTCUSDT/15m/2021-09.parquet",
+      "row_count": 2872,
+      "sha256": "026f677f9bf56a83cd550f2cc18a95db28a2ac7925b43dd71c9d192b01ee6263"
+    },
+    {
+      "path": "BTCUSDT/15m/2021-10.parquet",
+      "row_count": 2976,
+      "sha256": "71b69b6aa9381c6b2cad44f4c539fbaaedb7d658407ec87bb83d9fc864dcf713"
+    },
+    {
+      "path": "BTCUSDT/15m/2021-11.parquet",
+      "row_count": 2880,
+      "sha256": "275f879a62e1197adfed0b12d75a9bce4aaf36559c2df3bfccd44234d04d3872"
+    },
+    {
+      "path": "BTCUSDT/15m/2021-12.parquet",
+      "row_count": 2976,
+      "sha256": "835f0a7d1611592022aceae2b654acc630e13445bdc46f7fd6977824280c00e9"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-01.parquet",
+      "row_count": 2976,
+      "sha256": "d6756e32b52bcf395e4b0c086c2947e143255597aae863b23dfc445e0d42d057"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-02.parquet",
+      "row_count": 2688,
+      "sha256": "7e921c45d954f7093942b7ecf1bd86abb134ca3c5bbead41f442618f09ceae42"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-03.parquet",
+      "row_count": 2976,
+      "sha256": "2909cb2221f235a94f0c60c871b2d3d09a9f4821d07b1fd8b74a1730ce7d40cb"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-04.parquet",
+      "row_count": 2880,
+      "sha256": "dec5a7e460a57452de1242bef0610c302c04c058ac79d1b5129a582946c26219"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-05.parquet",
+      "row_count": 2976,
+      "sha256": "5be238a512cc0265b5554e6bb720b7eb1e6ba20e32a0361648a9ca0d0472f2a6"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-06.parquet",
+      "row_count": 2880,
+      "sha256": "c70d805b8f85e203994a2db45656536a2b34b5f501169ac933f8303c75146bb8"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-07.parquet",
+      "row_count": 2976,
+      "sha256": "0de7e6fbb1cc5af856afed9c31cb207ce63e3559774a50d50554b2fd33b5cc19"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-08.parquet",
+      "row_count": 2976,
+      "sha256": "5b6ed6dadb9ad1197c010061a9975b153a29c30cba137a3e344906b3f8e0eba9"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-09.parquet",
+      "row_count": 2880,
+      "sha256": "6de53c4d0fcb4ca755f3d7aa222fbb997e512533d6748bcbf666240dd3d76436"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-10.parquet",
+      "row_count": 2976,
+      "sha256": "2b3ff16d9bbf65bd728fb9230870a8d790efa5c625bcae0b38ba609991ff2f8d"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-11.parquet",
+      "row_count": 2880,
+      "sha256": "c3856dcb34db971d581b018db74418e143f0d00e20f9f67ea6984dd5aa6ed99e"
+    },
+    {
+      "path": "BTCUSDT/15m/2022-12.parquet",
+      "row_count": 2976,
+      "sha256": "94b0aea583b96c18af25a6d1875bbafb2e632e8a85f06d7481e718f5793fdda2"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-01.parquet",
+      "row_count": 2976,
+      "sha256": "e70b790271202ceb30efd6d47c23c4990b16c703e68e569f7e997e80276e6374"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-02.parquet",
+      "row_count": 2688,
+      "sha256": "03ed1e2b74e3cc1d6e28f91b67f3ca7bd11a3f7d46e023beacc82d7be435cfe0"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-03.parquet",
+      "row_count": 2971,
+      "sha256": "f890b40cc351772581087617d8a09f13b9479385ddf9eef7ce7b3af37590a36a"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-04.parquet",
+      "row_count": 2880,
+      "sha256": "7a9d3579ff81c42e13fca6c63b6da008196035027cc16cb8acf00e66f6b36054"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-05.parquet",
+      "row_count": 2976,
+      "sha256": "d9956c0bd2f84fab3df919cfbf24672dae2ddd14d6891dd6ee0e6807bce04c5f"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-06.parquet",
+      "row_count": 2880,
+      "sha256": "ccf8df0885003eb2ce051c5f24bf5d0213c3d46500bb91176dc9500fda89bb7b"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-07.parquet",
+      "row_count": 2976,
+      "sha256": "77e98925747a213e92eba432451bccd13aecda70a5a226b1e8e3c5fb5f8e38ee"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-08.parquet",
+      "row_count": 2976,
+      "sha256": "d1396c34ca0c65274a21d37635bc114c5b9725b214c5ca42b419dd525d4becf3"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-09.parquet",
+      "row_count": 2880,
+      "sha256": "c34c686a1f830251135614d67c7abc8a8f96dcccc460fded4e03690b1965a9a9"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-10.parquet",
+      "row_count": 2976,
+      "sha256": "5c9074f55e355613db12143f63bd73f54ff52cc5477c119db2c558edb7d2e494"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-11.parquet",
+      "row_count": 2880,
+      "sha256": "d7a6ec91ffc980e7a98b9f20491f842c1e9408ff7599f786bb36779d87406628"
+    },
+    {
+      "path": "BTCUSDT/15m/2023-12.parquet",
+      "row_count": 2976,
+      "sha256": "412cbdc8b254e87cd357f61ebebb703dff978905228021c66064afaf1569276e"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-01.parquet",
+      "row_count": 2976,
+      "sha256": "a873490a14a1485a173ebb2d64c3de8496b16fb30173f5280a3d2bc95ac0a45d"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-02.parquet",
+      "row_count": 2784,
+      "sha256": "e6b5a49cd3b52d9c57535797a695c88e95e08c068214040b5f4002efc20b5351"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-03.parquet",
+      "row_count": 2976,
+      "sha256": "66036f79fedd84b37ab3080af6114807dcb005fafab0c6894d2009a6e2c828a3"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-04.parquet",
+      "row_count": 2880,
+      "sha256": "a7c564fd755b1ccbc2162388d388f60cda295afeb17b938b78c1741877c5b9be"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-05.parquet",
+      "row_count": 2976,
+      "sha256": "957c681bb55225128be6e77b8bcc0cab498da8102040a6c42e21bde1a671ff46"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-06.parquet",
+      "row_count": 2880,
+      "sha256": "318ce624311899bdc49866f7d57b2c7e0392d67958ba136f6084b09a0f26c7f8"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-07.parquet",
+      "row_count": 2976,
+      "sha256": "1510c93aca2aa6def242d8e8972c6eac5038496bb2ae000d81bb1dc88b2878e0"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-08.parquet",
+      "row_count": 2976,
+      "sha256": "c4b1a3c4e0d70a86b49bc31fb9c0d72bb8b116fcdcb78c98fdc2932070a58e90"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-09.parquet",
+      "row_count": 2880,
+      "sha256": "83e209305b9a1c9ac52c654a2a8aa68d051f038d41ebf613eaed4b9ddad6d9fe"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-10.parquet",
+      "row_count": 2976,
+      "sha256": "61df2489182620880ad1add3c2de68a196ab9621aeafe1325d2b3e9419ce4995"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-11.parquet",
+      "row_count": 2880,
+      "sha256": "c768b29901dc642300faad364e5f73d2c3e8c758eaeabaf0636033576b333b69"
+    },
+    {
+      "path": "BTCUSDT/15m/2024-12.parquet",
+      "row_count": 2976,
+      "sha256": "f9eb30721f0384b598bf56cb97da1dbdce53cd13c8469999f197f1965b13ef19"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-01.parquet",
+      "row_count": 2976,
+      "sha256": "a2d2899da1a0f0208d10414215f97897cf1dbe493fb706c9f45605ca63cc213c"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-02.parquet",
+      "row_count": 2688,
+      "sha256": "c3ffb46abb23302baa53fef17cbdb16a5af940745fe147c3b92202af98711b2f"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-03.parquet",
+      "row_count": 2976,
+      "sha256": "8a3124b714c40960d02c4c208b0d3da06c2ff9eb218051ccf0d840aaa6e1ce22"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-04.parquet",
+      "row_count": 2880,
+      "sha256": "86def1a38082415bff443d7d2cae94cf387d6bd4b4163044f10a4c4ad509cab6"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-05.parquet",
+      "row_count": 2976,
+      "sha256": "f6b9831022ee665fe8ba9e42c388bffdfdabfdc30db67554b8c3dc5e86a3e2d6"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-06.parquet",
+      "row_count": 2880,
+      "sha256": "f28231177d82bc597278b5b5a9a9285902ecc08af0dd1eae4c94ca222d0c5dc1"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-07.parquet",
+      "row_count": 2976,
+      "sha256": "23c6b4f43bba0b8839bcf5d6af6428baaa6ba00998c1e487b13d5f652ce41a4f"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-08.parquet",
+      "row_count": 2976,
+      "sha256": "7a61eccd18d5d1c7a553e3d6b3f1fc33f5e2197f303744ab3c8d13135a11eecc"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-09.parquet",
+      "row_count": 2880,
+      "sha256": "43d9b79120dfd7143761ae0152d314bd262606326c41ca09fb1936a44b971577"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-10.parquet",
+      "row_count": 2976,
+      "sha256": "205e7eabb0ac8c882e969090ab642218a1f18655576e1eb246e9809bcf603f83"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-11.parquet",
+      "row_count": 2880,
+      "sha256": "a49921891f174a6f39b3e703047295a21040d7fe9801922fea53cd4ff41e754b"
+    },
+    {
+      "path": "BTCUSDT/15m/2025-12.parquet",
+      "row_count": 2976,
+      "sha256": "6b2f35e21adc320177fe092825282d66b958a2dfb77d416a695a9f14f99120ca"
+    },
+    {
+      "path": "BTCUSDT/15m/2026-01.parquet",
+      "row_count": 2976,
+      "sha256": "f30d72c6366794c20a8d82aa46bbc8282a1fac596accddc5a5a95239eaed4f36"
+    },
+    {
+      "path": "BTCUSDT/15m/2026-02.parquet",
+      "row_count": 2688,
+      "sha256": "1fe0532c9e70f99cd18f4d7083b90a73ba32024eaca71a9b0504326b040b560c"
+    },
+    {
+      "path": "BTCUSDT/15m/2026-03.parquet",
+      "row_count": 2976,
+      "sha256": "05536a92d503682fdb99e10a6049b5caae44ce2eff083cc9a2b97463572bed8a"
+    },
+    {
+      "path": "BTCUSDT/15m/2026-04.parquet",
+      "row_count": 2880,
+      "sha256": "7539db531e72da29eec88cbfae7b45d992109660dde662e6b4fd233c4db933f6"
+    },
+    {
+      "path": "BTCUSDT/15m/2026-05.parquet",
+      "row_count": 2976,
+      "sha256": "6acebe9441697088c212f4aeb3fb4a549f9a819e2e5a56854456c7d3e0f340da"
+    },
+    {
+      "path": "BTCUSDT/15m/2026-06.parquet",
+      "row_count": 2880,
+      "sha256": "ba00494b3b905800fd85ebbc46d6b8ea5a167b3c3860cd8aa8ed9eb1a6780c05"
+    },
+    {
+      "path": "BTCUSDT/15m/2026-07.parquet",
+      "row_count": 2976,
+      "sha256": "ce7259563959be7bb3c26920b0c32a0761684049757c23c6a9e02cfb5d14fc0c"
+    },
+    {
+      "path": "BTCUSDT/15m/2026-08.parquet",
+      "row_count": 2976,
+      "sha256": "e0d37b6dc063ba0356e835fc4580c2f3b396360f84bc331623b5c8447599e728"
+    },
+    {
+      "path": "BTCUSDT/15m/2026-09.parquet",
+      "row_count": 2880,
+      "sha256": "b164b4ef1231987840c4af4eeaef240d83f491402ce466b96974ed597b502b57"
+    },
+    {
+      "path": "BTCUSDT/15m/2026-10.parquet",
+      "row_count": 2976,
+      "sha256": "77ac1b162c3867f169e6aa1707e82d47124606611ced2e51d7a7766677fdaec0"
+    },
+    {
+      "path": "BTCUSDT/15m/2026-11.parquet",
+      "row_count": 2679,
+      "sha256": "cb098ffc84aec347f7385c4e39f65a91c41486ebaffe134a9682c9c730b7cb5a"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-01.parquet",
+      "row_count": 31,
+      "sha256": "172a7008cefe4985f0b2ecac45bf38e6a2cc3fb0e181f75b26da8cfd14da1ca3"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-02.parquet",
+      "row_count": 28,
+      "sha256": "a4d858629b0534a8168f0ec6b95cc40110e4176027fc66e861123118c1af1d9d"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-03.parquet",
+      "row_count": 31,
+      "sha256": "32ba785285e4ce75115b981558b48206fb13f2808c0d42efc417d3a70d6796e6"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-04.parquet",
+      "row_count": 30,
+      "sha256": "9df914f93272040d8383a80f63a24a7ede84df229f5d2b72d910ff60e70bb943"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-05.parquet",
+      "row_count": 31,
+      "sha256": "d8937a80e6fe9b9d2c01f6e2bbfd20ec78dec1e66d05c5ab1a3c0838d3b8730e"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-06.parquet",
+      "row_count": 30,
+      "sha256": "20edd72c11afc5ab104b8523e2bba70517ab6845e2c398ca9d6b792cdfde17aa"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-07.parquet",
+      "row_count": 31,
+      "sha256": "868bfbdd739b923718e1438a7228d3ef1fe0e28446b3ca538d1794c97dc5f304"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-08.parquet",
+      "row_count": 31,
+      "sha256": "64323141057462480de46e690e9fcc6419a367b1d4e89865d7ed20a0e4cdaef5"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-09.parquet",
+      "row_count": 30,
+      "sha256": "e2302315e2547c118f55ada82f94531d3fa61abe2042e8434670297dc98b3b57"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-10.parquet",
+      "row_count": 31,
+      "sha256": "0e6f94f2254bd23ec64bacda4f67ec3ad6c959a7c4d1fca2f7fe865895d60f23"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-11.parquet",
+      "row_count": 30,
+      "sha256": "842b3a114e0f4b0929bfb014fc6287d1f98f004b3259284e02fb9464e534dd81"
+    },
+    {
+      "path": "BTCUSDT/1d/2021-12.parquet",
+      "row_count": 31,
+      "sha256": "eb1b38b260dddd818623c2edcebdf0e85774f0da6b0efc3bce54739d0f93b0be"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-01.parquet",
+      "row_count": 31,
+      "sha256": "91fe374c1c58355c1787631b9924c0fde3fa95541cbf4a6ad73abb5256f716cd"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-02.parquet",
+      "row_count": 28,
+      "sha256": "709a4f1ed5683e0db8f1a59ffa6c36bf5d5a2003584cbb1a4091f2213db50f72"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-03.parquet",
+      "row_count": 31,
+      "sha256": "7877db6c4f876127528fe2638314c91c216fb0cd60ae39d0d38ffd5683170699"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-04.parquet",
+      "row_count": 30,
+      "sha256": "7a1f7987df5fc805b2a21b2f4ba00b02a81507d3aa90354f9cb1105ee1be91c2"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-05.parquet",
+      "row_count": 31,
+      "sha256": "7a896f3e50af6ef9f8d8c390ccd9722f0c46d3a55d440e442c0597eb15f618b1"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-06.parquet",
+      "row_count": 30,
+      "sha256": "46844d07afe8d5141e4b307a121699c2db0aabbd06e8449ac0483779c44ef00d"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-07.parquet",
+      "row_count": 31,
+      "sha256": "b6e53fb0208952641780747b641345d9993cfd22912221d619567562bb5a9659"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-08.parquet",
+      "row_count": 31,
+      "sha256": "3b743bd17942e3fba8a78f754804e9fbf0230316414b76493968dba5400dbe8d"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-09.parquet",
+      "row_count": 30,
+      "sha256": "c851d60c386388a3eeb4a8935097cba1261ae17b7add72be00f003ee959f98fc"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-10.parquet",
+      "row_count": 31,
+      "sha256": "32d1752af3ca0ffc1d538044a319784e029d051c4e62ebdb8fdc7011e9355d86"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-11.parquet",
+      "row_count": 30,
+      "sha256": "c51b4d306188358933427a5f4e07e460a15b0d8a7bf20687b403a8bc8d45aa44"
+    },
+    {
+      "path": "BTCUSDT/1d/2022-12.parquet",
+      "row_count": 31,
+      "sha256": "a96ab50277eee37ff265fb47eeb722daed38c0abd663e81f0199417f4e7443c4"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-01.parquet",
+      "row_count": 31,
+      "sha256": "28e809881ffc8f542400c1fa9ab7b21112ae03ec0de2fe1fe058075438c20630"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-02.parquet",
+      "row_count": 28,
+      "sha256": "403e6f4c93c5b2c92ac3b78bff2bccd6b57b151d4de9a91d9552f7d3e49e0567"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-03.parquet",
+      "row_count": 31,
+      "sha256": "2dc57e7da4a3adc7d3622fae2bcb76b0351c2d68dd056d841578e7364d935455"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-04.parquet",
+      "row_count": 30,
+      "sha256": "fbb950364782064cfad5ea0d24c296591dcbc357b4ce10f9debb1a3d0f5e5c27"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-05.parquet",
+      "row_count": 31,
+      "sha256": "8ae7e5cdc5b3bf0b13c30fa808c71b4eda6139a1e0e3c5b0ad8afcabe9f644e3"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-06.parquet",
+      "row_count": 30,
+      "sha256": "ea74ff22c9b61fca26a644296778c29cc933ce4935224e16e91e814a356d050d"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-07.parquet",
+      "row_count": 31,
+      "sha256": "872aa6396a30415afc8a0346c895deb98477d7c5a1d683c580c7706f8702714a"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-08.parquet",
+      "row_count": 31,
+      "sha256": "6b97fa635cd041269a291cf54730eb7de34e3e1e13a3b724fb0ec79de88a7371"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-09.parquet",
+      "row_count": 30,
+      "sha256": "ac65bab27febb5ae632c7d9b7385de8817010335a86844ed13308adf3eb42f7d"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-10.parquet",
+      "row_count": 31,
+      "sha256": "636017e00dd1fe34c9826c2b7af9b076fabeb445cd6e4ec472d7300af17f7c11"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-11.parquet",
+      "row_count": 30,
+      "sha256": "0913fd10c738081ff1af15deadbf2999000ac7a91db369a18ed57a76c2a6abe6"
+    },
+    {
+      "path": "BTCUSDT/1d/2023-12.parquet",
+      "row_count": 31,
+      "sha256": "0da8fa83fde0919c23388f23240a54162981497b4d933f8eb344a7b1ce77239e"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-01.parquet",
+      "row_count": 31,
+      "sha256": "9f1d99dec4c8e75523acee277959f5e8b84c1f615394e3e57bafd14860e52103"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-02.parquet",
+      "row_count": 29,
+      "sha256": "8e0c97d4246f54aa54e69107be66657beda0cf6c70adcdd3a62dda8280195a07"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-03.parquet",
+      "row_count": 31,
+      "sha256": "7ea747db49de83591b08676c7ba9d68060647875a003023cd16a495159802007"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-04.parquet",
+      "row_count": 30,
+      "sha256": "da8459aebeb996bb2a48bd7d7c47ea9f9fa3575f9d2e433bec7fbaf13101b873"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-05.parquet",
+      "row_count": 31,
+      "sha256": "088d89beb9ea799785827e38cc4607d50f13b65038e53742167a1074cc8d69ad"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-06.parquet",
+      "row_count": 30,
+      "sha256": "4f11a3ae8a670d3b53551c80d47847e33547cb4468843e5005311e628f73a7c6"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-07.parquet",
+      "row_count": 31,
+      "sha256": "c053ac8f54381d5c5d5c1e9c308b480a02b2a37b87c16155a4f0713505204f90"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-08.parquet",
+      "row_count": 31,
+      "sha256": "4435d2c7f0ace011ae975935a4e60754f83827d08ffe0bfb13c016959b2d5060"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-09.parquet",
+      "row_count": 30,
+      "sha256": "2b11e428888da6b30c6442d7d2045f718e9c5018a3dad6c6f0bb49dcbf41a238"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-10.parquet",
+      "row_count": 31,
+      "sha256": "f0e20a5db1f78173c9b97f8ab9884dff7f11fba88b7ba1e1111524cc17e9dc4a"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-11.parquet",
+      "row_count": 30,
+      "sha256": "db4896c335f4ab181c391553e87eab9f39cbb4a94c3a58d1cf77c42b186b5d02"
+    },
+    {
+      "path": "BTCUSDT/1d/2024-12.parquet",
+      "row_count": 31,
+      "sha256": "089b930f40074625a2b25f02cc0bff1c525be757f8ef88249e76aa56962c70b1"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-01.parquet",
+      "row_count": 31,
+      "sha256": "0d2b26f57859d2209b60cdf043c50ddf56196b9d1b8ecfc5a4325ae5def682f2"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-02.parquet",
+      "row_count": 28,
+      "sha256": "e1caca16c67d5664d81e7ce6dcd0a945c37f35f560b980fdf1b50f5fbd96441f"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-03.parquet",
+      "row_count": 31,
+      "sha256": "6429be5ff59a4976bc29516d5a4c6e2f1b2a27044f4cd26aecf9f9fed4f327a0"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-04.parquet",
+      "row_count": 30,
+      "sha256": "4358eadb940a82c34ecbfefb6b7288e5275d1af500fd66ce9f28c8e6f3dceb9c"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-05.parquet",
+      "row_count": 31,
+      "sha256": "97bc7a829e54c523b838d62ea070f30c311112603ad9f7b54f96ebd899c648f2"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-06.parquet",
+      "row_count": 30,
+      "sha256": "7e7654ef5930fbd521a6b31930ffeed2b1a758c65c207b6bc89ae5131f6cb662"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-07.parquet",
+      "row_count": 31,
+      "sha256": "5ccc798893ca99a6139b9e2320998f11d484345f332d14ac1550469f49d038fa"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-08.parquet",
+      "row_count": 31,
+      "sha256": "752f881742110e9b24f1e492e5323a674efbdf1b65192179967fb06ff7d4a8e8"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-09.parquet",
+      "row_count": 30,
+      "sha256": "d68cc3021d80052ccb59882cf4c04452888006eccbb14a539ac1931088b1b3f5"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-10.parquet",
+      "row_count": 31,
+      "sha256": "d7f1ec15eafee5885be8f60602456c6f7567dccb35f438dde7de8da99c16d9de"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-11.parquet",
+      "row_count": 30,
+      "sha256": "d67ca3af4d91287cdf2a27b3289ce1428d283975c51e16942617bb58fe0b9da2"
+    },
+    {
+      "path": "BTCUSDT/1d/2025-12.parquet",
+      "row_count": 31,
+      "sha256": "dd59cfc02ca634bae9d8124502ad38950a33396f6a3e145ce43348e54e65a702"
+    },
+    {
+      "path": "BTCUSDT/1d/2026-01.parquet",
+      "row_count": 31,
+      "sha256": "ea58e249f93e08615ed386fd746a37fda7f2c9ab9bc13b20e350778be0cfc7f5"
+    },
+    {
+      "path": "BTCUSDT/1d/2026-02.parquet",
+      "row_count": 28,
+      "sha256": "694a88750e3e7d9b970b0fd88c8e000898f667acd0e2a1c2755f1ecc65ed416f"
+    },
+    {
+      "path": "BTCUSDT/1d/2026-03.parquet",
+      "row_count": 31,
+      "sha256": "99f46c57ef7953bdcbf048f8183b2e8d0d8f0a4a6a97295fb3dd34bdc5c665ff"
+    },
+    {
+      "path": "BTCUSDT/1d/2026-04.parquet",
+      "row_count": 30,
+      "sha256": "5c6385e7216cc7400a3ae4cf4a40280c67d3d9b0c940dea92ff478a4891b0e0d"
+    },
+    {
+      "path": "BTCUSDT/1d/2026-05.parquet",
+      "row_count": 31,
+      "sha256": "e1cf55fc16ce72c1a125b393f3ab3fdc917d854cadaa8fdfa7c99f464c6962f5"
+    },
+    {
+      "path": "BTCUSDT/1d/2026-06.parquet",
+      "row_count": 30,
+      "sha256": "f770194a4d8dea1c2a7e55080d07b2d81c1458268ff69caafbfac8711ecb7521"
+    },
+    {
+      "path": "BTCUSDT/1d/2026-07.parquet",
+      "row_count": 31,
+      "sha256": "58142479cd94d8d138370fabad8618cfa49d51d4046789b42d221f73e380b7b9"
+    },
+    {
+      "path": "BTCUSDT/1d/2026-08.parquet",
+      "row_count": 31,
+      "sha256": "a846ffe8867e0185d83123fc7a941c4fd80959f6ad70b44465153fea98c96734"
+    },
+    {
+      "path": "BTCUSDT/1d/2026-09.parquet",
+      "row_count": 30,
+      "sha256": "b80a86e4da3c67b80d82f7e8771e35a7295f80caaf8153952ba976d099962fcc"
+    },
+    {
+      "path": "BTCUSDT/1d/2026-10.parquet",
+      "row_count": 31,
+      "sha256": "6ed6f52dc8c4ec876c1335dd2b608be71240715e3e8dca4b9866665bfb3d41eb"
+    },
+    {
+      "path": "BTCUSDT/1d/2026-11.parquet",
+      "row_count": 27,
+      "sha256": "8d99b9e37271c46c4cdb00b3104520080a6d114beec2063d483b96cfa6d5ddfc"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-01.parquet",
+      "row_count": 744,
+      "sha256": "0dddc1d7a24bb7e683bc24dd3ec6fd416d41e9253279fbfaacdc529cbdd383ba"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-02.parquet",
+      "row_count": 671,
+      "sha256": "716a005da0dfdee799a38bd83b4dfcdfbfe053e76637b3fec065453d76421588"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-03.parquet",
+      "row_count": 743,
+      "sha256": "0b3e1578c2fea3b2913ab9c2f8c8daa06d2a94eea733d63776c9f50851afba24"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-04.parquet",
+      "row_count": 715,
+      "sha256": "aa7a998e509cbadefbf78b3b0eec035c334d8d62acf99733ea6ffc5759fb1223"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-05.parquet",
+      "row_count": 744,
+      "sha256": "3d44584a622375e11b8eb94fcb3494be8e1ba9d27c85ca6bb38425e5630c14eb"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-06.parquet",
+      "row_count": 720,
+      "sha256": "3b6cb458fa642767cb98e931db6dd1e5c72dd8ab0ba5cb6cb0959d4c9acf8aec"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-07.parquet",
+      "row_count": 744,
+      "sha256": "9e81433e4324606d43558543550a36fcf2c86dd6e58a93688ab8267ed6e6b63e"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-08.parquet",
+      "row_count": 740,
+      "sha256": "19b8c948706283fc78fe3db385f18fc504e4741ab04a066f8cdc5b0870f4899d"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-09.parquet",
+      "row_count": 718,
+      "sha256": "0e3711bf685595abc12e1209d17e52de545fd22e0870060055e4bef28804a380"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-10.parquet",
+      "row_count": 744,
+      "sha256": "61d86b9b16b4011df7550ed5c6b423892d8b01706df6128776fde78d3620220f"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-11.parquet",
+      "row_count": 720,
+      "sha256": "ec46ec13345c934e369cbe07b74ad45d2ae0be73305356be8a6d8408f8bfef11"
+    },
+    {
+      "path": "BTCUSDT/1h/2021-12.parquet",
+      "row_count": 744,
+      "sha256": "669d901962f817544f38e2478a288c4b636cee542e2eb8efc568ca2b5645ec60"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-01.parquet",
+      "row_count": 744,
+      "sha256": "be44c4c1ceb4038ec8302d0001e4e9a05c3a488f12a8474fac2e6314a92293e3"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-02.parquet",
+      "row_count": 672,
+      "sha256": "716ea6127cb2f0de6f5ecee40c687359d5f6b261c94084334cc5ab9e66326672"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-03.parquet",
+      "row_count": 744,
+      "sha256": "80f6ae9790a9887ea453e72851cc432941dd2c1fe77ba7dadffda4c530716f94"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-04.parquet",
+      "row_count": 720,
+      "sha256": "9545ca567c81f81dc7d4458075e9656bd43ee44ab60f5462730e80a33a984d28"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-05.parquet",
+      "row_count": 744,
+      "sha256": "20d38cef259a8f0ab55ea63c9836152621ebcaa7875be5794f5fbfd817a5967d"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-06.parquet",
+      "row_count": 720,
+      "sha256": "4324adc767ec3c46a9b974d0a42769e5ae8cf75daf2cc39cc02da2782f25b4f0"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-07.parquet",
+      "row_count": 744,
+      "sha256": "86f26818507bd77bac3e90719e9569265a3d9cc7ba5dd3bc2c06f2736a23b21b"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-08.parquet",
+      "row_count": 744,
+      "sha256": "790006a78b9335048c3133a3686cc8740a2e13bc097deac787fd5234c186ed1b"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-09.parquet",
+      "row_count": 720,
+      "sha256": "314b70e05436c16e9775faae48d0d9c4bda2dbf7d1b5d4ce154dc5eb20cbb3f5"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-10.parquet",
+      "row_count": 744,
+      "sha256": "efd7b4393cb67aa8abda6d9f84eda408c35e20f8986daa51147748e047db5df7"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-11.parquet",
+      "row_count": 720,
+      "sha256": "9fa91934e3af793f1e1e6ecef8c4a5a48c3ed6a303d8d19066defb8fea32fe76"
+    },
+    {
+      "path": "BTCUSDT/1h/2022-12.parquet",
+      "row_count": 744,
+      "sha256": "bddf8ddbae18d44d6b8022e27d7253473756da2a11e4b998c9bf017d5edc3cd5"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-01.parquet",
+      "row_count": 744,
+      "sha256": "6b93c31581e8c3d99a1582fa282b45673429d4c5f8a1c91c804eccd8fbbfb0d5"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-02.parquet",
+      "row_count": 672,
+      "sha256": "d06db0fc98919f7959a209af5d62a68d8ebd22e8e4fe59fbbe6500845afbfb13"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-03.parquet",
+      "row_count": 743,
+      "sha256": "6c7ab30ab34a2d6d9882d79ce08b8faeb2f9e0ae9d511fb8141206cb5285b6b2"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-04.parquet",
+      "row_count": 720,
+      "sha256": "f1a95108174b63b6ee7d9988007582692bddb9a3314f10d1a5ade361ddc0915c"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-05.parquet",
+      "row_count": 744,
+      "sha256": "00bc1cf9dd0817b3dc3c0d6614dfc30cd81965bdcdfce37b696010afc405ed4b"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-06.parquet",
+      "row_count": 720,
+      "sha256": "455c18735c315e5aabd217051274cf6ce0d120557d558119055f58de995ab52a"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-07.parquet",
+      "row_count": 744,
+      "sha256": "7c82f7b69b44c4e3b429589cf6f351970a51954de70dddfb3cdf9b6f5d28f813"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-08.parquet",
+      "row_count": 744,
+      "sha256": "1369e4bbba8510c3f41f1bcb8d7c337999bd403684ff95028cba2aff450e19f6"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-09.parquet",
+      "row_count": 720,
+      "sha256": "6f0b4eb165ad84bed18f48504f08007c8d874e8f8d19ae87687f643f19499e3b"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-10.parquet",
+      "row_count": 744,
+      "sha256": "ffd69e777078fa500c8195fbed60010b02a3d14ecd6bc74eb8a3a1e42f9b111e"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-11.parquet",
+      "row_count": 720,
+      "sha256": "51db622d7d7709097c56a22b3e1438dd66ae6606d817415fcc79188aadef316a"
+    },
+    {
+      "path": "BTCUSDT/1h/2023-12.parquet",
+      "row_count": 744,
+      "sha256": "b41aaba513f46dea5cfb306981207dc19972e902cb4deecce02a7e89b3cd6dd9"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-01.parquet",
+      "row_count": 744,
+      "sha256": "be06b2d3a0bde51bb081fe263f4da64c8b8d365c8b4772300cbdc1c5d38d0eef"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-02.parquet",
+      "row_count": 696,
+      "sha256": "9f6469cf73632dfc9642d29378f4cc4979b54847ea467e6cfbb8a5305a34bacb"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-03.parquet",
+      "row_count": 744,
+      "sha256": "3a0c3b75599b7b675c4df8fea25b41848be6a1be75cba5354924fa3e597dfa79"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-04.parquet",
+      "row_count": 720,
+      "sha256": "1f24021a1adb3927ff26541cee9613c3c316869488b94162f0eaba8753e0e373"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-05.parquet",
+      "row_count": 744,
+      "sha256": "043b4e6240f7582da2900f7ff7ff582f20720e14866cc03c45e8e1ea0fc7845b"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-06.parquet",
+      "row_count": 720,
+      "sha256": "97fcb2369d9c11db2341e012ed3ef76696dc00c8f671980a616bc27970533afe"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-07.parquet",
+      "row_count": 744,
+      "sha256": "5c7ace3845dd227687203bf7f67e9f99d42dac9beaa0e5e3c9ca661b9053d81a"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-08.parquet",
+      "row_count": 744,
+      "sha256": "f357e3cf22d8876959384b59b2520e1ed6337d0e49394f2faec3c94edd3b57d4"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-09.parquet",
+      "row_count": 720,
+      "sha256": "1ce1f53e20b2c78b84de352af9bf3be394bb2507a4bfaa9f825af9e376a7cc6b"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-10.parquet",
+      "row_count": 744,
+      "sha256": "38bc42053f86f7599a6b62ad2a7c6cbc3cca419a4999936340e31d249af2e0b5"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-11.parquet",
+      "row_count": 720,
+      "sha256": "3a5026cfd11e064c72302036139d4cbec7902109abb3d30a41911a323e52b4c1"
+    },
+    {
+      "path": "BTCUSDT/1h/2024-12.parquet",
+      "row_count": 744,
+      "sha256": "bcce799490755d71040a88d120b3a46677570043b32eb7ab95bd80ae18d7d38f"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-01.parquet",
+      "row_count": 744,
+      "sha256": "7bc63ae476ea6701d38377e8c8968c99c5efc450b6c29baa2e879ecfec4531fe"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-02.parquet",
+      "row_count": 672,
+      "sha256": "22f6ab351f60431547eb0025c741966f944a39bf8068b900b9be84cda743d955"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-03.parquet",
+      "row_count": 744,
+      "sha256": "6309fbef3c63bf8326b3c5f260c07c2f0a1c0d786132de8f03d02a671eef9f2c"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-04.parquet",
+      "row_count": 720,
+      "sha256": "e6ca634db54e9c09aaa0656b4064fe1fbc1b8668985fca213f55c070110dabb3"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-05.parquet",
+      "row_count": 744,
+      "sha256": "c897c1ff44e3317200331fec663a7d37f617229365e87e9e941fe5d115353b1a"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-06.parquet",
+      "row_count": 720,
+      "sha256": "cdcd0656a3f0428a3799d57e2953d8c4b78f3d1b59e3089638e96b2c44cfc358"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-07.parquet",
+      "row_count": 744,
+      "sha256": "0a023cc6a7dabb5c9cb9a5554d40f762b1aefa71f92c2d58f62ff5aa76fbcaa1"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-08.parquet",
+      "row_count": 744,
+      "sha256": "3d36ee1035745a9a5540c502ff9866ca0bcd77772365ce8a54609dba902f8cd2"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-09.parquet",
+      "row_count": 720,
+      "sha256": "f8d23f54c1ecb5b06b9702fa083d7d5bad9d8421c55fd5aafbf509c5a9bdf9dc"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-10.parquet",
+      "row_count": 744,
+      "sha256": "d8e856b3be166feb66e3dd9869084eb8b5ddb334850ae1ae500cb6824e11f0c6"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-11.parquet",
+      "row_count": 720,
+      "sha256": "2dc26e0ac06219aa5412b02c9c148df18bf1cd69eb69514bddb8f0d9d6aecc02"
+    },
+    {
+      "path": "BTCUSDT/1h/2025-12.parquet",
+      "row_count": 744,
+      "sha256": "0b81e9dc9c8be5e5115c3049c244e83ecc6b145b360b709d65edbaf7c96a855c"
+    },
+    {
+      "path": "BTCUSDT/1h/2026-01.parquet",
+      "row_count": 744,
+      "sha256": "fa8766ee37d42aba3b20c41be54c2f0dc82c760b120cd8d66a4f8e16fed58417"
+    },
+    {
+      "path": "BTCUSDT/1h/2026-02.parquet",
+      "row_count": 672,
+      "sha256": "a99f6363e3e887b0d490de0ca032e3387d8bb80eb2e38095053b11e4303b2924"
+    },
+    {
+      "path": "BTCUSDT/1h/2026-03.parquet",
+      "row_count": 744,
+      "sha256": "8a389e2d9e1abd3daf84689b05824ec240e7121248ec8e7d72970843cdc35336"
+    },
+    {
+      "path": "BTCUSDT/1h/2026-04.parquet",
+      "row_count": 720,
+      "sha256": "78950044d1f270641eda4b2c284217de56c2840f4d0c2826d716812e8ce106fb"
+    },
+    {
+      "path": "BTCUSDT/1h/2026-05.parquet",
+      "row_count": 744,
+      "sha256": "4d0be3851371a9289d519a3bf17c07b31e88f3f6d41474b8296bde1f938e3202"
+    },
+    {
+      "path": "BTCUSDT/1h/2026-06.parquet",
+      "row_count": 720,
+      "sha256": "298b6baba02a7d3416c3979c5d88e9cf40457440f0a2c79ae8da68940a56c764"
+    },
+    {
+      "path": "BTCUSDT/1h/2026-07.parquet",
+      "row_count": 744,
+      "sha256": "da3c7a3219806fdfa7357917f24b3f0fa1e95c24234474e6524e6583c8d5e2bf"
+    },
+    {
+      "path": "BTCUSDT/1h/2026-08.parquet",
+      "row_count": 744,
+      "sha256": "d72e2d8e64a55d314451432dd5ebfd5d5d242572a3488b79b4565bc4a688332e"
+    },
+    {
+      "path": "BTCUSDT/1h/2026-09.parquet",
+      "row_count": 720,
+      "sha256": "938705083913d20e286f0081a0edd397a3d56722b1df5bf42ba63a8ad11f2cfe"
+    },
+    {
+      "path": "BTCUSDT/1h/2026-10.parquet",
+      "row_count": 744,
+      "sha256": "7d5d4ddee32323e751779ceb4606e15a1877a197011ab9dad9fa67b82b9be19f"
+    },
+    {
       "path": "BTCUSDT/1h/2026-11.parquet",
+      "row_count": 669,
+      "sha256": "9b529338ca4216fe105ffa7d0118eabbb73a532050e72c0b75413bb7f1e4a5e3"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-01.parquet",
+      "row_count": 186,
+      "sha256": "74d655919499c7f7e07f547fdf69324b9b90136c663ffb033baf9ea89b223a5d"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-02.parquet",
+      "row_count": 168,
+      "sha256": "9d4d0c5b13fd6435a764d6d0367df9fd6510d0e66bb42a15e844df9b3787de2b"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-03.parquet",
+      "row_count": 186,
+      "sha256": "ee17af58b4820adfb628cb8f5fba29bbe1fd1c541db5c5aeb025cc472863a118"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-04.parquet",
+      "row_count": 180,
+      "sha256": "336752d8714a1c971a7e0e7149b35e98c7674c67a35156b35473854489e2b8fb"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-05.parquet",
+      "row_count": 186,
+      "sha256": "40bec678e5ed8d575e9aff77c852f4fea235259f4ad26b224ebb55a3315821ee"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-06.parquet",
+      "row_count": 180,
+      "sha256": "2d5690b81cb1d794299fd3b423b47013c5b83c2042f879c0fbfd7a860f414039"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-07.parquet",
+      "row_count": 186,
+      "sha256": "d61a3a7f528aa5eeaa347a9ba81a36487286cbe0ca9a36ff1ef6abe97f750ef8"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-08.parquet",
+      "row_count": 186,
+      "sha256": "2dd0ce73b058bdf23e2cfe9f75f200fba738752cd62d96d6062fa7b87ec85217"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-09.parquet",
+      "row_count": 180,
+      "sha256": "72f47e75991cb4961043cf7b899606dfdcd51b19b9475a63245ecd86b364dc8b"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-10.parquet",
+      "row_count": 186,
+      "sha256": "4a26f085ab84e10a986a95fc9b9f608deea86f3fa23e16e5913aa3483ee5d5fa"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-11.parquet",
+      "row_count": 180,
+      "sha256": "e19229abd4a0566b1bd93b9c4d97fd2f901eeadebfb1f8f62e122d5ecde96ae1"
+    },
+    {
+      "path": "BTCUSDT/4h/2021-12.parquet",
+      "row_count": 186,
+      "sha256": "e0e105521e9abf210b9c675adb97907e65c5c7150180cce28c4832e80f12be23"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-01.parquet",
+      "row_count": 186,
+      "sha256": "ee660462a8221ad62e9768ed12315ed7bc51e90b348de80d803c10ace0bac897"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-02.parquet",
+      "row_count": 168,
+      "sha256": "9f7080d0e2de8f609c17ca098f7db2a7cffdb1369def5a52a73dc2cd7236dd58"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-03.parquet",
+      "row_count": 186,
+      "sha256": "081afdf46e09c5918815e360b6351c112f2bb4df5cae659e7608a6f651b73010"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-04.parquet",
+      "row_count": 180,
+      "sha256": "8cbc3d381980ac14d1174af055dfe610e5046eda5304779ee51a0ee86001ab86"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-05.parquet",
+      "row_count": 186,
+      "sha256": "f04c23342923d8e0542390fd4b6038949595dc74059787549f1b6782f081f36a"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-06.parquet",
+      "row_count": 180,
+      "sha256": "c72e1f9315438c93f9e86b839fdd26c654c530d8c772f1fd8b585fbef80357e9"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-07.parquet",
+      "row_count": 186,
+      "sha256": "c8ababee8380bdb6285a588b86126b62541e05ff4b2a7ed84285d6c354030225"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-08.parquet",
+      "row_count": 186,
+      "sha256": "e3c45a3efcd470232e90ed71ad4b8953dda47db504fe553fac2ad131ca580652"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-09.parquet",
+      "row_count": 180,
+      "sha256": "1600fb1465466be9494ac08a3c425feef0fb5a18e8117d7e7ee5e085e55cd760"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-10.parquet",
+      "row_count": 186,
+      "sha256": "5f75a612cbe51d40605d132a21e9b8fcaa0ea9a19bce28e089d25b97f3d6584e"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-11.parquet",
+      "row_count": 180,
+      "sha256": "9f9181c3d6d4aa07c77da28e9353c6933acfdb65617ecf8b4695bbfee952a783"
+    },
+    {
+      "path": "BTCUSDT/4h/2022-12.parquet",
+      "row_count": 186,
+      "sha256": "384edefd17ffaba39402c4a2dbc1b5793b6458d43048c9b4b82bcb9a38ed4b03"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-01.parquet",
+      "row_count": 186,
+      "sha256": "56f9dc762d092093698019700f8d4b3786c2507566c0eb804aa04be7df6fc3e2"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-02.parquet",
+      "row_count": 168,
+      "sha256": "7f54640681029f2e22c240c32be7fe6937c4926fe91f67bdea1c92d1c104d33c"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-03.parquet",
+      "row_count": 186,
+      "sha256": "e63a52f61b6d8675ca3a93e7006d79f6b270a8cc6e955dd56c45bcdef845b638"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-04.parquet",
+      "row_count": 180,
+      "sha256": "d03fbc2ba2ac77b510bfc621a74b9c636a4eacfe226e605845c8b6bcd7daa273"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-05.parquet",
+      "row_count": 186,
+      "sha256": "3db47c08334f06512578c1f5e2cbbee3d4b38493b4b781b51c678af2f2390109"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-06.parquet",
+      "row_count": 180,
+      "sha256": "c54b30ff0d4c407e2a24ac22934bb32dd628d00a52841d82862ace2d2a470ed6"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-07.parquet",
+      "row_count": 186,
+      "sha256": "434e69cd2daeffba79a42988dfd8ff58d7ad3be3e4173cdf3e2f73509fa3c22e"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-08.parquet",
+      "row_count": 186,
+      "sha256": "5069cb47d53c3bd39c6f3461e6a759db7eca26d141831674c68199639feae3b7"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-09.parquet",
+      "row_count": 180,
+      "sha256": "84611bd87aba4d4120dc67b3ebb2e2bdda3ac1807438792a30a8dcc5499eca6b"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-10.parquet",
+      "row_count": 186,
+      "sha256": "14bdceb4d17dcd97087e7779b49dcc64e2f1dd70fc3560bc1f6af3c42c6e1800"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-11.parquet",
+      "row_count": 180,
+      "sha256": "487124fc391b194e3ab103f4c786f12565f4ba39e8ab2739936cc6a80f8d281c"
+    },
+    {
+      "path": "BTCUSDT/4h/2023-12.parquet",
+      "row_count": 186,
+      "sha256": "df24f40b707d630feeae9e7f309290336acadf967ada7ec6342aea1b26ce3143"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-01.parquet",
+      "row_count": 186,
+      "sha256": "351037d5cbc7c2573217991b824f00f53762eae43502870b6294421a84279caa"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-02.parquet",
+      "row_count": 174,
+      "sha256": "a0b1893d327f5d00e1309aea7430b7b077e335a1e0242399518f8deca0387709"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-03.parquet",
+      "row_count": 186,
+      "sha256": "92750d442691b91e5429810bfc090b32f5232a627f4f7234dcbb51baf861ead4"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-04.parquet",
+      "row_count": 180,
+      "sha256": "10fe8251489708b0c01fc30cadf13e41e920e4788b08837b3646012ba510c93a"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-05.parquet",
+      "row_count": 186,
+      "sha256": "c90d1205f66fa47c875afe8d7ad82cf6cf4f776c958fb58c4e26ecbc82b8264f"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-06.parquet",
+      "row_count": 180,
+      "sha256": "c93504c6830286905b7dd8f4746a1df09ccfba7c2422513ee39ebdcf713cea17"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-07.parquet",
+      "row_count": 186,
+      "sha256": "cabef1a07eaec430cd7122dfd8c91c002ab5b33f2aa10aab3b4018fd1f402ab7"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-08.parquet",
+      "row_count": 186,
+      "sha256": "cc75f467c17792d5060d90fda7a9b9afba166e5857710238855e6d9d1af5920b"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-09.parquet",
+      "row_count": 180,
+      "sha256": "cb26fdde94efdaced1c48cef6b4876392d1abfcae09df128e0c0c62d46610061"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-10.parquet",
+      "row_count": 186,
+      "sha256": "d629bacba4ff31f465923a03705a13c82a3b4a6c09b09bb0ecd1aa9a2a1687fc"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-11.parquet",
+      "row_count": 180,
+      "sha256": "5657f46f2e981aaebd0ccca8defe30fd34d51ede72a471addbaf1ba330e51a56"
+    },
+    {
+      "path": "BTCUSDT/4h/2024-12.parquet",
+      "row_count": 186,
+      "sha256": "083b71e873b105f8a6380f5b0d77aa2246aa4a854d88fc9150d84ad45093ab97"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-01.parquet",
+      "row_count": 186,
+      "sha256": "628e2df0c80d06188c1905c6f359f574e6529ee2b9f9f5fb46f20b16b6ba16ec"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-02.parquet",
+      "row_count": 168,
+      "sha256": "27590ea8e93706edebd555d1ceb51baa30da7caf421d237a3be21d54d0d0a689"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-03.parquet",
+      "row_count": 186,
+      "sha256": "21ceb8c12e6a6c23851e79fb75ffb89da24d4d24e6e04bfbbd116a0f466f1b09"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-04.parquet",
+      "row_count": 180,
+      "sha256": "b6f893ee63e58022b7422c3b8b087d36d796dde34fc62aaf468e3a5befc76cf0"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-05.parquet",
+      "row_count": 186,
+      "sha256": "c2a93ded04218e0b673be3fd70f68dc0180c2033c56fecbb20bcd5a6413d3b39"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-06.parquet",
+      "row_count": 180,
+      "sha256": "bf0f8ea1be252b2ab93a9f944e0f7949733bac7fe83044edf9377c74ee6376ea"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-07.parquet",
+      "row_count": 186,
+      "sha256": "2957aef4622fe395412907dc311214579a2e26f7a65f8c626ae1adaebcf7c0eb"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-08.parquet",
+      "row_count": 186,
+      "sha256": "6d9de9d81507cb284a3e523692559c502dec0d070e0c8ed79b219ad0cf0171a2"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-09.parquet",
+      "row_count": 180,
+      "sha256": "f11577acad8df652ba4e117b31d3145799932d640aca01a67668d40387e5198d"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-10.parquet",
+      "row_count": 186,
+      "sha256": "e2a8e486f3b99a0147a4c37120e139591e8fc9123cab84d6c443657e5e7d97f5"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-11.parquet",
+      "row_count": 180,
+      "sha256": "7420ec900a7b97cb46d761038165efbaf51ed9a65c0930ea57a0eae10abe0108"
+    },
+    {
+      "path": "BTCUSDT/4h/2025-12.parquet",
+      "row_count": 186,
+      "sha256": "5843dae13d892fec462234fdad48f62f389d5e91e0e1a4a09d20726cf54368a1"
+    },
+    {
+      "path": "BTCUSDT/4h/2026-01.parquet",
+      "row_count": 186,
+      "sha256": "c7d43c025427b1fe505fa2e0d246490eb5c476c93af4afe4225dfe68022978a4"
+    },
+    {
+      "path": "BTCUSDT/4h/2026-02.parquet",
+      "row_count": 168,
+      "sha256": "df59bf2186825435afa7745d9e843a298986c42ea271a5139e6586e12697e94a"
+    },
+    {
+      "path": "BTCUSDT/4h/2026-03.parquet",
+      "row_count": 186,
+      "sha256": "90cdb5fb3ee5912f24450363f9d09e14eb94bd3c46bdb83c74cf655e5587bb18"
+    },
+    {
+      "path": "BTCUSDT/4h/2026-04.parquet",
+      "row_count": 180,
+      "sha256": "f690774a3736b3748088f55b27de489185e1a7c9c3c07d22d7c77c90354637a5"
+    },
+    {
+      "path": "BTCUSDT/4h/2026-05.parquet",
+      "row_count": 186,
+      "sha256": "cbc9485a1e400abb6f7a88b7ecf28e94712e384d04b23393fb1a7a8d04f88931"
+    },
+    {
+      "path": "BTCUSDT/4h/2026-06.parquet",
+      "row_count": 180,
+      "sha256": "b9bfe0558a3406ffab54fde8ed4eb6a9d9dbe5e711bd151c97172a7b43aba6d1"
+    },
+    {
+      "path": "BTCUSDT/4h/2026-07.parquet",
+      "row_count": 186,
+      "sha256": "3a74b496ebb609a9f62db2e9161597486f88cbcecdfd495c42b793d83fd2ef16"
+    },
+    {
+      "path": "BTCUSDT/4h/2026-08.parquet",
+      "row_count": 186,
+      "sha256": "223aff9e09b95f63293da3737a97d4bfb61c5ec3fac14e217624824891da0c5b"
+    },
+    {
+      "path": "BTCUSDT/4h/2026-09.parquet",
+      "row_count": 180,
+      "sha256": "a90dd4482659e3ca8ce57e3f0ade5a46cc0e7e5c2ad2f506ab593009eb4b19f5"
+    },
+    {
+      "path": "BTCUSDT/4h/2026-10.parquet",
+      "row_count": 186,
+      "sha256": "4bbc46219c24153afd2fa7024eb5e295382ec626e6e863e0f77fe43a07f25c09"
+    },
+    {
+      "path": "BTCUSDT/4h/2026-11.parquet",
       "row_count": 167,
-      "sha256": "412cebc7a9be1243f60de19d584ee74b3da10d3d1715848eabc52d1ea4faf7c3"
+      "sha256": "1bcca6746374b293300ed654dfc11034bb719d3c1b45c4a514331f2260ea1b1a"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-01.parquet",
+      "row_count": 2976,
+      "sha256": "4879eb1ad33cef36cadd408fe063cf6929d5a8d3e467a601ff8fbb5e0c265749"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-02.parquet",
+      "row_count": 2683,
+      "sha256": "9bc7cf5fc5deac793d964c55bc1978b7fd45093a287a071ce131449a64086706"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-03.parquet",
+      "row_count": 2970,
+      "sha256": "da546cb511b2c039eb0eef413ef6076f77bf606e11fef9c32463043619ac08bd"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-04.parquet",
+      "row_count": 2852,
+      "sha256": "16856e10643b7b65bf88288c5f48eb52e30f68874d8231d3c37a49227524bdfe"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-05.parquet",
+      "row_count": 2976,
+      "sha256": "0767a27ce31695e3f59f7044553c68ec8b661a7170862d269676ebfa91d1a563"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-06.parquet",
+      "row_count": 2880,
+      "sha256": "a21b815e1a934bd5b47bb4fffd3b610d19d005285d324097411a6f0ce685a4be"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-07.parquet",
+      "row_count": 2976,
+      "sha256": "032e293bc2818cc7652dbfd948193dc150e6f831f8e9037b44ea5e4c3c220180"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-08.parquet",
+      "row_count": 2958,
+      "sha256": "13988ad7ce905d5b15cb358a8b286faa47f7a1ec25cd5ea0525c6f74b848ac46"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-09.parquet",
+      "row_count": 2872,
+      "sha256": "3da9d3069fcb22ece13b3199c82e66cab52f68679d762366231b0ade5d808c69"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-10.parquet",
+      "row_count": 2976,
+      "sha256": "4c19e0333008e0b57ab2ea12b6d82f87e1954d3520a05f766b18f96d95a2dcc9"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-11.parquet",
+      "row_count": 2880,
+      "sha256": "586e1f2a9a1144be913288416e7c0372fbd8210027e6f3c1eb14febcd31cc710"
+    },
+    {
+      "path": "ETHUSDT/15m/2021-12.parquet",
+      "row_count": 2976,
+      "sha256": "b8ee71dfb484c011a0a0faa84a11aa9902a2de2c0b77cec89219d5366f72631c"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-01.parquet",
+      "row_count": 2976,
+      "sha256": "171c8f67c34e0853edfd70778276e631ac6d6e763a5c02f13a4996b4a0aaf239"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-02.parquet",
+      "row_count": 2688,
+      "sha256": "178627b35fefa6a2ffbb91d3e3d33321a7d94080d808a60648ec0068420c1d02"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-03.parquet",
+      "row_count": 2976,
+      "sha256": "020280e550751de6a81274ccdb47e777eb29585dd5e41b3abe44a0d855fad461"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-04.parquet",
+      "row_count": 2880,
+      "sha256": "a9e330272545c3b6eff3867038b01fb0f4d08fb9331cf0c29c54599ebf84747e"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-05.parquet",
+      "row_count": 2976,
+      "sha256": "3f2d9b31a17368c6548c8bab78595145d4e5c172f29af8966478ab4ddd4d2409"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-06.parquet",
+      "row_count": 2880,
+      "sha256": "d4577cc012db0a0e698441f015141d8ee29aa837db58ed59dd7da12f0d9eac4b"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-07.parquet",
+      "row_count": 2976,
+      "sha256": "47dcab32434fac31e32dabb89e8d6872e51e9e13bd3dec2a156b863d64f186f6"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-08.parquet",
+      "row_count": 2976,
+      "sha256": "5f9758203029a37e7955d3c62eccbb9118470f07b205f49338288cba5332543b"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-09.parquet",
+      "row_count": 2880,
+      "sha256": "17821b8af8eea8f925f30ae76ee4f37acddf7a1935e22eb1219a1b08836bc5e2"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-10.parquet",
+      "row_count": 2976,
+      "sha256": "9336a9ad7924358190ca4ed4e18b0ea6d62b3f12c898c09dba6c743b6312e83a"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-11.parquet",
+      "row_count": 2880,
+      "sha256": "3a3f143acac8a20c33a8a5a7cea437a855f012ea63d405bb8c2251b58a8d7794"
+    },
+    {
+      "path": "ETHUSDT/15m/2022-12.parquet",
+      "row_count": 2976,
+      "sha256": "487224c0ad84c4169a8cb4d72dca2959792d66da798a396cca02d6905b0e53a1"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-01.parquet",
+      "row_count": 2976,
+      "sha256": "dabdf907e9646afa70f4a20f049b5f16b3103a9ee3463f74cb360da8936f3f4c"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-02.parquet",
+      "row_count": 2688,
+      "sha256": "69040efcc67c499296dea24b0d01afb7e1db4ae74b689d23ad5f74b45e51239b"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-03.parquet",
+      "row_count": 2971,
+      "sha256": "47be4e0d42184475d3fbaa145312bd229cf9df76bfd1e6caa2663897d2eb283b"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-04.parquet",
+      "row_count": 2880,
+      "sha256": "6fc1d7b35e3077c30a7537a86485158ba2784c930ae6ae77782a145bd4ce3dc3"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-05.parquet",
+      "row_count": 2976,
+      "sha256": "a71b32386cf15f1df744a3d56a3a370a6245473c7fc439a5fcf67c6f6d92df2b"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-06.parquet",
+      "row_count": 2880,
+      "sha256": "7a45ebaf72a0a69b1399743d481152a08b3692c4295060b6496fd2f91748db47"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-07.parquet",
+      "row_count": 2976,
+      "sha256": "f40981d9ced595eafff85d37c57b2ffbed85ffa6062a46afd927e4176a92a78f"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-08.parquet",
+      "row_count": 2976,
+      "sha256": "7ab14d6b98bc2a05755ad2185131cc5ce277117c9f7c87df16a4a0878f384897"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-09.parquet",
+      "row_count": 2880,
+      "sha256": "9416d068b0def69aca0410928b42d5f8004846f92ec7332b8e1ff42ecb2e84ca"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-10.parquet",
+      "row_count": 2976,
+      "sha256": "c4502375712791a2a9a4d6dfd12be13c3ce1fef44f2f071d030d72792861f2c2"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-11.parquet",
+      "row_count": 2880,
+      "sha256": "0ca1ea5812396281047a0f6926d9427435a3f71755372ce66e20b7117d6bd51a"
+    },
+    {
+      "path": "ETHUSDT/15m/2023-12.parquet",
+      "row_count": 2976,
+      "sha256": "cd07fe967797fc73bab5e8362958a9558e1bf0f87d09605cea01697612ed91bc"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-01.parquet",
+      "row_count": 2976,
+      "sha256": "1c3022b6df9941f9282df8c19a3153e472197dfc99707d8f5ce1092ed7a90750"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-02.parquet",
+      "row_count": 2784,
+      "sha256": "2ed43bfada5f1c354f8055d087a0bfe98930ae481208a6eaa5fe874315faa40d"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-03.parquet",
+      "row_count": 2976,
+      "sha256": "72ad3748c107ec90e78e4b823c61bec3a1041440cce6bab9974b2ec7260587c9"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-04.parquet",
+      "row_count": 2880,
+      "sha256": "554e120ca5c9570196baae206e1678f204c987334b85a4f1227f815ffca3b863"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-05.parquet",
+      "row_count": 2976,
+      "sha256": "481bd60b71e652e2d431149084995732152f281cd00fe2c423151f5463d43cb5"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-06.parquet",
+      "row_count": 2880,
+      "sha256": "aebc9a30685673774505762405bad27a76f5ed40d570779f926147b387b5e7be"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-07.parquet",
+      "row_count": 2976,
+      "sha256": "22320dee5007ad67876630d2c2696777a2202e57e43de280c4ff819218f23f4b"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-08.parquet",
+      "row_count": 2976,
+      "sha256": "d897ca35e41f2696bb72c86665667bfc96919e6ad2bc3d2e7e3d530c08cb8a2d"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-09.parquet",
+      "row_count": 2880,
+      "sha256": "122f57cdd6258b5c9336fbc4360a497ee892e6eb7ffdf0855c4afb67aa74bacc"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-10.parquet",
+      "row_count": 2976,
+      "sha256": "f1efbaaba9a2c82b4b03c6bd7c543177ccc85ed877bf2e6c4a88918bd184c56f"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-11.parquet",
+      "row_count": 2880,
+      "sha256": "e5ff882a6511c3604ee1e8a97f108451d5fda767b37d18f74b1271c641f16896"
+    },
+    {
+      "path": "ETHUSDT/15m/2024-12.parquet",
+      "row_count": 2976,
+      "sha256": "cfed1ac47004115070aa6de91d0325c1aedd30b1c3d38c44046ba67fa06e16b1"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-01.parquet",
+      "row_count": 2976,
+      "sha256": "daf5d50fb7c4808d5f47b9150e3cff8a1468e9a0943660ee0a7476f024883c91"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-02.parquet",
+      "row_count": 2688,
+      "sha256": "951e1fdde62e54e17c00cb02d62d608502db2a0e553881a72e5339c7eb35a59d"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-03.parquet",
+      "row_count": 2976,
+      "sha256": "e548d2cac39e7a33eebf1935762da3aff1a7a4581bf4ea415494011cfe4fff0f"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-04.parquet",
+      "row_count": 2880,
+      "sha256": "f589166e78c85b00a622dddefe9b56afc33fb98d8282ba4427f5463f0fe415e6"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-05.parquet",
+      "row_count": 2976,
+      "sha256": "6a3cb63fb278127b847adfbac26d665ebb4c1649a09691888a4b0a8094b69d3e"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-06.parquet",
+      "row_count": 2880,
+      "sha256": "191a19bb22e12793ad982d9cbc1524adcc8d415759b5003783b7bcda55565d85"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-07.parquet",
+      "row_count": 2976,
+      "sha256": "9927b6f3bb2d36a910bf97c893f763a1417b4c9a6fb6320cb2770fa22ad457de"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-08.parquet",
+      "row_count": 2976,
+      "sha256": "eaad001eed9e2a0e0aa32ad8cb2ad1be14864aa7c8ffc273020b7b759effba53"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-09.parquet",
+      "row_count": 2880,
+      "sha256": "2a535a7f10fd4d6eda2f07689ed84ef5e08bc623a7b60d0aa1e95838ee58bded"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-10.parquet",
+      "row_count": 2976,
+      "sha256": "d446e6e9b73c3c79c0033bd15cd2f9c734a095528a3fb4a2c8ba7dfa3c669624"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-11.parquet",
+      "row_count": 2880,
+      "sha256": "ce7aca5f9309cf5afba849f629a8953342440cd967fe12b8f0ec6fe68af57f0a"
+    },
+    {
+      "path": "ETHUSDT/15m/2025-12.parquet",
+      "row_count": 2976,
+      "sha256": "4352b8eed2a6bc1038c048f286534787bbc82e16941de0dc929a649458fb0736"
+    },
+    {
+      "path": "ETHUSDT/15m/2026-01.parquet",
+      "row_count": 2976,
+      "sha256": "4c2bdbeef7bdbfa512a8211942727a4319c3f4d7f4fc0e09389805d877d3cbf2"
+    },
+    {
+      "path": "ETHUSDT/15m/2026-02.parquet",
+      "row_count": 2688,
+      "sha256": "54d4f6e7520b6caaa25ce1708ff8162f46166f0f311c68b2c18283b917c55fce"
+    },
+    {
+      "path": "ETHUSDT/15m/2026-03.parquet",
+      "row_count": 2976,
+      "sha256": "9952e460913b4b46b1269d6ad279d7ecc2a5538409e1d4bb5b0e9ef653e3baaa"
+    },
+    {
+      "path": "ETHUSDT/15m/2026-04.parquet",
+      "row_count": 2880,
+      "sha256": "6e68ad58bc5f2bb67548b820381bcedfdec52a571c11a1d504b006aa4aa6a236"
+    },
+    {
+      "path": "ETHUSDT/15m/2026-05.parquet",
+      "row_count": 2976,
+      "sha256": "82d356d9ee3fcb58ca9fba396918e472dcbe5f7362d1e6997bf6dc23a00dd26c"
+    },
+    {
+      "path": "ETHUSDT/15m/2026-06.parquet",
+      "row_count": 2880,
+      "sha256": "7a638bd7445273d354123af38c653b8dedc09a550a3de4b32569c8b34f4c2342"
+    },
+    {
+      "path": "ETHUSDT/15m/2026-07.parquet",
+      "row_count": 2976,
+      "sha256": "b5fe8a90df40c8baf27868c786ba851efa563bf36330120fba1fc44ea253f55c"
+    },
+    {
+      "path": "ETHUSDT/15m/2026-08.parquet",
+      "row_count": 2976,
+      "sha256": "d8b332fa096cf24f99cb606a07f083680fa3333b9b3c967709547ec6d4fb778c"
+    },
+    {
+      "path": "ETHUSDT/15m/2026-09.parquet",
+      "row_count": 2880,
+      "sha256": "2e8d1c3f6a97a805272e928f8c8aa5b94a7d4088b509ec98b7b21ccfe1f95303"
+    },
+    {
+      "path": "ETHUSDT/15m/2026-10.parquet",
+      "row_count": 2976,
+      "sha256": "12165a1f3525f546f9e27634b08a3234511847392fbf91f1f8c4616feda8d132"
+    },
+    {
+      "path": "ETHUSDT/15m/2026-11.parquet",
+      "row_count": 2679,
+      "sha256": "bf57a523ddb2838c01a8f99644fbceff123042cdec831eafc08bf69f64483ba5"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-01.parquet",
+      "row_count": 31,
+      "sha256": "96d786ccd1b23517ef0f153682f5392884cc7bb475893c83f8839202164ed6e3"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-02.parquet",
+      "row_count": 28,
+      "sha256": "08c484863de3a298fc756f73369b2e691e87f8d0b03552a7386d39129056f9bc"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-03.parquet",
+      "row_count": 31,
+      "sha256": "b8ce042e053d6b5301effabeaff91456721ecb3bb8f0a3074717773d657917d7"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-04.parquet",
+      "row_count": 30,
+      "sha256": "57ae51f5a9149a1086bb575f367bf96c33efb767a335dc544418956bb120ae2b"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-05.parquet",
+      "row_count": 31,
+      "sha256": "21583b21a3993074204bbc9462bdcf170ecad1705c01b996d495cfa62cf3622a"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-06.parquet",
+      "row_count": 30,
+      "sha256": "e39af75a4c02a2e1d3988bc99b3ea17ff8c24b52776316f899580b0684ad8402"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-07.parquet",
+      "row_count": 31,
+      "sha256": "155ad3c91cbe39db3907782b840041efa86d3bd608cc6e6a17d877d0e56208e6"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-08.parquet",
+      "row_count": 31,
+      "sha256": "84e1fbf7b4adbbe2c8e8f69d708d669a3bcbe2244070846f026d2923214e81d8"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-09.parquet",
+      "row_count": 30,
+      "sha256": "2440732da402aaacd4dfa08199eebf4999eb4f703b0aab66c2a27956a264d446"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-10.parquet",
+      "row_count": 31,
+      "sha256": "270736c54f5c35235b955de8631c18c01da6e8a85d768cdaffb9721e79049e76"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-11.parquet",
+      "row_count": 30,
+      "sha256": "08430cf063084a8a334253d7405cb3985aaa759876d8cba1560206cc569be07a"
+    },
+    {
+      "path": "ETHUSDT/1d/2021-12.parquet",
+      "row_count": 31,
+      "sha256": "1c26b82773a5eb1cfa051bb78a60eada5d1a8768b2b1d1b93b3e91fee081f6c9"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-01.parquet",
+      "row_count": 31,
+      "sha256": "e8f139c4e002da30b8b5771e9e46b579ba27900aee8f27cc278dcb10dfedf839"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-02.parquet",
+      "row_count": 28,
+      "sha256": "1f65a4463437a79db7d3476c754b37bfde05d1dc5faaffb1a263d4bd67e1c1a1"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-03.parquet",
+      "row_count": 31,
+      "sha256": "304fab40876af157a2986a691bfaed909b9a23c2504f0a29b4dd829e9a5b3e54"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-04.parquet",
+      "row_count": 30,
+      "sha256": "61ced11cc929463a7dea4b15e8f63fc72b2da6e79f9688a50d329befb1ce12a9"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-05.parquet",
+      "row_count": 31,
+      "sha256": "a558df572d7acf7f9f4c3f64d9e2ae8f6cbde4b7f21a504ce5cbabf521422789"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-06.parquet",
+      "row_count": 30,
+      "sha256": "08effb090df3b930c08b73c11331d0128ec0efa016dd842f11008d75bac0fa0f"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-07.parquet",
+      "row_count": 31,
+      "sha256": "96e8cb6b9676c6a7d6de7fee6ec15f9de4c93cb1adaa7aee82b1a6d56f6c9f6d"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-08.parquet",
+      "row_count": 31,
+      "sha256": "148464552f6bcce2cd3c3bad2276356c144f690cd4f24bee31297f6742ce6961"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-09.parquet",
+      "row_count": 30,
+      "sha256": "77b38b008f7e34c85a945242fcf334825d45de88bb924498f895a168bafbb1c2"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-10.parquet",
+      "row_count": 31,
+      "sha256": "1296054b61bfd7fb552bda71522cc712c069cc550281b5cc7679277507d10650"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-11.parquet",
+      "row_count": 30,
+      "sha256": "169392eb09b182483d19b345057819d48ecee98660ad24883a6b9a29221a5f4a"
+    },
+    {
+      "path": "ETHUSDT/1d/2022-12.parquet",
+      "row_count": 31,
+      "sha256": "bf2baac5c2e5d845309579a4142c0e6db02e8c2e27e585c483b1dfd46a7f6f0f"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-01.parquet",
+      "row_count": 31,
+      "sha256": "ebdfdead22229c41326582a48613901d672de6186840fb72e325409f65ba4f15"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-02.parquet",
+      "row_count": 28,
+      "sha256": "78aa68c4bdc35d4c629434db2813dac3310b19515d3921767a9bda677b0f68f1"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-03.parquet",
+      "row_count": 31,
+      "sha256": "1d136b94a1e9c561a730b916206c5198801bb35d3fb9e25bf48aac5651cfa277"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-04.parquet",
+      "row_count": 30,
+      "sha256": "8d33655cdb6399295aa6ed96ab866bf145b05992726e153d8cdc93244b840da6"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-05.parquet",
+      "row_count": 31,
+      "sha256": "bbe4fc698d25c389bc19bf9eeac68ad1de3b3a85a5c3ce86ad4446557d6f3fd3"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-06.parquet",
+      "row_count": 30,
+      "sha256": "4dad4b86a1c6ff07bbdbc98ed30c7ccc3a961e54779f8a5dbf0c0c87383a3f76"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-07.parquet",
+      "row_count": 31,
+      "sha256": "de3e4134b145097ac8b80eef093ea66176a8d94c1c8e6f6b8a904ca42caf64cb"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-08.parquet",
+      "row_count": 31,
+      "sha256": "2ce88bc781418931ab7e1338e3d4992ec6c95ca8311360d930badd201717e0bf"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-09.parquet",
+      "row_count": 30,
+      "sha256": "22170942190f1cf91b16ae514b941075a842b3057a6fbfd1a89f9288cd9bfe5a"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-10.parquet",
+      "row_count": 31,
+      "sha256": "81bc47296b4b6c05fd6aae84aebb850ecdf36a6690a938fb0129eb3e052f9f4b"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-11.parquet",
+      "row_count": 30,
+      "sha256": "2aaf9256563e56461614c0959007b2f39f30a3358dfd75bf2ea307b7bdc4753c"
+    },
+    {
+      "path": "ETHUSDT/1d/2023-12.parquet",
+      "row_count": 31,
+      "sha256": "2b8719e6518312b8639b7760cefe3f4c2e12d8bce9ffc0b26e09a0b3b7a80630"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-01.parquet",
+      "row_count": 31,
+      "sha256": "8790949b81ac794dbfd1fe9b209aa515bb47bf4d409196c09c73a6b86002c67b"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-02.parquet",
+      "row_count": 29,
+      "sha256": "b2a7172551c21bbf129d394a9c7da3273ea9acdf5820f6e3dee63839eb6fbb49"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-03.parquet",
+      "row_count": 31,
+      "sha256": "aa8341f6ebbcc8ea77c37e00b899a5eaba67c7cee4347809e718796c7e57b9fe"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-04.parquet",
+      "row_count": 30,
+      "sha256": "b444b54c63ed46932ec50e0477da26e4efef477113681ae1f78160118d11e1f3"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-05.parquet",
+      "row_count": 31,
+      "sha256": "6877b5306d05d20f4c935fc5cb169e6ae61c9cb78209c5dd8f1e840f1e57dab2"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-06.parquet",
+      "row_count": 30,
+      "sha256": "452cbfab0204835df760e2e384bf09154eb6e13e8c90df830ada6e3f248d7541"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-07.parquet",
+      "row_count": 31,
+      "sha256": "ab9d7f3058fe4978ff96b9b97cd5f5f9cada653b84e0a9a7a4c2516c9c7db36a"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-08.parquet",
+      "row_count": 31,
+      "sha256": "76857cd79385631c1601c8d838610883dfd504fd81238f3561bf5e7e39e05328"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-09.parquet",
+      "row_count": 30,
+      "sha256": "fec5767776fa4577be6cf963419bbae2d4e0eeb0e85285be0de7cc43273d8bdc"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-10.parquet",
+      "row_count": 31,
+      "sha256": "01ef20097d952004297e205dab80928f5ed4dcf6686e81a204070541da549caf"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-11.parquet",
+      "row_count": 30,
+      "sha256": "a39d6ae838cc1a3adf3740ebdffd6d8059d443a86ff73cffcddbc61c85c7d533"
+    },
+    {
+      "path": "ETHUSDT/1d/2024-12.parquet",
+      "row_count": 31,
+      "sha256": "e2760401347d1f17040dc221a9e595bed0e1f7f5e2c62412173ceee739bfe812"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-01.parquet",
+      "row_count": 31,
+      "sha256": "4b8ba2d8e00971dff8b61f6116175dd32ea69f503dcaf87d18697c0c1fcd8452"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-02.parquet",
+      "row_count": 28,
+      "sha256": "fad62823ea653e7e20be8853034733b6ca8e438a0f381fc9a7d09ef24b272ef8"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-03.parquet",
+      "row_count": 31,
+      "sha256": "773a065d347af84e81853529dc64d83c89134239ddf3c2263b2a46c052a213d8"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-04.parquet",
+      "row_count": 30,
+      "sha256": "59b88153ac761e573118e388fba5ec549d1a564749060884481e2fefa4fe50fe"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-05.parquet",
+      "row_count": 31,
+      "sha256": "9e3c2d3162e3eca21e8a086a0767ae3658954c43fd254414af6040f1ad1d4e5f"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-06.parquet",
+      "row_count": 30,
+      "sha256": "2332a204fbf1b4d001f1eda423f613be77efe37b0b9a3a740cdf71fd837fe220"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-07.parquet",
+      "row_count": 31,
+      "sha256": "8267d8ccd809790876669751cada5ea93247b6bcdb6a9c2de3997e651ecd88a3"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-08.parquet",
+      "row_count": 31,
+      "sha256": "def97cba62f2833bd04247d9a3939183f90323cbbb52c32adfcde706076df042"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-09.parquet",
+      "row_count": 30,
+      "sha256": "db5f5dfb4ccc7a420157c3812ba80069f6c8b6e66576d1e4a5ba4d1edd753914"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-10.parquet",
+      "row_count": 31,
+      "sha256": "17d94980502dcf186a01b898dc9cebbdf830514780b8cd225e2d9d7d45d7ef99"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-11.parquet",
+      "row_count": 30,
+      "sha256": "443d20e3b30b2ff60d10ea7737f624adda38a82a4f95bb8e2e87e88df7d7597d"
+    },
+    {
+      "path": "ETHUSDT/1d/2025-12.parquet",
+      "row_count": 31,
+      "sha256": "b54dd0bbf6cf98c689522d4777519ec25159b7ba82a6dce02c4acd430d93fb24"
+    },
+    {
+      "path": "ETHUSDT/1d/2026-01.parquet",
+      "row_count": 31,
+      "sha256": "d4a3e75310a4c8b5f079ee91873dc2d42444d6ecf7a71a531ebced4fe806fe25"
+    },
+    {
+      "path": "ETHUSDT/1d/2026-02.parquet",
+      "row_count": 28,
+      "sha256": "1b6482547d6ecf3dd2e8d7841d3939cb74f19762dd089f100e3f69a7b961a7da"
+    },
+    {
+      "path": "ETHUSDT/1d/2026-03.parquet",
+      "row_count": 31,
+      "sha256": "2813c5f2fc6d9732ed11cae82ad48b41305eeeab880d2df50713f3a704f76060"
+    },
+    {
+      "path": "ETHUSDT/1d/2026-04.parquet",
+      "row_count": 30,
+      "sha256": "0497e5c482456b2e424770dc3fec9da2989fc0d25929800a0b5629b3af30f3cf"
+    },
+    {
+      "path": "ETHUSDT/1d/2026-05.parquet",
+      "row_count": 31,
+      "sha256": "de0c2836332c6b972b683f2d0904ac401c3b54f410cd2fb12f1460baf1441e4a"
+    },
+    {
+      "path": "ETHUSDT/1d/2026-06.parquet",
+      "row_count": 30,
+      "sha256": "80eecbbc019ca6d1935d1eaec55b9a1d74109d8a6d887f4906a5b97940d1f6fe"
+    },
+    {
+      "path": "ETHUSDT/1d/2026-07.parquet",
+      "row_count": 31,
+      "sha256": "064caa81922375a14fc1ba0c6f7ef4350d84c91eebe380712ae680c75cf869ad"
+    },
+    {
+      "path": "ETHUSDT/1d/2026-08.parquet",
+      "row_count": 31,
+      "sha256": "db33a84379c271b33d28e3bfac379864c3fae561055371eef5bde4fd0c20a660"
+    },
+    {
+      "path": "ETHUSDT/1d/2026-09.parquet",
+      "row_count": 30,
+      "sha256": "fa69436591125e90c4b73e309ec92e9d228e0e99952c0189799711f274f5f433"
+    },
+    {
+      "path": "ETHUSDT/1d/2026-10.parquet",
+      "row_count": 31,
+      "sha256": "8c28cd0e5cfa228080312af2835184f2aa3074067de007a8451e82db8cc87b6c"
+    },
+    {
+      "path": "ETHUSDT/1d/2026-11.parquet",
+      "row_count": 27,
+      "sha256": "1b4fd463af679adfbfa2c43cf4ee3b2881359b06a9cf60946e516e32859b35fc"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-01.parquet",
+      "row_count": 744,
+      "sha256": "a40c88c605814026c6c9a423bb684038707b8c9c352da7c47d62d3e0a96b53fb"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-02.parquet",
+      "row_count": 671,
+      "sha256": "ff31c07c1f907e57157d914cb175ec4e116c1a25e2eee8f75b119c5af65853e8"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-03.parquet",
+      "row_count": 743,
+      "sha256": "4e151b799832dc1bd8d7ba16a2c487a4d7ab27f2ee3de5e6878758f5334546d7"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-04.parquet",
+      "row_count": 715,
+      "sha256": "5dc7db201a72e38e6f99635f458a6527872ab4be7d76474b8feb7e48036564f2"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-05.parquet",
+      "row_count": 744,
+      "sha256": "6293ad149c483d9a83d6fdd3cddfeda9a64eb5e0d185a0b156faecd53187762a"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-06.parquet",
+      "row_count": 720,
+      "sha256": "ddacf3c5873e373c1fddf657b8725a2ed3ea2fc6776d789d299307f2fc21e615"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-07.parquet",
+      "row_count": 744,
+      "sha256": "42ee52f89780aa55d5d30f04d8f34411f40076e7c0f7a31badd43dbe43e3bc7b"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-08.parquet",
+      "row_count": 740,
+      "sha256": "fc5739af1eaaae5299a9556b14ac8b86f5a07f6cdf1dac3d004f49b7f44f7b52"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-09.parquet",
+      "row_count": 718,
+      "sha256": "1f40b0e8f3f94572b967a1c49050c8a300dcefebe8de0694679aa9e654653948"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-10.parquet",
+      "row_count": 744,
+      "sha256": "3f7bd5bf6b7efadfc2f23aa11cce8068815c6a70cda024e26ed346d8af072613"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-11.parquet",
+      "row_count": 720,
+      "sha256": "7c06040b38dc41e9d7b564c72be0d29b8b9b1c3ff73db555ce032b34050c5d90"
+    },
+    {
+      "path": "ETHUSDT/1h/2021-12.parquet",
+      "row_count": 744,
+      "sha256": "3737a533e32aac1d5ede7ccc6ecee25d83132d9b7a92f7cdcfdebf6d47366af6"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-01.parquet",
+      "row_count": 744,
+      "sha256": "ff768089eebb048c0a09c9aed21808cc75e1a98860a0d836f055c40039bbe1ce"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-02.parquet",
+      "row_count": 672,
+      "sha256": "a3b9aacf325a19b29f89120e05872be2526ec668708e85cd5d75f9f7ea8758ee"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-03.parquet",
+      "row_count": 744,
+      "sha256": "dbee33e984178f427cfbcf46601fe9cce94d23ebaa83884b536dc576f4073183"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-04.parquet",
+      "row_count": 720,
+      "sha256": "378cf3d898c1789af43a597de7e96164b7c3a572976a44302f956c2231e7798c"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-05.parquet",
+      "row_count": 744,
+      "sha256": "cfc94fea19952dba3a2539c0f602680af86a6d55e51873fe40d4ed28f74e3fc7"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-06.parquet",
+      "row_count": 720,
+      "sha256": "f3c2f089762d1cfd78ebcff5ed052058f7ff8dea3b19f02f60e240bdbe064047"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-07.parquet",
+      "row_count": 744,
+      "sha256": "5cab8417b98bb8b58f8003300ba2432f927a54bebfe0534502ada052826f480d"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-08.parquet",
+      "row_count": 744,
+      "sha256": "a7a6a1c98c63e16f3620d84e9f2185d7b7153123f9382b1ab8e7eb5ed69e3cfd"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-09.parquet",
+      "row_count": 720,
+      "sha256": "18fc76d267813438916915e9ec466345f7279bdffd583394f43c55682bd4df79"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-10.parquet",
+      "row_count": 744,
+      "sha256": "a8093bfd377a8592dc5e37c5ee69b08876442cd4482f2ab8cc7d09d25d51ddac"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-11.parquet",
+      "row_count": 720,
+      "sha256": "caca279d4fa5ef508f79cefa62e9715c42993ef45a29d1ec9d47712ae461dfa2"
+    },
+    {
+      "path": "ETHUSDT/1h/2022-12.parquet",
+      "row_count": 744,
+      "sha256": "3c179b080c3e3bbaae8e15aa26aca936b85241eb1256ad606e8d48be954faf6b"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-01.parquet",
+      "row_count": 744,
+      "sha256": "7a91602caaaa6cf9684dfe6e59e0b501b0c2637f7bfbe7234328507020af1bea"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-02.parquet",
+      "row_count": 672,
+      "sha256": "e4149497fac12a9dfedca3ef866184d05d2ca2eb62b7f859b15d7b048a13d341"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-03.parquet",
+      "row_count": 743,
+      "sha256": "7b43233926ac8498bda56b09dec8d415d8055d5bbd42dbb531dee7714647622d"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-04.parquet",
+      "row_count": 720,
+      "sha256": "f499819422f7202558599ee8db4ad821979fa3902915a3f7929c10575001a873"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-05.parquet",
+      "row_count": 744,
+      "sha256": "e0d9ebb48dcb6426127573c4972cbf39a6e11fb3bf272fbab3846b4d8c300414"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-06.parquet",
+      "row_count": 720,
+      "sha256": "63c7cf819bf4c9b78312c50bfb75a73e83a7fd37dbc273283dd4e6a2e10fb4cb"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-07.parquet",
+      "row_count": 744,
+      "sha256": "61b71b204ed74ffd608539401c4336280c7ba85c256663e12bb7c15cb4f17da8"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-08.parquet",
+      "row_count": 744,
+      "sha256": "0a7f0889766e8d062375fe01dbd89ebee864781f2728ef16a46b5b5e5e82ca18"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-09.parquet",
+      "row_count": 720,
+      "sha256": "5ddb669c015d8b32c1d07013fce8ab39574f4f62592d7103beee2fad1f9da9df"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-10.parquet",
+      "row_count": 744,
+      "sha256": "e3d35c3ebacd76c6b17b4c4ecf7b5a78e3f4e6d79c14e3f2ef5e7d4bcbc8ac4a"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-11.parquet",
+      "row_count": 720,
+      "sha256": "bfaea4a5808bec9c737f6d7fd43631dc8c8f2ea0683c89024437fe2bfd4ffa80"
+    },
+    {
+      "path": "ETHUSDT/1h/2023-12.parquet",
+      "row_count": 744,
+      "sha256": "1fefeda0b8e8d1e0390f1daa2210b45b7dcd236f1453052b96e31452ee46a830"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-01.parquet",
+      "row_count": 744,
+      "sha256": "b1f6de022da177599abacc7a0ffc001a10cf3e9b2b8c6dd3446a5dc1282adbdc"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-02.parquet",
+      "row_count": 696,
+      "sha256": "d157dbd3cbdc57e0f16acbf44a4576c0e557188e99dfea95ba1c60a3b588b42f"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-03.parquet",
+      "row_count": 744,
+      "sha256": "71a2040633de769660787aab277096e4221bcafe1021b0fa58b32ee8c4c84872"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-04.parquet",
+      "row_count": 720,
+      "sha256": "4aae6225c5821c087d88b7e104e25e1d2b6155c00166ac21a671894dfc0fb9f9"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-05.parquet",
+      "row_count": 744,
+      "sha256": "a0a7abf01ad7d56110806e06641ca3a72d04ecb34013cecd64013a368f32f85a"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-06.parquet",
+      "row_count": 720,
+      "sha256": "c592a8c50285abc6d963b61f737f5a92d1c44c717d6a91947f7ff62a671940a9"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-07.parquet",
+      "row_count": 744,
+      "sha256": "06d392b6af5afadc3e8e9d8ad1d258024b1f0fe936573306f3d4869ab0f670ce"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-08.parquet",
+      "row_count": 744,
+      "sha256": "7889be45b50fe67a38c4c43981d5b5010f1a02e8b39b141beb5cf66e30b18498"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-09.parquet",
+      "row_count": 720,
+      "sha256": "7c3b23a1c3b43a0793c813eb27df872516d51254425a1fed368a6dc126118f02"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-10.parquet",
+      "row_count": 744,
+      "sha256": "f1e031d478c420c8f72879ebce54eefb286a234aa22f15ad977808740eca9f9a"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-11.parquet",
+      "row_count": 720,
+      "sha256": "28469a277098140d4777723864172095c7d3bb08b453467b25edc6de7af4a262"
+    },
+    {
+      "path": "ETHUSDT/1h/2024-12.parquet",
+      "row_count": 744,
+      "sha256": "0fc80547345e042033a6932de909f5dbfaf89a815a4b4b09c60de2cca4fc4d38"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-01.parquet",
+      "row_count": 744,
+      "sha256": "90486529e4ce310b2fc1dc03e1885621766580e8a588e03b14ad961e2304eb99"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-02.parquet",
+      "row_count": 672,
+      "sha256": "cdecb4ad079c81dcbf04fa3cccd6edc1b23db0fe8c6289da76601c311413a3bb"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-03.parquet",
+      "row_count": 744,
+      "sha256": "88a9d991dc4eddd1e273d55406ef089404e86d460b5fa075ebd689cf98415265"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-04.parquet",
+      "row_count": 720,
+      "sha256": "0e21654e6ac0eacfc352c20fe251a1cbeb8cfac67ec8e0791b714670b3b0da6b"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-05.parquet",
+      "row_count": 744,
+      "sha256": "96a550ca8b92dc36d8a9a7858c81e59628e0b961a8b4e04a65b6666feabd9734"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-06.parquet",
+      "row_count": 720,
+      "sha256": "35f5b08c530a9349bb66423b1ab36c4d8b6db0cec392bd5b39979541bd454bd0"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-07.parquet",
+      "row_count": 744,
+      "sha256": "efac5b9a152a3a236b78eaa9702480e3c9ed9ff259da628e5b23a929d50e28a3"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-08.parquet",
+      "row_count": 744,
+      "sha256": "f36e5d999417b877dcb1859f1af41b6ff054bb19356c56a07c6490b06212f3f0"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-09.parquet",
+      "row_count": 720,
+      "sha256": "7a0188a35e9d4d6b0f454df098d04e7bbf0070d2f9fbb48c4c3719e7c710d4ff"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-10.parquet",
+      "row_count": 744,
+      "sha256": "71b4a83d44c13ddac6e972598e95853339c09bb6a077d4e425bc757205c28394"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-11.parquet",
+      "row_count": 720,
+      "sha256": "56f7186871721175e7669332ca706c0588c35e0c96bddc5178143cc81a62f6e1"
+    },
+    {
+      "path": "ETHUSDT/1h/2025-12.parquet",
+      "row_count": 744,
+      "sha256": "0d5bd53d3365a18bb0d2f0299fc85a0b62841ff8b1820469535c8428cc4a5fba"
+    },
+    {
+      "path": "ETHUSDT/1h/2026-01.parquet",
+      "row_count": 744,
+      "sha256": "d851034e85327bc07ab485ff28ab9ac4311f21ed87573179a6525d4e3e6dbd8a"
+    },
+    {
+      "path": "ETHUSDT/1h/2026-02.parquet",
+      "row_count": 672,
+      "sha256": "6f7a462e525e2b5012c13802186354a7fd47d875141be007bbec5eabe27eec0c"
+    },
+    {
+      "path": "ETHUSDT/1h/2026-03.parquet",
+      "row_count": 744,
+      "sha256": "2acb62c978a7a2e0b933df125e6c9e8225f404903ba0653c3361a02aca0d7de3"
+    },
+    {
+      "path": "ETHUSDT/1h/2026-04.parquet",
+      "row_count": 720,
+      "sha256": "ac55ad310f92fa7de0578d8e82862cf3bff0365b1bb27d168c1a2ff8628dce3f"
+    },
+    {
+      "path": "ETHUSDT/1h/2026-05.parquet",
+      "row_count": 744,
+      "sha256": "ca53b99de981a9a50ef33fbc65e9acbad747bac5118c165deeef3835723db94f"
+    },
+    {
+      "path": "ETHUSDT/1h/2026-06.parquet",
+      "row_count": 720,
+      "sha256": "3f88a3da326107937aa7546a20c464af91ad528907de496bfd2dd5ecdcaafb83"
+    },
+    {
+      "path": "ETHUSDT/1h/2026-07.parquet",
+      "row_count": 744,
+      "sha256": "999e4c286ea7c2041d567de85178ffa2fd1ebeb099b4cab7b679a4656bb04767"
+    },
+    {
+      "path": "ETHUSDT/1h/2026-08.parquet",
+      "row_count": 744,
+      "sha256": "334453fef96581db632e95a93a00048e3170f6930da0fa16e9c659774686a58d"
+    },
+    {
+      "path": "ETHUSDT/1h/2026-09.parquet",
+      "row_count": 720,
+      "sha256": "17fdc48e644eb96fb850147385dd577ea7ae1755a12dc1d76c95a0371d072e7a"
+    },
+    {
+      "path": "ETHUSDT/1h/2026-10.parquet",
+      "row_count": 744,
+      "sha256": "895229a0a22b17e353c53df604275ee9ffab9df4da99ad4d83f9ab815b7491d4"
+    },
+    {
+      "path": "ETHUSDT/1h/2026-11.parquet",
+      "row_count": 669,
+      "sha256": "6f76d7fd324898079272438390bcdab84ce67f0e75cf6a04a1d3badd53ec25e0"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-01.parquet",
+      "row_count": 186,
+      "sha256": "2f5550ba4b2ac239c6549985eac720615cc7c47a84785e05dc0e01479ce03cb4"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-02.parquet",
+      "row_count": 168,
+      "sha256": "26f4df8d9d87cd5fa7c6523e170c59bcb8337b5240f56f1ef38f46cba20913e7"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-03.parquet",
+      "row_count": 186,
+      "sha256": "3a8b399effd4ae0b6a18c30ddb2c03086c5177d23545c211ceba20bdec7ec9d8"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-04.parquet",
+      "row_count": 180,
+      "sha256": "6864ac8046eb66d536046508cdaf1b5b21328b8ee89cb21b7a4d276bf2f3b617"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-05.parquet",
+      "row_count": 186,
+      "sha256": "8c0ea4d8110034780c4941e114436d36721d27b25c603241d2220a69e1016d5f"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-06.parquet",
+      "row_count": 180,
+      "sha256": "f91d0ff699c4dc44b1ca388b9f8db47a546a27ee5d8f602dea3d87c132223bc8"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-07.parquet",
+      "row_count": 186,
+      "sha256": "256dd6e6fa9658800769338515da31140a22bc94e70f92365e0bac6d5c23e8c8"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-08.parquet",
+      "row_count": 186,
+      "sha256": "1582111817bc8a2ce2df2f6b90ecd9dddfb5aa568f7bc63f07b34187663acf5e"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-09.parquet",
+      "row_count": 180,
+      "sha256": "50c497d267d3374c20cf7ba7431e6694d5aa8cbabdd5d7222f4b6efeb63e5585"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-10.parquet",
+      "row_count": 186,
+      "sha256": "b38bdc41684696cf9214e9d51f47d5f4b094fc7fada806a4a2e2ede452ed8467"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-11.parquet",
+      "row_count": 180,
+      "sha256": "7b228e0e8413f7feae50ae6600bfb2ea5d8ca4753d3f2563a406a422e1c1568c"
+    },
+    {
+      "path": "ETHUSDT/4h/2021-12.parquet",
+      "row_count": 186,
+      "sha256": "be67fa5082e571ff93456c3c53ba32e063345bde0dd6ca9817cd861b1be93b6f"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-01.parquet",
+      "row_count": 186,
+      "sha256": "86dd533e3a7efad2da5fc2b019e8425fb5c20b49597b75331332ecb5f79ad527"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-02.parquet",
+      "row_count": 168,
+      "sha256": "cae48eedc2d579cd00fc94470045d386006589be863bb5177322a10340e87cd3"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-03.parquet",
+      "row_count": 186,
+      "sha256": "2cb5dfb6827585f949c941f3b49102252843fdc19dcfe2008ac267b12b45a3ba"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-04.parquet",
+      "row_count": 180,
+      "sha256": "5269ad20f6d1f98d886d69147a16a97aa465e64825fc530665f0988cd8e94cbc"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-05.parquet",
+      "row_count": 186,
+      "sha256": "d7df6addeb50cf06bff3bcb625c26ba74afb7cd5291c6c4457bd6de7c7fd50d3"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-06.parquet",
+      "row_count": 180,
+      "sha256": "8cd551980b4ea9e91f71cffcff64d3b6e8357cd151fc259fcfc916ab36c7203f"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-07.parquet",
+      "row_count": 186,
+      "sha256": "39a8142ff7a53d0c0e1d5772c3579e6b8035492a4b97b8b9d6ee26ac1e0ad9e7"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-08.parquet",
+      "row_count": 186,
+      "sha256": "2c1664d4e122205409133373bf53ccf5ef3a98c7ee8792814fa0506dd7c318d5"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-09.parquet",
+      "row_count": 180,
+      "sha256": "527bafe751db998a57ad782214a9d24c216c5d718c55a7531f306bc18a3ab24c"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-10.parquet",
+      "row_count": 186,
+      "sha256": "6536bb5b6f4d5536af74247b1b95d2d0f2ffe2dfe286f208e54ba358ff55843e"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-11.parquet",
+      "row_count": 180,
+      "sha256": "9ece8f6860cd2c3256439c07fb74d21dfe61109fd9045dd9dd92d2f010675042"
+    },
+    {
+      "path": "ETHUSDT/4h/2022-12.parquet",
+      "row_count": 186,
+      "sha256": "514f9124812484c0dd190d9f1eb03c7d145ad4e5aeb03f253c43a991d44f7935"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-01.parquet",
+      "row_count": 186,
+      "sha256": "25ae0c244e9ff39216b34aa6bc99ee725a237b4aa499f3762fde8d1820ce262e"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-02.parquet",
+      "row_count": 168,
+      "sha256": "2aadae7602fdf4c5b369b0889e30d4e3f9ad2174ff6fbf869073597743725d6d"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-03.parquet",
+      "row_count": 186,
+      "sha256": "8390816394db8936510ff15c48626490e1a193851fce035b3b7c16a2c28f4d7a"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-04.parquet",
+      "row_count": 180,
+      "sha256": "2b13c12bd5699068ca701b281cfef69ff9135e3fcdf5e9d4fb1bdb20a52e1470"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-05.parquet",
+      "row_count": 186,
+      "sha256": "b331ba639b21aee463afbea767b1d3bd070e19ca158e0533e23cf1ee3080dd12"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-06.parquet",
+      "row_count": 180,
+      "sha256": "3d11040ba4b009a92fd36a36d083a61ea7669559b9b5c29cd181bf5261d8c189"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-07.parquet",
+      "row_count": 186,
+      "sha256": "3bc5760ee1a4741111a2db3bb47be7cb6ab189042bf01779b14147cd9cda9edc"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-08.parquet",
+      "row_count": 186,
+      "sha256": "974f1abdff7e73091e99e4b6318da65618d422de52e57afa9201896abe556555"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-09.parquet",
+      "row_count": 180,
+      "sha256": "5383df38cf0c1b242e2e1114adc07e1f96cf3626cac7287daae5f1276f9274f2"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-10.parquet",
+      "row_count": 186,
+      "sha256": "b3b65bbbd5b5d0de5ca029858b558e3e9d36382a102bfdec93441bfe77d15e05"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-11.parquet",
+      "row_count": 180,
+      "sha256": "a4a01cb33be85cfa6c6017d9824ee5ca3195c3c1155eb787c71a2ae02a938f3d"
+    },
+    {
+      "path": "ETHUSDT/4h/2023-12.parquet",
+      "row_count": 186,
+      "sha256": "bfbb999b401b24c5022c6d2936d7eea94822309b497a5dad2685b627c41d5485"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-01.parquet",
+      "row_count": 186,
+      "sha256": "4ff80cd2a472d67436d6f0d3d57bc480b9f12bd98de25dcfb11dbc35970c02a8"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-02.parquet",
+      "row_count": 174,
+      "sha256": "b62833a5f2c675f51ecf66443a29c52f03590a60f385bfd0dc0def6cee5f6052"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-03.parquet",
+      "row_count": 186,
+      "sha256": "84e4737867b526e265d725aab109f5f8879c67139e736f700dc366345da32401"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-04.parquet",
+      "row_count": 180,
+      "sha256": "868126d0757a50b201a63724494d79aae5aafd88aa2b567dc4b9be3ff4c42938"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-05.parquet",
+      "row_count": 186,
+      "sha256": "486b2f70bfadc8dcebc9c47fe735562709300bbed01fbc07b6c6431ad648cabb"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-06.parquet",
+      "row_count": 180,
+      "sha256": "fec16324dc44b76d799a163344738d89d6e03dda36345621d4fe020b4e866ea3"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-07.parquet",
+      "row_count": 186,
+      "sha256": "73d484dd44fe0cae5b6f58e616a1e751ef267238857fc9e5824f9afa397934c5"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-08.parquet",
+      "row_count": 186,
+      "sha256": "6d41e6a05160fe6c61cb99987714e6a485a0d9fb5d64833a3cd490e40cb74af2"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-09.parquet",
+      "row_count": 180,
+      "sha256": "776c5eab4a6647618c20bca325b74fbf941f9fd1fbb968587c2a69e2bedf16d0"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-10.parquet",
+      "row_count": 186,
+      "sha256": "6ad7ff13157deeaa47885fe9dd545ad4d496776e6f05d66555849f04577de9b5"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-11.parquet",
+      "row_count": 180,
+      "sha256": "83a1b07e92d4ffabdc21250723d00a016acab85c3849be52785458d72d900a98"
+    },
+    {
+      "path": "ETHUSDT/4h/2024-12.parquet",
+      "row_count": 186,
+      "sha256": "905dedcbd4081554da95d95743e8bf9b1505b959970e3d84b1689611d3b2cad0"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-01.parquet",
+      "row_count": 186,
+      "sha256": "2ce6e04cceb08faaa5f6282de02bfc902a965a0728cc36902bda6d7645b2a3c3"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-02.parquet",
+      "row_count": 168,
+      "sha256": "27ae5a85a4fff01a86bbb223f837e0ddbfc2098c4e5e8a7cdaa39770ee605d7a"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-03.parquet",
+      "row_count": 186,
+      "sha256": "4a4f896273b5329c541d6d6802b4a5132ca006888dda9dbb1e954b0fc1132f54"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-04.parquet",
+      "row_count": 180,
+      "sha256": "f33bb6bb42858f49bf742ca3a34e0549f9199642a55ea8e4af6097f16f08fea3"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-05.parquet",
+      "row_count": 186,
+      "sha256": "197d10df209374cb496e137e4563d81fa029c2c8a89f64d0aea7780866aced1a"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-06.parquet",
+      "row_count": 180,
+      "sha256": "2b899614a357b22bb03472c8afec23c5b7b45e98a7ede20a80b5ba6acf6b780c"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-07.parquet",
+      "row_count": 186,
+      "sha256": "fb0eed244bf65237fd945fa5f7221d35815308f7984372cd1ed3bfb9ead6d3f9"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-08.parquet",
+      "row_count": 186,
+      "sha256": "e1f97ae3682a79158e16e3b4f915f3e6be0c6b0174ba017cb11f6e4330d09202"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-09.parquet",
+      "row_count": 180,
+      "sha256": "0a0699a80d2cf94f50584ce1655c3ef38b7b562cdeb59b33ec900cb3a26e0808"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-10.parquet",
+      "row_count": 186,
+      "sha256": "c3c04a647a2ec9a5efac9b06440e812e003d3ac4d1ecebd552d09f7d40cc8ec2"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-11.parquet",
+      "row_count": 180,
+      "sha256": "2ce9b837b3fa723944e8fc57ac485c9ae78f113ed232fac0919a09c18925798f"
+    },
+    {
+      "path": "ETHUSDT/4h/2025-12.parquet",
+      "row_count": 186,
+      "sha256": "c51a2da11c6d4471aa81e0f58ae46bd0d54f4b1e2e876b73d72a32d52580f258"
+    },
+    {
+      "path": "ETHUSDT/4h/2026-01.parquet",
+      "row_count": 186,
+      "sha256": "5331b76f60c1e37c20b8071748d00f25c4e6a1d06cb7fbb3420a6c07c0718e79"
+    },
+    {
+      "path": "ETHUSDT/4h/2026-02.parquet",
+      "row_count": 168,
+      "sha256": "21faa69f8f54c6c12d72da8171aada7a63e02b14e27741df27b8d72843a9b97d"
+    },
+    {
+      "path": "ETHUSDT/4h/2026-03.parquet",
+      "row_count": 186,
+      "sha256": "a2ca360e779424ebeaa386da926cee2e34c82d2305e04a5319e3cc70fbaa6a54"
+    },
+    {
+      "path": "ETHUSDT/4h/2026-04.parquet",
+      "row_count": 180,
+      "sha256": "2cffb3dffc1d992186e16a2e0743203b137178836f8b94fe5ed8637b7740024e"
+    },
+    {
+      "path": "ETHUSDT/4h/2026-05.parquet",
+      "row_count": 186,
+      "sha256": "0203851e1fd46ce5600c10c3d5b7c5ae8d646e3947fef76c50c931dac8bc28f8"
+    },
+    {
+      "path": "ETHUSDT/4h/2026-06.parquet",
+      "row_count": 180,
+      "sha256": "70961bd658a5ebf2fe94047505f393a710a00b6be1fabd6ee357e193bb68381f"
+    },
+    {
+      "path": "ETHUSDT/4h/2026-07.parquet",
+      "row_count": 186,
+      "sha256": "61b088697a6f578cb6d59cd79b91e54fe445242e24bb007ba7ed1d93e68a9513"
+    },
+    {
+      "path": "ETHUSDT/4h/2026-08.parquet",
+      "row_count": 186,
+      "sha256": "90e0a2c2eee671bffa7ee98a6a3782ab16228de107dd124ffe89571012e60b34"
+    },
+    {
+      "path": "ETHUSDT/4h/2026-09.parquet",
+      "row_count": 180,
+      "sha256": "f2bb97dadd788fd8a8d5c9f69ceb5e7a78bd5420b2bb923281e86332c94e948d"
+    },
+    {
+      "path": "ETHUSDT/4h/2026-10.parquet",
+      "row_count": 186,
+      "sha256": "30c799c4a36e33e210e49ee37499e2bc288285a2e08fd47004a3db93574428c2"
+    },
+    {
+      "path": "ETHUSDT/4h/2026-11.parquet",
+      "row_count": 167,
+      "sha256": "9e1e3411c5dac8420ac154a694c0f5b5b60c9f883e4c77a679a65742ab991a4e"
     }
   ]
 }
