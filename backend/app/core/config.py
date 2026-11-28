@@ -45,6 +45,16 @@ class Settings(BaseModel):
     fvg_min_atr: float
     equal_level_atr: float
     equal_level_min_pivots: int
+    primary_timeframe: str
+    label_horizon_candles: int
+    train_end: str
+    val_end: str
+    test_start: str
+    test_end: str
+    analog_k: int
+    analog_min_samples: int
+    analog_recent_exclusion_candles: int
+    wilson_z: float
     random_seed: int
 
 

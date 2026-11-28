@@ -34,6 +34,8 @@ are first emitted when their right-hand confirmation window has closed.
 | `equal_highs`, `equal_highs_level`, `equal_highs_pivot_count` | Event and latest price cluster of confirmed highs within the configured ATR tolerance. | Confirmed pivots; tolerance uses ATR at the latest pivot confirmation. |
 | `equal_lows`, `equal_lows_level`, `equal_lows_pivot_count` | Event and latest price cluster of confirmed lows within the configured ATR tolerance. | Confirmed pivots; tolerance uses ATR at the latest pivot confirmation. |
 | `nearest_{support,resistance,contested}_{lower,upper,touch_count,first_pivot_time,last_touch_time}` | Nearest visible zone for each relation to close, with protocol bounds and touch metadata. | Confirmed pivot clusters; configured ATR width, minimum touches, and expiry. |
+| `nearest_support_distance_atr` | Close minus nearest support upper bound, divided by ATR. | Current close, nearest confirmed support, configured ATR period. |
+| `nearest_resistance_distance_atr` | Nearest resistance lower bound minus close, divided by ATR. | Current close, nearest confirmed resistance, configured ATR period. |
 | `{support,resistance,contested}_zone_count` | Number of visible zones by relation to close. | Confirmed pivot clusters at the current close. |
 | `gap_in_lookback` | True when a missing-candle interval is within the configured recent-candle window. | Configured gap lookback; no gap filling. |
 | `is_warmup` | True for the first configured number of candles in the series. | Configured warm-up candle count. |

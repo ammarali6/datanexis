@@ -4,6 +4,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from app.core.config import Settings, get_settings
+from app.schemas.ohlcv import timeframe_to_timedelta
+
 
 ZONE_CATEGORIES = ("support", "resistance", "contested")
 ZONE_FIELDS = (
@@ -145,4 +148,73 @@ def add_support_resistance_zones(
             result[column] = pd.Series(values, index=result.index, dtype="float64")
     for column, values in counts.items():
         result[column] = values
+    result["nearest_support_distance_atr"] = (
+        result["close"] - result["nearest_support_upper"]
+    ) / result[atr_column]
+    result["nearest_resistance_distance_atr"] = (
+        result["nearest_resistance_lower"] - result["close"]
+    ) / result[atr_column]
     return result
+
+
+def zones_at(
+    symbol: str,
+    timeframe: str,
+    t: Any,
+    settings: Settings | None = None,
+) -> list[dict[str, Any]]:
+    """Return persisted zone snapshots whose candles closed by UTC time t."""
+    settings = settings or get_settings()
+    as_of = pd.Timestamp(t)
+    if as_of.tzinfo is None:
+        as_of = as_of.tz_localize("UTC")
+    else:
+        as_of = as_of.tz_convert("UTC")
+    latest_closed_open = as_of - pd.Timedelta(timeframe_to_timedelta(timeframe))
+
+    partition = (
+        settings.paths.derived / symbol.replace("/", "") / timeframe
+    )
+    if not partition.is_dir():
+        return []
+
+    columns = ["timestamp"]
+    for category in ZONE_CATEGORIES:
+        columns.extend(
+            [
+                f"nearest_{category}_lower",
+                f"nearest_{category}_upper",
+                f"nearest_{category}_touch_count",
+                f"nearest_{category}_last_touch_time",
+            ]
+        )
+
+    monthly_files = sorted(partition.glob("*.parquet"), reverse=True)
+    for path in monthly_files:
+        if path.stem > latest_closed_open.strftime("%Y-%m"):
+            continue
+        frame = pd.read_parquet(path, columns=columns)
+        frame = frame.loc[frame["timestamp"] <= latest_closed_open]
+        if frame.empty:
+            continue
+        row = frame.loc[frame["timestamp"].idxmax()]
+        zones: list[dict[str, Any]] = []
+        for category in ZONE_CATEGORIES:
+            lower = row[f"nearest_{category}_lower"]
+            upper = row[f"nearest_{category}_upper"]
+            touch_count = row[f"nearest_{category}_touch_count"]
+            last_touch_time = row[f"nearest_{category}_last_touch_time"]
+            if any(pd.isna(value) for value in (lower, upper, touch_count)):
+                continue
+            zones.append(
+                {
+                    "lower": float(lower),
+                    "upper": float(upper),
+                    "touch_count": int(touch_count),
+                    "last_touch_time": last_touch_time,
+                    "type": category,
+                }
+            )
+        return zones
+
+    return []
