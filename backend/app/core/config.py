@@ -36,6 +36,15 @@ class Settings(BaseModel):
     indicator_periods: IndicatorPeriods
     pivot_window: int
     zone_atr_multiplier: float
+    zone_boundary_atr_multiplier: float
+    zone_min_touches: int
+    zone_expiry_candles: int
+    warmup_candles: int
+    gap_lookback_candles: int
+    fvg_candles: int
+    fvg_min_atr: float
+    equal_level_atr: float
+    equal_level_min_pivots: int
     random_seed: int
 
 

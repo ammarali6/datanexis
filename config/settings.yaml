@@ -25,4 +25,13 @@ indicator_periods:
   bollinger_std: 2
 pivot_window: 5
 zone_atr_multiplier: 0.5
+zone_boundary_atr_multiplier: 0.10
+zone_min_touches: 2
+zone_expiry_candles: 1000
+warmup_candles: 200
+gap_lookback_candles: 100
+fvg_candles: 3
+fvg_min_atr: 0.25
+equal_level_atr: 0.10
+equal_level_min_pivots: 2
 random_seed: 42
