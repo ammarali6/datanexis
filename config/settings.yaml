@@ -1,0 +1,23 @@
+exchange: binance
+symbols:
+  - BTC/USDT
+  - ETH/USDT
+timeframes:
+  - 15m
+  - 1h
+  - 4h
+  - 1d
+paths:
+  raw: data/raw
+  cleaned: data/cleaned
+  derived: data/derived
+indicator_periods:
+  ema_fast: 20
+  ema_slow: 50
+  rsi: 14
+  atr: 14
+  bollinger_period: 20
+  bollinger_std: 2
+pivot_window: 5
+zone_atr_multiplier: 0.5
+random_seed: 42

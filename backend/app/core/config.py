@@ -1,0 +1,52 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+SETTINGS_FILE = PROJECT_ROOT / "config" / "settings.yaml"
+
+
+class PathSettings(BaseModel):
+    raw: Path
+    cleaned: Path
+    derived: Path
+
+
+class IndicatorPeriods(BaseModel):
+    ema_fast: int
+    ema_slow: int
+    rsi: int
+    atr: int
+    bollinger_period: int
+    bollinger_std: float
+
+
+class Settings(BaseModel):
+    project_root: Path
+    exchange: str
+    symbols: list[str]
+    timeframes: list[str]
+    paths: PathSettings
+    indicator_periods: IndicatorPeriods
+    pivot_window: int
+    zone_atr_multiplier: float
+    random_seed: int
+
+
+@lru_cache
+def get_settings() -> Settings:
+    with SETTINGS_FILE.open(encoding="utf-8") as settings_file:
+        settings_data: dict[str, Any] = yaml.safe_load(settings_file)
+
+    for name, configured_path in settings_data["paths"].items():
+        path = Path(configured_path)
+        settings_data["paths"][name] = (
+            path if path.is_absolute() else (PROJECT_ROOT / path).resolve()
+        )
+
+    settings_data["project_root"] = PROJECT_ROOT
+    return Settings.model_validate(settings_data)
