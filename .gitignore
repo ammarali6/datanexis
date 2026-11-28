@@ -10,6 +10,7 @@ __pycache__/
 !/data/raw/.gitkeep
 /data/cleaned/*
 !/data/cleaned/.gitkeep
+!/data/cleaned/manifest.json
 /data/derived/*
 !/data/derived/.gitkeep
 /ml/results/*

@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pandas as pd
+import pytest
 
 from app.schemas.ohlcv import OHLCV_COLUMNS, enforce_schema
 from app.services.ingestion import fetcher, storage
@@ -78,6 +79,51 @@ def test_fetch_ohlcv_paginates_mocked_pages(monkeypatch) -> None:
     assert result["source"].tolist() == ["mock", "mock", "mock"]
 
 
+def test_explicit_exchange_id_does_not_use_fallbacks(monkeypatch) -> None:
+    fallback_called = False
+
+    class UnavailableExchange:
+        def fetch_ohlcv(self, symbol, timeframe, since, limit):
+            raise fetcher.ccxt.NetworkError("exchange unavailable")
+
+    def fallback_factory(options):
+        nonlocal fallback_called
+        fallback_called = True
+        return UnavailableExchange()
+
+    monkeypatch.setattr(fetcher, "MAX_RETRIES", 0)
+    monkeypatch.setattr(
+        fetcher,
+        "get_settings",
+        lambda: SimpleNamespace(
+            exchange="configured",
+            exchange_fallbacks=["fallback"],
+        ),
+    )
+    monkeypatch.setattr(
+        fetcher.ccxt,
+        "primary",
+        lambda options: UnavailableExchange(),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        fetcher.ccxt,
+        "fallback",
+        fallback_factory,
+        raising=False,
+    )
+
+    with pytest.raises(fetcher.ccxt.NetworkError):
+        fetcher.fetch_ohlcv(
+            "BTC/USDT",
+            "1h",
+            1_609_459_200_000,
+            exchange_id="primary",
+        )
+
+    assert not fallback_called
+
+
 def test_drop_unfinished_candle_removes_open_candle() -> None:
     frame = _raw_frame(
         [
@@ -108,7 +154,9 @@ def test_save_and_load_raw_round_trip_and_deduplicate(tmp_path, monkeypatch) -> 
     frame = enforce_schema(_raw_frame(timestamps))
 
     storage.save_raw(frame)
-    storage.save_raw(frame.iloc[[0]])
+    overlapping = frame.iloc[[0]].copy()
+    overlapping.loc[:, "close"] = 999
+    storage.save_raw(overlapping)
     loaded = storage.load_raw("BTC/USDT", "1h")
 
     pd.testing.assert_frame_equal(loaded, frame)

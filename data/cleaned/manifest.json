@@ -1,0 +1,11 @@
+{
+  "dataset_version": "2026-11-28",
+  "source_exchange": "binance",
+  "files": [
+    {
+      "path": "BTCUSDT/1h/2026-11.parquet",
+      "row_count": 167,
+      "sha256": "412cebc7a9be1243f60de19d584ee74b3da10d3d1715848eabc52d1ea4faf7c3"
+    }
+  ]
+}

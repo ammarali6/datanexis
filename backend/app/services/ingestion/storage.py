@@ -32,7 +32,7 @@ def save_raw(df: pd.DataFrame) -> None:
 
         merged = enforce_schema(pd.concat(frames, ignore_index=True))
         merged = (
-            merged.drop_duplicates(subset=["timestamp"], keep="last")
+            merged.drop_duplicates(subset=["timestamp"], keep="first")
             .sort_values("timestamp")
             .reset_index(drop=True)
         )

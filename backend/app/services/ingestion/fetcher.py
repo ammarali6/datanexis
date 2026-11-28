@@ -138,7 +138,11 @@ def fetch_ohlcv(
 ) -> pd.DataFrame:
     settings = get_settings()
     primary_exchange = exchange_id or settings.exchange
-    exchange_ids = list(dict.fromkeys([primary_exchange, *settings.exchange_fallbacks]))
+    exchange_ids = (
+        [primary_exchange]
+        if exchange_id is not None
+        else list(dict.fromkeys([primary_exchange, *settings.exchange_fallbacks]))
+    )
     since_ms = _to_epoch_milliseconds(since)
     until_ms = None if until is None else _to_epoch_milliseconds(until)
 

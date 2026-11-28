@@ -3,6 +3,7 @@ exchange_fallbacks:
   - bybit
   - okx
   - kraken
+backfill_start: "2021-01-01"
 symbols:
   - BTC/USDT
   - ETH/USDT

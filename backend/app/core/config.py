@@ -29,6 +29,7 @@ class Settings(BaseModel):
     project_root: Path
     exchange: str
     exchange_fallbacks: list[str]
+    backfill_start: str
     symbols: list[str]
     timeframes: list[str]
     paths: PathSettings
