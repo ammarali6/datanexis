@@ -1,17 +1,198 @@
-# Project Protocol
+# Datanexis Protocol
 
-## 1) Data source and schema (UTC OHLCV)
+**Version:** 0.1 (draft for supervisor review)
+**Status:** Definitions below are fixed BEFORE any model is trained. Items marked `[DECISION]` must be confirmed, then this file is frozen and any later change is logged in the Change Log at the bottom.
 
-## 2) Indicator definitions
+Principle: Python calculates every number. Text (template or optional local LLM) only explains a validated payload.
 
-## 3) Swing pivot rule
+---
 
-## 4) Market structure rules
+## 1. Data source and schema
 
-## 5) Support/resistance zone rule
+- **Source:** Binance spot market via CCXT. One exchange for the whole dataset (stored in the `source` column).
+- **Symbols:** BTC/USDT, ETH/USDT.
+- **Timeframes:** 15m, 1h, 4h, 1d. All timestamps are UTC and mark the candle **open** time.
+- **History:** from 2021-01-01 to the last closed candle at dataset build time.
+- **Schema:** `timestamp, open, high, low, close, volume, symbol, timeframe, source`.
+- **Closed candles only:** a candle is used only after its close time (`timestamp + timeframe`) has passed. The still-forming candle is never stored or used.
+- **Dataset version:** recorded in `data/cleaned/manifest.json` (row counts and SHA-256 hashes). Every result in the report names the dataset version it used.
+- **Raw data is never edited.** Cleaning writes to a separate partition.
 
-## 6) ML label definition
+### Known gaps (from the quality report, 2026-11-28)
 
-## 7) Train/validation/test dates
+| Timeframe | Gaps per symbol | Missing candles | Largest gap |
+| --- | --- | --- | --- |
+| 15m | 7 | 70 | 18 candles (4.5 h) |
+| 1h | 7 | 14 | 4 candles (4 h) |
+| 4h, 1d | 0 | 0 | none |
 
-## 8) Limitations and disclaimer (educational use only, not financial advice)
+- Gaps are **flagged, never filled** (no invented candles).
+- Any feature row whose lookback window contains a gap gets `gap_in_lookback = True` and is **excluded from ML training and analog search**. It may still be displayed.
+- `[DECISION]` **Primary timeframe for ML and analogs: 1h**, with 4h and 1d as context only. 15m is used for display and optional refinement.
+
+### Warm-up
+
+- The first 200 candles of each series are excluded from analysis so indicators have stabilised.
+
+---
+
+## 2. Indicator definitions
+
+All indicators at time `t` use only candles closed at or before `t`.
+
+| Indicator | Definition |
+| --- | --- |
+| EMA(20), EMA(50) | Exponential moving average of close, `span = n`, `adjust = False`. |
+| RSI(14) | Wilder's RSI: average gain and average loss smoothed with `alpha = 1/14`; `RSI = 100 - 100 / (1 + RS)`. |
+| True range | `max(high - low, abs(high - prev_close), abs(low - prev_close))`. |
+| ATR(14) | Wilder smoothing of true range, `alpha = 1/14`. |
+| Bollinger(20, 2) | Middle = SMA(20) of close. Upper/lower = middle ± 2 × rolling standard deviation with `ddof = 0` (population, as in TA-Lib). Also stored: `%B = (close - lower) / (upper - lower)` and `bandwidth = (upper - lower) / middle`. |
+
+### Candle geometry
+
+- `body = abs(close - open)`
+- `upper_wick = high - max(open, close)`
+- `lower_wick = min(open, close) - low`
+- `range = high - low`
+- `body_ratio = body / range` (0 when `range = 0`)
+- `direction = +1` if `close > open`, `-1` if `close < open`, `0` otherwise
+
+### Verification
+
+Each indicator is checked in a test against a trusted library (tolerance 1e-6 after warm-up).
+
+---
+
+## 3. Swing pivot rule
+
+- Window `k = 5` (`pivot_window` in `settings.yaml`).
+- **Pivot high at candle `i`:** `high[i] > max(high[i-k .. i-1])` AND `high[i] >= max(high[i+1 .. i+k])`. (Ties on the right side keep the first of equal highs.)
+- **Pivot low at candle `i`:** mirrored: `low[i] < min(low[i-k .. i-1])` AND `low[i] <= min(low[i+1 .. i+k])`.
+- **Confirmation:** a pivot is only known when candle `i + k` has closed. Every pivot stores `pivot_time` (candle `i`) and `confirmed_time` (close of candle `i + k`).
+- At time `t`, only pivots with `confirmed_time <= t` may be used. This applies to market structure, zones and analogs.
+
+---
+
+## 4. Market structure rules
+
+Using confirmed pivots only:
+
+- Compare each confirmed pivot high with the previous confirmed pivot high: **HH** (higher) or **LH** (lower). Same for pivot lows: **HL** or **LL**.
+- **Trend state:**
+  - `uptrend` if the latest high is HH and the latest low is HL
+  - `downtrend` if the latest high is LH and the latest low is LL
+  - `range` otherwise
+- **Break of structure (BOS):**
+  - Bullish BOS: a candle **closes** above the most recent confirmed pivot high.
+  - Bearish BOS: a candle **closes** below the most recent confirmed pivot low.
+  - Wicks alone do not count.
+
+---
+
+## 5. Previous-week levels
+
+- Week = Monday 00:00 UTC to Sunday 23:59 UTC.
+- Stored: previous week high (PWH), low (PWL) and close (PWC).
+- Available only from Monday 00:00 UTC of the following week.
+- Distance of current close to each level is also stored in ATR units: `(close - level) / ATR(14)`.
+
+---
+
+## 6. Imbalance and liquidity rules
+
+- **Fair value gap (FVG), 3 candles `i-2, i-1, i`:**
+  - Bullish: `low[i] > high[i-2]`, zone = `[high[i-2], low[i]]`
+  - Bearish: `high[i] < low[i-2]`, zone = `[high[i], low[i-2]]`
+  - Known at the close of candle `i`.
+  - `[DECISION]` Minimum size = 0.25 × ATR(14), smaller gaps are ignored.
+  - Status: `open`, `partially filled` (price re-enters the zone), `filled` (price trades through the far edge).
+- **Equal highs / equal lows (liquidity pools):** two or more confirmed pivots of the same type within `0.10 × ATR(14)` of each other. `[DECISION]` tolerance to be tuned on synthetic tests only, not on model results.
+
+---
+
+## 7. Support and resistance zones
+
+- Input: confirmed pivot highs and lows known at time `t`.
+- Cluster pivots whose prices are within `zone_atr_multiplier × ATR(14)` (default 0.5) of each other, using ATR at the time of the latest pivot in the cluster.
+- **Zone bounds:** `lower = min(pivot prices in cluster)`, `upper = max(pivot prices in cluster)`, then widened by `0.10 × ATR(14)` on each side.
+- Each zone stores: `lower`, `upper`, `touch_count`, `first_pivot_time`, `last_touch_time`.
+- `[DECISION]` Minimum 2 touches for a zone to be displayed.
+- Zone is **support** if it lies below the current close, **resistance** if above, and **contested** if the close is inside it.
+- `[DECISION]` A zone expires if untouched for 1000 candles (on the 1h timeframe).
+- Display always shows zones as ranges, never as a single exact price.
+
+---
+
+## 8. Historical analog retrieval
+
+- **Feature vector** `[DECISION]` (starting set, kept small): RSI(14), (close - EMA20)/ATR, (close - EMA50)/ATR, ATR/close, Bollinger %B, bandwidth, trend state (encoded), distance to nearest support and resistance zone in ATR units.
+- **Scaling:** standardise using **training-period** mean and standard deviation only.
+- **Search:** k-nearest neighbours, Euclidean distance, `k = 50` `[DECISION]`.
+- **Allowed candidates:** only candles whose outcome window is fully known at time `t`, i.e. index `<= t - H` (H = label horizon, Section 9), and not within the most recent 24 candles of `t`.
+- **Output per analog:** timestamp, distance, forward return over horizon H.
+- **Uncertainty:** show sample count `n`, share of up outcomes, and a 95% Wilson confidence interval. If `n < 30` after exclusions, show "insufficient evidence" instead of a percentage.
+
+---
+
+## 9. ML label definition (predeclared)
+
+- **Horizon `H` = 4 candles** on the primary timeframe (1h), i.e. 4 hours ahead. `[DECISION]`
+- **Label:** `y = 1` if `close[t + H] > close[t]`, else `y = 0` (binary direction).
+- Rows without a complete future window are dropped.
+- Features at time `t` use only candles closed at or before `t`.
+- **Metrics:** balanced accuracy (primary), ROC-AUC, log loss, Brier score, F1. Always reported next to the base-rate and persistence baselines.
+- Models compared: base-rate, persistence, logistic regression, analog k-NN, LightGBM or XGBoost. One model family is chosen for TreeSHAP before the test period is touched.
+- A result where ML does not beat the baselines is reported as a valid result.
+
+---
+
+## 10. Splits and evaluation
+
+`[DECISION]` Dates (to be confirmed with supervisor):
+
+| Set | Period (UTC) |
+| --- | --- |
+| Train | 2021-01-01 to 2024-06-30 |
+| Validation | 2024-07-01 to 2025-06-30 |
+| Test (locked) | 2025-07-01 to 2026-11-28 |
+
+- All splits are chronological. **No random splits, no shuffling across time.**
+- **Purge / embargo:** drop `H` candles at each boundary so overlapping label windows do not leak across sets.
+- **Walk-forward:** expanding-window folds inside train + validation, with the same purge gap.
+- **Test set is frozen:** each final model is evaluated on it once, after all tuning is finished. No retuning afterwards.
+- Hyperparameter search is small and every run is logged.
+
+---
+
+## 11. Leakage controls
+
+- Automated test: features computed on the full series must equal features computed on data truncated at `t`, for every feature and a sample of timestamps.
+- Scalers, zones, analog statistics and thresholds are fitted on training data only.
+- Replay mode shows only information available at the chosen timestamp.
+
+---
+
+## 12. Reproducibility
+
+- Random seed 42 (`random_seed` in `settings.yaml`).
+- Every report states: dataset version, code commit hash, settings file used.
+- Every dashboard reading is written to the audit log (timestamp, data version, parameters, payload, narration).
+
+---
+
+## 13. Limitations and disclaimer
+
+- Educational decision support only. Not financial advice, not a trading signal, no execution, no guarantee of outcomes.
+- TreeSHAP explains the model's output, not market causation.
+- Historical analogs describe the past, not the future.
+- Data comes from one exchange. Prices and volumes differ across venues.
+- Known data gaps are listed in Section 1.
+- Cryptocurrency markets are volatile and may change regime after the training period.
+
+---
+
+## Change Log
+
+| Date | Version | Change | Reason |
+| --- | --- | --- | --- |
+| 2026-11-29 | 0.1 | First draft | Created before feature engineering |
