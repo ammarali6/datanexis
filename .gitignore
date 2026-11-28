@@ -16,3 +16,4 @@ __pycache__/
 /ml/results/*
 !/ml/results/.gitkeep
 !/ml/results/analog_scaler.json
+!/ml/results/analog_scaler_capped.json

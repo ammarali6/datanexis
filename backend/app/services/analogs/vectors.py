@@ -7,6 +7,7 @@ import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
 from app.core.config import Settings, get_settings
+from app.services.features.zones import capped_zone_distances
 
 
 def feature_columns(settings: Settings | None = None) -> list[str]:
@@ -33,15 +34,9 @@ def with_vector_features(
     result = df.copy()
     periods = settings.indicator_periods
     atr_column = f"atr_{periods.atr}"
-
-    if "nearest_support_distance_atr" not in result.columns:
-        result["nearest_support_distance_atr"] = (
-            result["close"] - result["nearest_support_upper"]
-        ) / result[atr_column]
-    if "nearest_resistance_distance_atr" not in result.columns:
-        result["nearest_resistance_distance_atr"] = (
-            result["nearest_resistance_lower"] - result["close"]
-        ) / result[atr_column]
+    distances = capped_zone_distances(result, settings, atr_column)
+    for column in distances:
+        result[column] = distances[column]
 
     result[f"close_minus_ema_{periods.ema_fast}_atr"] = (
         result["close"] - result[f"ema_{periods.ema_fast}"]
@@ -116,7 +111,7 @@ def _scaler_path(
 ) -> Path:
     if scaler_path is not None:
         return Path(scaler_path)
-    return settings.project_root / "ml" / "results" / "analog_scaler.json"
+    return settings.analog_scaler_path
 
 
 def load_or_fit_scaler(

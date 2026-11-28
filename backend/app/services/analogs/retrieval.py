@@ -128,7 +128,10 @@ def find_analogs_in_data(
         candidate_indices, feature_columns
     ]
     query_vector = target_vector[feature_columns]
-    neighbor_count = min(k, len(candidate_matrix))
+    neighbor_count = min(
+        k * settings.analog_candidate_multiplier,
+        len(candidate_matrix),
+    )
     neighbors = NearestNeighbors(
         n_neighbors=neighbor_count,
         metric="euclidean",
@@ -137,10 +140,20 @@ def find_analogs_in_data(
     distances, positions = neighbors.kneighbors(query_vector)
 
     results: list[dict[str, Any]] = []
+    selected_indices: list[int] = []
     for distance, position in zip(distances[0], positions[0]):
         record = eligible_candidates[int(position)].copy()
+        row_index = int(record["row_index"])
+        if any(
+            abs(row_index - selected_index) < settings.analog_min_spacing_candles
+            for selected_index in selected_indices
+        ):
+            continue
         record["distance"] = float(distance)
         results.append(record)
+        selected_indices.append(row_index)
+        if len(results) == k:
+            break
     return pd.DataFrame(results, columns=ANALOG_COLUMNS)
 
 

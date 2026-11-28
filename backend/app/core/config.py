@@ -54,6 +54,12 @@ class Settings(BaseModel):
     analog_k: int
     analog_min_samples: int
     analog_recent_exclusion_candles: int
+    analog_candidate_multiplier: int
+    analog_min_spacing_candles: int
+    zone_distance_cap_atr: float
+    analog_scaler_path: Path
+    ml_log_return_periods: list[int]
+    ml_volume_ratio_period: int
     wilson_z: float
     random_seed: int
 
@@ -69,5 +75,11 @@ def get_settings() -> Settings:
             path if path.is_absolute() else (PROJECT_ROOT / path).resolve()
         )
 
+    scaler_path = Path(settings_data["analog_scaler_path"])
+    settings_data["analog_scaler_path"] = (
+        scaler_path
+        if scaler_path.is_absolute()
+        else (PROJECT_ROOT / scaler_path).resolve()
+    )
     settings_data["project_root"] = PROJECT_ROOT
     return Settings.model_validate(settings_data)

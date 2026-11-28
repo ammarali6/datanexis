@@ -4,7 +4,11 @@ import pandas as pd
 from app.core.config import get_settings
 from app.services.analogs.retrieval import find_analogs_in_data
 from app.services.analogs.uncertainty import summarize
-from app.services.analogs.vectors import feature_columns, fit_scaler
+from app.services.analogs.vectors import (
+    eligible_vectors,
+    feature_columns,
+    fit_scaler,
+)
 
 
 def _features(rows=100):
@@ -55,6 +59,31 @@ def test_candidates_respect_horizon_and_recent_exclusion(tmp_path):
     assert (
         target_index - result["row_index"]
         >= settings.analog_recent_exclusion_candles
+    ).all()
+    row_indices = result["row_index"].to_numpy()
+    assert all(
+        abs(left - right) >= settings.analog_min_spacing_candles
+        for position, left in enumerate(row_indices)
+        for right in row_indices[position + 1 :]
+    )
+    assert len(result) <= settings.analog_k
+    assert len(result) < settings.analog_k
+
+
+def test_missing_zone_snapshots_are_capped_not_removed():
+    settings = get_settings()
+    data = _features()
+    data["nearest_support_upper"] = np.nan
+    data["nearest_resistance_lower"] = np.nan
+
+    eligible, _, _ = eligible_vectors(data, settings)
+
+    assert len(eligible) == len(data)
+    assert eligible["nearest_support_distance_atr"].eq(
+        settings.zone_distance_cap_atr
+    ).all()
+    assert eligible["nearest_resistance_distance_atr"].eq(
+        settings.zone_distance_cap_atr
     ).all()
 
 

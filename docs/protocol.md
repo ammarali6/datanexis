@@ -1,6 +1,6 @@
 # Datanexis Protocol
 
-**Version:** 0.2 (draft: deep learning models added)
+**Version:** 0.3 (draft: scale-free ML features and spaced analog retrieval)
 **Status:** Definitions below are fixed BEFORE any model is trained. Items marked `[DECISION]` must be confirmed, then this file is frozen and any later change is logged in the Change Log at the bottom.
 
 Principle: Python calculates every number. Text (template or optional local LLM) only explains a validated payload.
@@ -128,7 +128,8 @@ Using confirmed pivots only:
 - **Feature vector** `[DECISION]` (starting set, kept small): RSI(14), (close - EMA20)/ATR, (close - EMA50)/ATR, ATR/close, Bollinger %B, bandwidth, trend state (encoded), distance to nearest support and resistance zone in ATR units.
 - **Scaling:** standardise using **training-period** mean and standard deviation only.
 - **Search:** k-nearest neighbours, Euclidean distance, `k = 50` `[DECISION]`.
-- **Allowed candidates:** only candles whose outcome window is fully known at time `t`, i.e. index `<= t - H` (H = label horizon, Section 9), and not within the most recent 24 candles of `t`.
+- **Allowed candidates:** only candles whose outcome window is fully known at time `t`, i.e. index `<= t - H` (H = label horizon, Section 9), and not within the most recent `analog_recent_exclusion_candles`.
+- **Spacing:** request up to `analog_candidate_multiplier × k` nearest candidates, then greedily keep nearest-to-farthest candidates at least `analog_min_spacing_candles` apart. Return fewer than `k` if spacing leaves fewer candidates; `n` is the number kept.
 - **Output per analog:** timestamp, distance, forward return over horizon H.
 - **Uncertainty:** show sample count `n`, share of up outcomes, and a 95% Wilson confidence interval. If `n < 30` after exclusions, show "insufficient evidence" instead of a percentage.
 
@@ -162,6 +163,27 @@ Using confirmed pivots only:
 - **Calibration:** reliability curves and Brier score for every model. Any calibrator is fitted on validation data only.
 - **Ablation:** models are retrained with feature groups (indicators only; + candle geometry; + market structure and zones; everything) to show which groups help.
 - **Uncertainty:** results include bootstrap 95% confidence intervals on the test set so small differences are not over-claimed.
+
+---
+
+## 9c. ML feature set
+
+The tabular ML dataset uses only the following scale-free numeric features. All
+values at time `t` use the current and earlier closed candles only. The dataset
+may retain timestamp and source metadata, but those are not model features.
+
+| Group | Feature columns and definition |
+| --- | --- |
+| Indicators and candle geometry | `rsi_14`, `bollinger_percent_b`, `bollinger_bandwidth`, `ema20_dist_atr = (close - ema_20) / atr_14`, `ema50_dist_atr = (close - ema_50) / atr_14`, `ema_spread_atr = (ema_20 - ema_50) / atr_14`, `atr_pct = atr_14 / close`, `range_atr = range / atr_14`, `body_ratio`, `upper_wick_ratio = upper_wick / range`, `lower_wick_ratio = lower_wick / range`, and `direction`. Wick ratios are zero when range is zero. |
+| Past returns and volume | `log_return_1`, `log_return_4`, and `log_return_24` are log(close / prior close at that lag). `volume_ratio_24` divides current volume by the rolling mean of up to the last 24 volumes, including the current closed candle. |
+| Structure | `trend_state_code` encodes uptrend/range/downtrend as +1/0/-1; `high_structure_code` encodes HH/LH as +1/-1 and other states as 0; `low_structure_code` encodes HL/LL as +1/-1 and other states as 0; `bullish_bos` and `bearish_bos` are 0/1. |
+| Weekly levels | `close_to_previous_week_high_atr`, `close_to_previous_week_low_atr`, and `close_to_previous_week_close_atr`, as defined in Section 5. |
+| Zones | `nearest_support_distance_atr`, `nearest_resistance_distance_atr`, `has_support_zone`, `has_resistance_zone`, `support_zone_count`, `resistance_zone_count`, and `in_contested_zone`. Distances are capped at `zone_distance_cap_atr`; a missing support or resistance zone receives the cap value and its corresponding `has_*_zone` flag is 0. |
+| Imbalance and liquidity | `has_open_bullish_fvg` and `has_open_bearish_fvg` are 1 for open or partially filled gaps; `equal_highs` and `equal_lows` are 0/1. |
+
+Raw prices, raw EMA/Bollinger levels, timestamps, strings, and zone pivot/touch
+timestamps are not ML features. The exact ordered feature columns are defined
+in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
 
 ---
 
@@ -216,3 +238,4 @@ Using confirmed pivots only:
 | --- | --- | --- | --- |
 | 2026-11-29 | 0.1 | First draft | Created before feature engineering |
 | 2026-11-29 | 0.2 | Added Section 9b (GRU, LSTM, optional Transformer, tuning, seeds, calibration, ablation) | Deep learning made a core part of the project, declared before any training |
+| 2026-11-29 | 0.3 | Added Section 9c scale-free ML feature set and analog spacing rule | Prevent raw price levels and clustered analog examples from biasing ML inputs/results |

@@ -41,3 +41,30 @@ are first emitted when their right-hand confirmation window has closed.
 | `is_warmup` | True for the first configured number of candles in the series. | Configured warm-up candle count. |
 
 Numerical periods and thresholds are loaded from `config/settings.yaml`.
+
+## Scale-free ML features
+
+`ml/features.py` returns only numeric columns. Early rows flagged as warm-up
+may contain zero placeholders for unavailable history; those rows are excluded
+from the ML dataset. Rows after warm-up with genuinely missing ML features are
+counted by the drop-reason report and excluded.
+
+| Feature | Definition |
+| --- | --- |
+| `rsi_14`, `bollinger_percent_b`, `bollinger_bandwidth` | Existing bounded/relative indicator values. |
+| `ema20_dist_atr`, `ema50_dist_atr`, `ema_spread_atr` | EMA distances/spread divided by ATR. |
+| `atr_pct`, `range_atr` | ATR divided by close; candle range divided by ATR. |
+| `body_ratio`, `upper_wick_ratio`, `lower_wick_ratio`, `direction` | Candle geometry; wick ratios are zero for zero range. |
+| `log_return_1`, `log_return_4`, `log_return_24` | Log close return over the configured past-only lags. |
+| `volume_ratio_24` | Current volume divided by the rolling mean including the current candle. |
+| `trend_state_code`, `high_structure_code`, `low_structure_code` | Causal categorical encodings; unclassified structure is zero. |
+| `bullish_bos`, `bearish_bos` | 0/1 close-based structure breaks. |
+| `close_to_previous_week_high_atr`, `close_to_previous_week_low_atr`, `close_to_previous_week_close_atr` | Prior-week level distances in ATR units. |
+| `nearest_support_distance_atr`, `nearest_resistance_distance_atr` | Nonnegative zone distances capped at `zone_distance_cap_atr`; absent zones use the cap. |
+| `has_support_zone`, `has_resistance_zone`, `support_zone_count`, `resistance_zone_count`, `in_contested_zone` | Zone availability, counts, and current contested-zone membership. |
+| `has_open_bullish_fvg`, `has_open_bearish_fvg` | 0/1 for open or partially filled fair value gaps. |
+| `equal_highs`, `equal_lows` | 0/1 confirmed equal-level indicators. |
+
+The ordered feature schema is `ML_FEATURE_COLUMNS` in `ml/features.py`.
+Raw price-level columns, timestamps, strings, and zone timestamp metadata are
+kept out of the model feature matrix.

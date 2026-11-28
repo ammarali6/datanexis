@@ -43,5 +43,14 @@ test_end: "2026-11-28"
 analog_k: 50
 analog_min_samples: 30
 analog_recent_exclusion_candles: 24
+analog_candidate_multiplier: 10
+analog_min_spacing_candles: 24
+zone_distance_cap_atr: 10
+analog_scaler_path: ml/results/analog_scaler_capped.json
+ml_log_return_periods:
+  - 1
+  - 4
+  - 24
+ml_volume_ratio_period: 24
 wilson_z: 1.96
 random_seed: 42

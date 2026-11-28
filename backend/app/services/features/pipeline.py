@@ -58,6 +58,7 @@ def compute_features(
         settings.zone_boundary_atr_multiplier,
         settings.zone_min_touches,
         settings.zone_expiry_candles,
+        settings.zone_distance_cap_atr,
     )
 
     gap_before = features["timestamp"].diff().gt(pd.Timedelta(candle_duration))

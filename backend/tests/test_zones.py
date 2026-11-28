@@ -45,7 +45,9 @@ def test_zone_distances_are_expressed_in_atr_units():
         expiry_candles=10,
     )
 
-    assert result.loc[1, "nearest_support_distance_atr"] == pytest.approx(10.9)
+    assert result.loc[1, "nearest_support_distance_atr"] == (
+        get_settings().zone_distance_cap_atr
+    )
     assert result.loc[1, "nearest_resistance_distance_atr"] == pytest.approx(9.9)
 
 

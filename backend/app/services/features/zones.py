@@ -18,6 +18,37 @@ ZONE_FIELDS = (
 )
 
 
+def capped_zone_distances(
+    df: pd.DataFrame,
+    settings: Settings | None = None,
+    atr_column: str | None = None,
+    cap: float | None = None,
+) -> pd.DataFrame:
+    settings = settings or get_settings()
+    atr_column = atr_column or f"atr_{settings.indicator_periods.atr}"
+    cap = settings.zone_distance_cap_atr if cap is None else cap
+    close = pd.to_numeric(df["close"], errors="coerce")
+    atr = pd.to_numeric(df[atr_column], errors="coerce")
+
+    support_exists = df["nearest_support_upper"].notna()
+    support_distance = (close - df["nearest_support_upper"]) / atr
+    support_distance = support_distance.clip(lower=0, upper=cap)
+    support_distance = support_distance.where(support_exists, cap)
+
+    resistance_exists = df["nearest_resistance_lower"].notna()
+    resistance_distance = (df["nearest_resistance_lower"] - close) / atr
+    resistance_distance = resistance_distance.clip(lower=0, upper=cap)
+    resistance_distance = resistance_distance.where(resistance_exists, cap)
+
+    return pd.DataFrame(
+        {
+            "nearest_support_distance_atr": support_distance,
+            "nearest_resistance_distance_atr": resistance_distance,
+        },
+        index=df.index,
+    )
+
+
 def add_support_resistance_zones(
     df: pd.DataFrame,
     pivots: pd.DataFrame,
@@ -27,6 +58,7 @@ def add_support_resistance_zones(
     boundary_atr_multiplier: float,
     minimum_touches: int,
     expiry_candles: int,
+    distance_cap_atr: float | None = None,
 ) -> pd.DataFrame:
     result = df.copy()
     timestamps = result["timestamp"].reset_index(drop=True)
@@ -148,12 +180,13 @@ def add_support_resistance_zones(
             result[column] = pd.Series(values, index=result.index, dtype="float64")
     for column, values in counts.items():
         result[column] = values
-    result["nearest_support_distance_atr"] = (
-        result["close"] - result["nearest_support_upper"]
-    ) / result[atr_column]
-    result["nearest_resistance_distance_atr"] = (
-        result["nearest_resistance_lower"] - result["close"]
-    ) / result[atr_column]
+    distances = capped_zone_distances(
+        result,
+        atr_column=atr_column,
+        cap=distance_cap_atr,
+    )
+    for column in distances:
+        result[column] = distances[column]
     return result
 
 
