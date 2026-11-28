@@ -28,6 +28,7 @@ class IndicatorPeriods(BaseModel):
 class Settings(BaseModel):
     project_root: Path
     exchange: str
+    exchange_fallbacks: list[str]
     symbols: list[str]
     timeframes: list[str]
     paths: PathSettings

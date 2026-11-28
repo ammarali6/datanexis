@@ -1,4 +1,8 @@
 exchange: binance
+exchange_fallbacks:
+  - bybit
+  - okx
+  - kraken
 symbols:
   - BTC/USDT
   - ETH/USDT
