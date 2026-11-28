@@ -24,12 +24,22 @@ def main() -> None:
         default=settings.timeframes,
         help="Timeframes to process; defaults to every configured timeframe.",
     )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Replace existing derived feature partitions.",
+    )
     args = parser.parse_args()
 
     for symbol in settings.symbols:
         for timeframe in args.timeframes:
             try:
-                features = build_features(symbol, timeframe, settings)
+                features = build_features(
+                    symbol,
+                    timeframe,
+                    settings,
+                    overwrite=args.overwrite,
+                )
                 logger.info(
                     "%s %s complete: %s rows x %s columns",
                     symbol,

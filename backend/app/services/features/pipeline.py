@@ -79,7 +79,11 @@ def compute_features(
     return features
 
 
-def save_derived(df: pd.DataFrame, settings: Settings | None = None) -> None:
+def save_derived(
+    df: pd.DataFrame,
+    settings: Settings | None = None,
+    overwrite: bool = False,
+) -> None:
     settings = settings or get_settings()
     if df.empty:
         return
@@ -95,7 +99,7 @@ def save_derived(df: pd.DataFrame, settings: Settings | None = None) -> None:
             settings.paths.derived / str(symbol).replace("/", "") / str(timeframe)
         )
         file_path = partition / f"{_month}.parquet"
-        if file_path.exists():
+        if file_path.exists() and not overwrite:
             raise FileExistsError(
                 f"Refusing to overwrite existing derived data: {file_path}"
             )
@@ -110,11 +114,12 @@ def build_features(
     symbol: str,
     timeframe: str,
     settings: Settings | None = None,
+    overwrite: bool = False,
 ) -> pd.DataFrame:
     settings = settings or get_settings()
     cleaned = load_cleaned(symbol, timeframe)
     features = compute_features(cleaned, timeframe, settings)
-    save_derived(features, settings)
+    save_derived(features, settings, overwrite=overwrite)
     logger.info(
         "Built %s %s features: %s rows, %s columns",
         symbol,
