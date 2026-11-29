@@ -62,6 +62,15 @@ class Settings(BaseModel):
     ml_volume_ratio_period: int
     wilson_z: float
     random_seed: int
+    evidence_schema_version: str
+    api_min_rows: int
+    api_default_rows: int
+    api_max_rows: int
+    dashboard_min_candles: int
+    dashboard_max_candles: int
+    dashboard_default_candles: int
+    dashboard_nearest_analog_count: int
+    dashboard_decimal_places: int
 
 
 @lru_cache

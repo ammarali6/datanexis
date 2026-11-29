@@ -1,0 +1,366 @@
+import sys
+from datetime import datetime, timezone
+from html import escape
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_ROOT = PROJECT_ROOT / "backend"
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
+
+from app.core.config import get_settings
+from app.schemas.evidence import EvidencePayload
+from app.services.evidence_service import build_evidence, load_closed_features
+
+
+@st.cache_data
+def _cached_evidence(
+    symbol: str,
+    timeframe: str,
+    as_of: str | None,
+) -> EvidencePayload:
+    return build_evidence(symbol, timeframe, as_of)
+
+
+@st.cache_data
+def _cached_features(
+    symbol: str,
+    timeframe: str,
+    as_of: str | None,
+    limit: int,
+) -> pd.DataFrame:
+    frame, _ = load_closed_features(symbol, timeframe, as_of)
+    return frame.tail(limit)
+
+
+def _fmt(value: Any, decimals: int) -> str:
+    if value is None or pd.isna(value):
+        return "—"
+    return f"{float(value):,.{decimals}f}"
+
+
+def _add_zone_shapes(
+    figure: go.Figure,
+    zones: list[Any],
+    first_time: pd.Timestamp,
+    last_time: pd.Timestamp,
+) -> None:
+    colors = {
+        "support": "rgba(46, 160, 67, 0.18)",
+        "resistance": "rgba(220, 53, 69, 0.18)",
+        "contested": "rgba(128, 128, 128, 0.20)",
+    }
+    for zone in zones:
+        figure.add_shape(
+            type="rect",
+            x0=first_time,
+            x1=last_time,
+            y0=zone.lower,
+            y1=zone.upper,
+            fillcolor=colors[zone.type],
+            line={"width": 0},
+            layer="below",
+        )
+
+
+def _build_chart(
+    frame: pd.DataFrame,
+    evidence: EvidencePayload,
+) -> go.Figure:
+    figure = go.Figure()
+    figure.add_trace(
+        go.Candlestick(
+            x=frame["timestamp"],
+            open=frame["open"],
+            high=frame["high"],
+            low=frame["low"],
+            close=frame["close"],
+            name="Candles",
+        )
+    )
+    figure.add_trace(
+        go.Scatter(x=frame["timestamp"], y=frame["ema_20"], name="EMA 20")
+    )
+    figure.add_trace(
+        go.Scatter(x=frame["timestamp"], y=frame["ema_50"], name="EMA 50")
+    )
+    figure.add_trace(
+        go.Scatter(
+            x=frame["timestamp"],
+            y=frame["bollinger_lower"],
+            line={"width": 0},
+            name="Bollinger lower",
+            showlegend=False,
+        )
+    )
+    figure.add_trace(
+        go.Scatter(
+            x=frame["timestamp"],
+            y=frame["bollinger_upper"],
+            fill="tonexty",
+            fillcolor="rgba(100, 149, 237, 0.12)",
+            line={"width": 0},
+            name="Bollinger band",
+        )
+    )
+
+    pivot_highs = frame["last_pivot_high_time"]
+    new_high = pivot_highs.notna() & pivot_highs.ne(pivot_highs.shift())
+    figure.add_trace(
+        go.Scatter(
+            x=frame.loc[new_high, "last_pivot_high_time"],
+            y=frame.loc[new_high, "last_pivot_high_price"],
+            mode="markers",
+            marker={"symbol": "triangle-down", "color": "#d62728"},
+            name="Confirmed pivot high",
+        )
+    )
+    pivot_lows = frame["last_pivot_low_time"]
+    new_low = pivot_lows.notna() & pivot_lows.ne(pivot_lows.shift())
+    figure.add_trace(
+        go.Scatter(
+            x=frame.loc[new_low, "last_pivot_low_time"],
+            y=frame.loc[new_low, "last_pivot_low_price"],
+            mode="markers",
+            marker={"symbol": "triangle-up", "color": "#2ca02c"},
+            name="Confirmed pivot low",
+        )
+    )
+    _add_zone_shapes(
+        figure,
+        evidence.zones,
+        pd.Timestamp(frame["timestamp"].iloc[0]),
+        pd.Timestamp(frame["timestamp"].iloc[-1]),
+    )
+    figure.update_layout(
+        xaxis_rangeslider_visible=False,
+        xaxis_title="UTC candle open time",
+        yaxis_title="Price",
+        legend={"orientation": "h"},
+        margin={"l": 10, "r": 10, "t": 30, "b": 10},
+    )
+    return figure
+
+
+def _render_dashboard() -> None:
+    settings = get_settings()
+    st.set_page_config(page_title="Datanexis", layout="wide")
+    st.title("Datanexis")
+    st.caption("AI-assisted technical analysis dashboard")
+
+    with st.sidebar:
+        symbol = st.selectbox("Symbol", settings.symbols)
+        default_timeframe_index = (
+            settings.timeframes.index(settings.primary_timeframe)
+            if settings.primary_timeframe in settings.timeframes
+            else 0
+        )
+        timeframe = st.selectbox(
+            "Timeframe",
+            settings.timeframes,
+            index=default_timeframe_index,
+        )
+        candle_limit = st.slider(
+            "Candles to show",
+            min_value=settings.dashboard_min_candles,
+            max_value=settings.dashboard_max_candles,
+            value=settings.dashboard_default_candles,
+        )
+        replay_enabled = st.checkbox("Replay at a specific time")
+        selected_time = None
+        if replay_enabled:
+            selected_time = st.datetime_input(
+                "As of (UTC)",
+                value=datetime.now(timezone.utc).replace(tzinfo=None),
+                help="Naive times entered here are interpreted as UTC.",
+            ).replace(tzinfo=timezone.utc)
+
+    as_of_arg = None if selected_time is None else selected_time.isoformat()
+    try:
+        evidence = _cached_evidence(symbol, timeframe, as_of_arg)
+        frame = _cached_features(symbol, timeframe, as_of_arg, candle_limit)
+    except FileNotFoundError as exc:
+        st.error(str(exc))
+        st.stop()
+    except ValueError as exc:
+        st.error(str(exc))
+        st.stop()
+
+    st.plotly_chart(
+        _build_chart(frame, evidence),
+        width="stretch",
+    )
+
+    decimals = settings.dashboard_decimal_places
+    latest = evidence.latest_candle
+    indicators = evidence.indicators
+    indicator_columns = st.columns(5)
+    for column, label, value in zip(
+        indicator_columns,
+        ("Close", "EMA 20", "EMA 50", "RSI 14", "ATR 14"),
+        (
+            latest.close,
+            indicators.ema_20,
+            indicators.ema_50,
+            indicators.rsi_14,
+            indicators.atr_14,
+        ),
+    ):
+        column.metric(label, _fmt(value, decimals))
+
+    st.subheader("Market structure")
+    structure_columns = st.columns(4)
+    structure_columns[0].metric("Trend state", evidence.structure.trend_state)
+    structure_columns[1].metric(
+        "Latest high structure",
+        evidence.structure.last_high_structure or "—",
+    )
+    structure_columns[2].metric(
+        "Latest low structure",
+        evidence.structure.last_low_structure or "—",
+    )
+    structure_columns[3].metric(
+        "Break of structure",
+        (
+            "Bullish"
+            if evidence.structure.bullish_bos
+            else "Bearish"
+            if evidence.structure.bearish_bos
+            else "None"
+        ),
+    )
+
+    st.subheader("Previous-week levels")
+    level_columns = st.columns(3)
+    for column, label, value in zip(
+        level_columns,
+        ("High", "Low", "Close"),
+        (
+            evidence.levels.previous_week_high,
+            evidence.levels.previous_week_low,
+            evidence.levels.previous_week_close,
+        ),
+    ):
+        column.metric(label, _fmt(value, decimals))
+    distance_columns = st.columns(3)
+    for column, label, value in zip(
+        distance_columns,
+        ("Close to high (ATR)", "Close to low (ATR)", "Close to close (ATR)"),
+        (
+            evidence.levels.close_to_previous_week_high_atr,
+            evidence.levels.close_to_previous_week_low_atr,
+            evidence.levels.close_to_previous_week_close_atr,
+        ),
+    ):
+        column.metric(label, _fmt(value, decimals))
+
+    st.subheader("Zones")
+    latest_row = frame.iloc[-1]
+    distance_columns = st.columns(2)
+    zone_distances = (
+        (
+            "Nearest support distance (ATR)",
+            "nearest_support_upper",
+            "nearest_support_distance_atr",
+        ),
+        (
+            "Nearest resistance distance (ATR)",
+            "nearest_resistance_lower",
+            "nearest_resistance_distance_atr",
+        ),
+    )
+    for column, (label, level_column, distance_column) in zip(
+        distance_columns, zone_distances
+    ):
+        has_zone = (
+            level_column in latest_row.index
+            and pd.notna(latest_row[level_column])
+            and distance_column in latest_row.index
+            and pd.notna(latest_row[distance_column])
+        )
+        value = _fmt(latest_row[distance_column], decimals) if has_zone else "no zone nearby"
+        column.metric(label, value)
+    if evidence.zones:
+        st.dataframe(
+            pd.DataFrame([zone.model_dump() for zone in evidence.zones]),
+            hide_index=True,
+            width="stretch",
+        )
+    else:
+        st.info("No zones are available at this time.")
+
+    st.subheader("Fair value gaps")
+    fvg_columns = st.columns(2)
+    for column, direction in zip(fvg_columns, ("bullish", "bearish")):
+        fvg = evidence.imbalance[direction]
+        if fvg.status is None:
+            column.write(f"{direction.title()}: none available")
+        else:
+            column.write(
+                f"{direction.title()}: {fvg.status}; "
+                f"{_fmt(fvg.lower, decimals)} to {_fmt(fvg.upper, decimals)}"
+            )
+
+    st.subheader("Historical analogs")
+    analogs = evidence.analogs
+    st.write(
+        f"{analogs.n} independent analogs "
+        f"(at least {settings.analog_min_spacing_candles} candles apart)"
+    )
+    if analogs.status == "insufficient_evidence":
+        st.info("insufficient evidence")
+    else:
+        st.metric("Up outcome share", f"{_fmt(100 * analogs.up_share, decimals)}%")
+        st.write(
+            "95% Wilson interval: "
+            f"{_fmt(100 * analogs.ci_low, decimals)}% to "
+            f"{_fmt(100 * analogs.ci_high, decimals)}%"
+        )
+    if analogs.nearest_analog_timestamps:
+        st.dataframe(
+            pd.DataFrame(
+                {"Timestamp (UTC)": analogs.nearest_analog_timestamps}
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    else:
+        st.info("No analog dates are available.")
+
+    if evidence.data_quality.is_warmup:
+        st.warning("The selected candle is marked as a warm-up row.")
+    if evidence.data_quality.gap_in_lookback:
+        st.warning("A data gap exists inside the configured lookback.")
+
+    footer = (
+        f"Source: {escape(evidence.source)} | "
+        f"As of (UTC): {escape(evidence.as_of.isoformat())} | "
+        f"Dataset version: {escape(evidence.dataset_version)}<br>"
+        f"{escape(evidence.disclaimer)}"
+    )
+    st.markdown(
+        """
+        <style>
+        .main .block-container { padding-bottom: 5rem; }
+        .datanexis-footer {
+            position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+            padding: 0.65rem 1rem; background: #111827; color: #f9fafb;
+            border-top: 1px solid #374151; font-size: 0.82rem;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        f'<div class="datanexis-footer">{footer}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+_render_dashboard()

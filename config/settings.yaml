@@ -54,3 +54,12 @@ ml_log_return_periods:
 ml_volume_ratio_period: 24
 wilson_z: 1.96
 random_seed: 42
+evidence_schema_version: "1"
+api_min_rows: 1
+api_default_rows: 500
+api_max_rows: 10000
+dashboard_min_candles: 100
+dashboard_max_candles: 1000
+dashboard_default_candles: 500
+dashboard_nearest_analog_count: 5
+dashboard_decimal_places: 2
