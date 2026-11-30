@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #fff; color: #17212b; font: 12px Arial, sans-serif; }
+    #app { position: relative; width: 100%; height: __HEIGHT__px; min-height: 420px; }
+    #chart { position: absolute; inset: 36px 0 0 42px; }
+    #topbar { height: 36px; display: flex; align-items: center; gap: 7px; padding: 3px 8px; border-bottom: 1px solid #e6eaf0; white-space: nowrap; overflow: hidden; }
+    #topbar button, .toolbar button, #style-popup button, #context-menu button { border: 1px solid #d5dce5; background: #fff; color: #243746; border-radius: 4px; cursor: pointer; }
+    #topbar button { padding: 4px 7px; font-size: 11px; }
+    #topbar button.active { background: #e7f1fb; border-color: #4b8bc7; }
+    .status { padding: 4px 7px; border-radius: 10px; font-weight: bold; }
+    .status.live { background: #dcfce7; color: #166534; }
+    .status.reconnecting { background: #fef3c7; color: #92400e; }
+    .status.offline { background: #e5e7eb; color: #374151; }
+    .status.static { background: #e5e7eb; color: #374151; }
+    #forming-badge { color: #7c3aed; font-weight: bold; }
+    #last-update { color: #64748b; font-size: 10px; }
+    .toolbar { position: absolute; top: 42px; left: 3px; z-index: 20; width: 36px; display: flex; flex-direction: column; gap: 4px; }
+    .toolbar button { width: 34px; min-height: 29px; padding: 3px 1px; font-size: 9px; }
+    .toolbar button.active { background: #dbeafe; border-color: #2563eb; }
+    #storage-note { display: none; position: absolute; right: 8px; bottom: 5px; z-index: 20; color: #64748b; background: #fff; padding: 4px 6px; border: 1px solid #e2e8f0; border-radius: 4px; }
+    #style-popup, #context-menu { display: none; position: absolute; z-index: 30; background: white; border: 1px solid #cbd5e1; border-radius: 5px; box-shadow: 0 3px 12px #0002; padding: 8px; }
+    #style-popup { top: 42px; right: 8px; }
+    #style-popup label { margin-right: 7px; }
+    #style-popup input[type="number"] { width: 48px; }
+    #style-popup button, #context-menu button { padding: 4px 7px; }
+    #context-menu { min-width: 135px; }
+    #context-menu button { display: block; width: 100%; margin: 2px 0; text-align: left; }
+    #file-input { display: none; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="topbar">
+      <strong id="symbol-label"></strong>
+      <span id="status-badge" class="status static">STATIC</span>
+      <span id="forming-badge"></span>
+      <span id="last-update"></span>
+      <button id="toggle-ema" type="button" class="active">EMA</button>
+      <button id="toggle-bollinger" type="button" class="active">Bollinger</button>
+      <button id="toggle-rsi" type="button" class="active">RSI</button>
+      <button id="toggle-volume" type="button" class="active">Volume</button>
+      <button id="toggle-zones" type="button" class="active">Zones</button>
+      <button id="toggle-pivots" type="button" class="active">Pivots</button>
+      <button id="export-drawings" type="button">Export</button>
+      <button id="import-drawings" type="button">Import</button>
+      <input id="file-input" type="file" accept="application/json,.json">
+    </div>
+    <div class="toolbar" aria-label="Drawing tools">
+      <button type="button" data-tool="cursor" title="Cursor / select">SEL</button>
+      <button type="button" data-tool="segment" title="Trend line segment">LINE</button>
+      <button type="button" data-tool="rayLine" title="Ray">RAY</button>
+      <button type="button" data-tool="straightLine" title="Extended straight line">EXT</button>
+      <button type="button" data-tool="horizontalStraightLine" title="Horizontal line">H</button>
+      <button type="button" data-tool="verticalStraightLine" title="Vertical line">V</button>
+      <button type="button" data-tool="parallelStraightLine" title="Parallel channel">PAR</button>
+      <button type="button" data-tool="priceChannelLine" title="Price channel">CH</button>
+      <button type="button" data-tool="fibonacciLine" title="Fibonacci retracement">FIB</button>
+      <button type="button" data-tool="dnRectangle" title="Rectangle">RECT</button>
+      <button type="button" data-tool="simpleAnnotation" title="Text annotation">TEXT</button>
+      <button type="button" data-tool="dnMeasure" title="Measure price change, percent and bars">MEAS</button>
+      <button type="button" id="magnet-toggle" title="Magnet: snap points to OHLC">MAG</button>
+      <button type="button" id="delete-selected" title="Delete selected drawing">DEL</button>
+      <button type="button" id="clear-drawings" title="Clear all drawings">CLR</button>
+    </div>
+    <div id="chart"></div>
+    <div id="style-popup">
+      <label>Color <input id="drawing-color" type="color" value="#1565c0"></label>
+      <label>Width <input id="drawing-width" type="number" min="1" max="8" value="2"></label>
+      <button id="apply-style" type="button">Apply</button>
+    </div>
+    <div id="context-menu">
+      <button id="context-style" type="button">Change style</button>
+      <button id="context-delete" type="button">Delete drawing</button>
+    </div>
+    <div id="storage-note">drawings are not saved in this browser</div>
+  </div>
+  <script>__KLINECHARTS_BUNDLE__</script>
+  <script>
+    const CONFIG = __DATANEXIS_CONFIG__;
+    const chartData = CONFIG.candles;
+    const timeframeMilliseconds = { "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 }[CONFIG.timeframe];
+    const statusBadge = document.getElementById("status-badge");
+    const lastUpdate = document.getElementById("last-update");
+    const formingBadge = document.getElementById("forming-badge");
+    const storageNote = document.getElementById("storage-note");
+    const drawingGroupId = "datanexis:user-drawings:" + CONFIG.symbol + ":" + CONFIG.timeframe;
+    const zoneGroupId = "datanexis:zones";
+    const pivotGroupId = "datanexis:pivots";
+    const storageKey = "datanexis:drawings:" + CONFIG.symbol + ":" + CONFIG.timeframe;
+    const KLine = window.klinecharts;
+    const chart = KLine.init("chart", { timezone: "UTC", locale: "en-US", zoomAnchor: "cursor" });
+    chart.setTimezone("UTC");
+    chart.setStyles({
+      grid: { show: true, horizontal: { show: true, color: "#eef1f5", size: 1, style: "dash" }, vertical: { show: true, color: "#f2f4f7", size: 1, style: "dash" } },
+      candle: { type: "candle_solid", bar: { upColor: "#16a085", downColor: "#e74c3c", noChangeColor: "#909399", upBorderColor: "#16a085", downBorderColor: "#e74c3c", noChangeBorderColor: "#909399", upWickColor: "#16a085", downWickColor: "#e74c3c", noChangeWickColor: "#909399" } },
+      crosshair: { show: true },
+      yAxis: { position: "right", show: true },
+      xAxis: { show: true }
+    });
+
+    KLine.registerIndicator({
+      name: "DATANEXIS_EMA", shortName: "EMA", series: "price", precision: 8,
+      figures: [{ key: "ema_20", title: "EMA20: ", type: "line" }, { key: "ema_50", title: "EMA50: ", type: "line" }],
+      styles: { lines: [{ color: "#f39c12", size: 1.5 }, { color: "#8e44ad", size: 1.5 }] },
+      calc: data => data.map(candle => ({ ema_20: candle.ema_20, ema_50: candle.ema_50 }))
+    });
+    KLine.registerIndicator({
+      name: "DATANEXIS_BOLLINGER", shortName: "BOLL", series: "price", precision: 8,
+      figures: [
+        { key: "bollinger_upper", title: "Upper: ", type: "line" },
+        { key: "bollinger_middle", title: "Middle: ", type: "line" },
+        { key: "bollinger_lower", title: "Lower: ", type: "line" }
+      ],
+      styles: { lines: [{ color: "#4b8bc7", size: 1 }, { color: "#719fc8", size: 1 }, { color: "#4b8bc7", size: 1 }] },
+      calc: data => data.map(candle => ({
+        bollinger_upper: candle.bollinger_upper,
+        bollinger_middle: candle.bollinger_middle,
+        bollinger_lower: candle.bollinger_lower
+      }))
+    });
+    KLine.registerIndicator({
+      name: "DATANEXIS_RSI", shortName: "RSI14", series: "normal", precision: 2,
+      figures: [{ key: "rsi_14", title: "RSI14: ", type: "line" }],
+      styles: { lines: [{ color: "#2980b9", size: 1.5 }] },
+      calc: data => data.map(candle => ({ rsi_14: candle.rsi_14 }))
+    });
+    KLine.registerIndicator({
+      name: "DATANEXIS_VOLUME", shortName: "Volume", series: "volume",
+      figures: [{ key: "volume", title: "Volume: ", type: "bar" }],
+      calc: data => data.map(candle => ({ volume: candle.volume }))
+    });
+
+    function drawingCallbacks() {
+      return {
+        onSelected: event => { selectedDrawingId = event.overlay.id; showStylePopup(); saveDrawings(); },
+        onDeselected: () => { selectedDrawingId = null; hideStylePopup(); },
+        onDrawEnd: saveDrawings,
+        onPressedMoveEnd: saveDrawings,
+        onRemoved: saveDrawings,
+        onRightClick: event => {
+          event.preventDefault();
+          selectedDrawingId = event.overlay.id;
+          showContextMenu(event);
+        }
+      };
+    }
+
+    KLine.registerOverlay({
+      name: "dnRectangle", totalStep: 3, needDefaultPointFigure: true,
+      createPointFigures: ({ coordinates }) => {
+        if (coordinates.length < 2) return [];
+        const x = Math.min(coordinates[0].x, coordinates[1].x);
+        const y = Math.min(coordinates[0].y, coordinates[1].y);
+        return [{ type: "rect", attrs: { x, y, width: Math.abs(coordinates[1].x - coordinates[0].x), height: Math.abs(coordinates[1].y - coordinates[0].y) } }];
+      }
+    });
+    KLine.registerOverlay({
+      name: "dnMeasure", totalStep: 3, needDefaultPointFigure: true,
+      createPointFigures: ({ coordinates, overlay }) => {
+        if (coordinates.length < 2) return [];
+        const points = overlay.points || [];
+        const first = Number(points[0] && points[0].value);
+        const second = Number(points[1] && points[1].value);
+        const change = second - first;
+        const percent = first ? (change / first) * 100 : 0;
+        const bars = points[0] && points[1] ? Math.abs(Number(points[1].timestamp) - Number(points[0].timestamp)) / timeframeMilliseconds : 0;
+        const x = (coordinates[0].x + coordinates[1].x) / 2;
+        const y = (coordinates[0].y + coordinates[1].y) / 2;
+        return [
+          { type: "line", attrs: { coordinates }, styles: { color: "#1565c0", size: 1.5 } },
+          { type: "text", attrs: { x, y, text: change.toFixed(2) + " (" + percent.toFixed(2) + "%), " + bars.toFixed(0) + " bars" }, styles: { color: "#17212b", size: 11 } }
+        ];
+      }
+    });
+    KLine.registerOverlay({
+      name: "dnZone", totalStep: 3, lock: true, needDefaultPointFigure: false,
+      createPointFigures: ({ coordinates, bounding, overlay }) => {
+        if (coordinates.length < 2) return [];
+        const x = Math.min(coordinates[0].x, coordinates[1].x);
+        const y = Math.min(coordinates[0].y, coordinates[1].y);
+        const color = overlay.extendData && overlay.extendData.type === "support" ? "#16a085"
+          : overlay.extendData && overlay.extendData.type === "resistance" ? "#e74c3c" : "#7f8c8d";
+        const label = (overlay.extendData && overlay.extendData.type || "zone") + " · "
+          + (overlay.extendData && overlay.extendData.touch_count || 0) + " touches";
+        return [
+          { type: "rect", attrs: { x, y, width: Math.max(0, bounding.width - x), height: Math.abs(coordinates[1].y - coordinates[0].y) }, styles: { color: color + "20", borderColor: color, borderSize: 1 } },
+          { type: "text", attrs: { x: x + 5, y: y + 12, text: label }, styles: { color, size: 10 } }
+        ];
+      }
+    });
+    KLine.registerOverlay({
+      name: "dnPivot", totalStep: 2, lock: true, needDefaultPointFigure: false,
+      createPointFigures: ({ coordinates, overlay }) => {
+        if (!coordinates.length) return [];
+        const high = overlay.extendData && overlay.extendData.type === "high";
+        return [{ type: "text", attrs: { x: coordinates[0].x, y: coordinates[0].y, text: high ? "H" : "L" }, styles: { color: high ? "#c0392b" : "#16a085", size: 10 } }];
+      }
+    });
+
+    let selectedDrawingId = null;
+    let magnetEnabled = false;
+    let zonesVisible = true;
+    let pivotsVisible = true;
+    const allowedDrawingNames = new Set([
+      "segment", "rayLine", "straightLine", "horizontalStraightLine",
+      "verticalStraightLine", "parallelStraightLine", "priceChannelLine",
+      "fibonacciLine", "simpleAnnotation", "dnRectangle", "dnMeasure"
+    ]);
+
+    function showStylePopup() {
+      document.getElementById("style-popup").style.display = selectedDrawingId ? "block" : "none";
+    }
+    function hideStylePopup() {
+      document.getElementById("style-popup").style.display = "none";
+    }
+    function showContextMenu(event) {
+      const menu = document.getElementById("context-menu");
+      menu.style.left = Math.max(4, Math.min(event.clientX, window.innerWidth - 150)) + "px";
+      menu.style.top = Math.max(40, Math.min(event.clientY, window.innerHeight - 80)) + "px";
+      menu.style.display = "block";
+    }
+    function hideContextMenu() {
+      document.getElementById("context-menu").style.display = "none";
+    }
+    function saveDrawings() {
+      try {
+        const items = chart.getOverlays({ groupId: drawingGroupId }).map(overlay => ({
+          name: overlay.name,
+          points: overlay.points,
+          styles: overlay.styles,
+          mode: overlay.mode,
+          visible: overlay.visible,
+          lock: false
+        }));
+        localStorage.setItem(storageKey, JSON.stringify(items));
+      } catch (_error) {
+        storageNote.style.display = "block";
+      }
+    }
+    function restoreDrawings(items) {
+      if (!Array.isArray(items)) return;
+      items.forEach(item => {
+        if (!item || !allowedDrawingNames.has(item.name) || !Array.isArray(item.points)) return;
+        chart.createOverlay({
+          name: item.name, groupId: drawingGroupId, points: item.points,
+          styles: item.styles || {}, mode: item.mode || "normal",
+          visible: item.visible !== false, lock: false, ...drawingCallbacks()
+        });
+      });
+    }
+    function selectedOverlay() {
+      return chart.getOverlays({ groupId: drawingGroupId }).find(item => item.id === selectedDrawingId);
+    }
+    function applyDrawingStyle() {
+      const overlay = selectedOverlay();
+      if (!overlay) return;
+      const color = document.getElementById("drawing-color").value;
+      const width = Math.max(1, Math.min(8, Number(document.getElementById("drawing-width").value) || 1));
+      chart.overrideOverlay({ id: overlay.id, styles: {
+        line: { color, size: width }, rect: { color: color + "20", borderColor: color, borderSize: width }
+      } });
+      saveDrawings();
+    }
+    function deleteSelectedDrawing() {
+      if (!selectedDrawingId) return;
+      chart.removeOverlay({ id: selectedDrawingId });
+      selectedDrawingId = null;
+      hideStylePopup();
+      saveDrawings();
+    }
+    function addZoneOverlays() {
+      chart.removeOverlay({ groupId: zoneGroupId });
+      if (!zonesVisible) return;
+      CONFIG.zones.forEach(zone => {
+        chart.createOverlay({
+          name: "dnZone", groupId: zoneGroupId, lock: true,
+          points: [
+            { timestamp: zone.first_time, value: zone.lower },
+            { timestamp: zone.first_time, value: zone.upper }
+          ],
+          extendData: { type: zone.type, touch_count: zone.touch_count }
+        });
+      });
+    }
+    function addPivotOverlays() {
+      chart.removeOverlay({ groupId: pivotGroupId });
+      if (!pivotsVisible) return;
+      CONFIG.pivots.forEach(pivot => {
+        chart.createOverlay({
+          name: "dnPivot", groupId: pivotGroupId, lock: true,
+          points: [{ timestamp: pivot.pivot_time, value: pivot.price }],
+          extendData: { type: pivot.type }
+        });
+      });
+    }
+    function setIndicatorVisible(name, paneId, visible) {
+      chart.overrideIndicator({ name, paneId, visible });
+    }
+    function makeDownload(filename, content) {
+      const blob = new Blob([content], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = filename; anchor.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("symbol-label").textContent = CONFIG.symbol + " · " + CONFIG.timeframe + " · UTC";
+    document.querySelectorAll("[data-tool]").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll("[data-tool]").forEach(item => item.classList.remove("active"));
+        button.classList.add("active");
+        const name = button.dataset.tool;
+        if (name !== "cursor") {
+          chart.createOverlay({
+            name, groupId: drawingGroupId,
+            mode: magnetEnabled ? "strong_magnet" : "normal",
+            styles: { line: { color: "#1565c0", size: 2 } },
+            ...drawingCallbacks()
+          });
+        }
+      });
+    });
+    document.getElementById("toggle-ema").onclick = event => {
+      const visible = !event.currentTarget.classList.contains("active");
+      event.currentTarget.classList.toggle("active", visible);
+      setIndicatorVisible("DATANEXIS_EMA", "candle_pane", visible);
+    };
+    document.getElementById("toggle-bollinger").onclick = event => {
+      const visible = !event.currentTarget.classList.contains("active");
+      event.currentTarget.classList.toggle("active", visible);
+      setIndicatorVisible("DATANEXIS_BOLLINGER", "candle_pane", visible);
+    };
+    document.getElementById("toggle-rsi").onclick = event => {
+      const visible = !event.currentTarget.classList.contains("active");
+      event.currentTarget.classList.toggle("active", visible);
+      setIndicatorVisible("DATANEXIS_RSI", undefined, visible);
+    };
+    document.getElementById("toggle-volume").onclick = event => {
+      const visible = !event.currentTarget.classList.contains("active");
+      event.currentTarget.classList.toggle("active", visible);
+      setIndicatorVisible("DATANEXIS_VOLUME", undefined, visible);
+    };
+    document.getElementById("toggle-zones").onclick = event => {
+      zonesVisible = !zonesVisible;
+      event.currentTarget.classList.toggle("active", zonesVisible);
+      addZoneOverlays();
+    };
+    document.getElementById("toggle-pivots").onclick = event => {
+      pivotsVisible = !pivotsVisible;
+      event.currentTarget.classList.toggle("active", pivotsVisible);
+      addPivotOverlays();
+    };
+    document.getElementById("magnet-toggle").onclick = event => {
+      magnetEnabled = !magnetEnabled;
+      event.currentTarget.classList.toggle("active", magnetEnabled);
+    };
+    document.getElementById("delete-selected").onclick = deleteSelectedDrawing;
+    document.getElementById("clear-drawings").onclick = () => {
+      chart.removeOverlay({ groupId: drawingGroupId });
+      selectedDrawingId = null;
+      hideStylePopup();
+      saveDrawings();
+    };
+    document.getElementById("apply-style").onclick = applyDrawingStyle;
+    document.getElementById("context-style").onclick = () => { hideContextMenu(); showStylePopup(); };
+    document.getElementById("context-delete").onclick = () => { hideContextMenu(); deleteSelectedDrawing(); };
+    document.addEventListener("click", event => {
+      if (!event.target.closest("#context-menu")) hideContextMenu();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Delete" || event.key === "Backspace") deleteSelectedDrawing();
+    });
+    document.getElementById("export-drawings").onclick = () => {
+      const items = chart.getOverlays({ groupId: drawingGroupId }).map(overlay => ({
+        name: overlay.name, points: overlay.points, styles: overlay.styles,
+        mode: overlay.mode, visible: overlay.visible
+      }));
+      makeDownload("datanexis-drawings-" + CONFIG.symbol.replace("/", "") + "-" + CONFIG.timeframe + ".json", JSON.stringify(items, null, 2));
+    };
+    document.getElementById("import-drawings").onclick = () => document.getElementById("file-input").click();
+    document.getElementById("file-input").onchange = event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          chart.removeOverlay({ groupId: drawingGroupId });
+          restoreDrawings(JSON.parse(String(reader.result)));
+          saveDrawings();
+        } catch (_error) {
+          storageNote.textContent = "Could not import drawing file";
+          storageNote.style.display = "block";
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    };
+    window.addEventListener("resize", () => chart.resize());
+    document.addEventListener("contextmenu", event => {
+      if (!event.target.closest("#chart")) hideContextMenu();
+    });
+
+    if (!CONFIG.live) {
+      chart.setDataLoader({
+        getBars: params => {
+          if (params.type === "init") params.callback(chartData, { backward: false, forward: false });
+          else params.callback([], false);
+        }
+      });
+      statusBadge.textContent = CONFIG.asOf ? "REPLAY" : "STATIC";
+      statusBadge.className = "status static";
+    }
+    __LIVE_SCRIPT__
+    chart.setSymbol({ ticker: CONFIG.symbol, pricePrecision: 4, volumePrecision: 3 });
+    const periods = {
+      "15m": { type: "minute", span: 15 },
+      "1h": { type: "hour", span: 1 },
+      "4h": { type: "hour", span: 4 },
+      "1d": { type: "day", span: 1 }
+    };
+    chart.setPeriod(periods[CONFIG.timeframe]);
+    chart.createIndicator({ name: "DATANEXIS_VOLUME" });
+    chart.createIndicator({ name: "DATANEXIS_EMA", paneId: "candle_pane" }, true);
+    chart.createIndicator({ name: "DATANEXIS_BOLLINGER", paneId: "candle_pane" }, true);
+    chart.createIndicator({ name: "DATANEXIS_RSI" });
+    addZoneOverlays();
+    addPivotOverlays();
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) restoreDrawings(JSON.parse(saved));
+    } catch (_error) {
+      storageNote.style.display = "block";
+    }
+  </script>
+</body>
+</html>

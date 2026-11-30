@@ -17,6 +17,7 @@ if str(BACKEND_ROOT) not in sys.path:
 from app.core.config import get_settings
 from app.schemas.evidence import EvidencePayload
 from app.services.evidence_service import build_evidence, load_closed_features
+from chart_component import render_interactive_chart
 
 
 @st.cache_data
@@ -148,6 +149,74 @@ def _build_chart(
     return figure
 
 
+def _interactive_chart_data(
+    frame: pd.DataFrame,
+    timeframe: str,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    candles = frame[
+        [
+            "timestamp",
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume",
+            "ema_20",
+            "ema_50",
+            "bollinger_upper",
+            "bollinger_middle",
+            "bollinger_lower",
+            "rsi_14",
+        ]
+    ].to_dict(orient="records")
+
+    zones: list[dict[str, Any]] = []
+    latest = frame.iloc[-1]
+    for zone_type in ("support", "resistance", "contested"):
+        lower = latest.get(f"nearest_{zone_type}_lower")
+        upper = latest.get(f"nearest_{zone_type}_upper")
+        touch_count = latest.get(f"nearest_{zone_type}_touch_count")
+        first_time = latest.get(f"nearest_{zone_type}_first_pivot_time")
+        if any(pd.isna(value) for value in (lower, upper, touch_count, first_time)):
+            continue
+        zones.append(
+            {
+                "lower": float(lower),
+                "upper": float(upper),
+                "type": zone_type,
+                "first_time": first_time,
+                "touch_count": int(touch_count),
+            }
+        )
+
+    duration = {
+        "15m": pd.Timedelta(minutes=15),
+        "1h": pd.Timedelta(hours=1),
+        "4h": pd.Timedelta(hours=4),
+        "1d": pd.Timedelta(days=1),
+    }[timeframe]
+    pivots: list[dict[str, Any]] = []
+    for pivot_type, time_column, price_column in (
+        ("high", "last_pivot_high_time", "last_pivot_high_price"),
+        ("low", "last_pivot_low_time", "last_pivot_low_price"),
+    ):
+        times = frame[time_column]
+        new_pivot = times.notna() & times.ne(times.shift())
+        for index in frame.index[new_pivot]:
+            row = frame.loc[index]
+            pivot_time = row[time_column]
+            confirmed_time = pd.Timestamp(row["timestamp"]) + duration
+            pivots.append(
+                {
+                    "type": pivot_type,
+                    "pivot_time": pivot_time,
+                    "confirmed_time": confirmed_time,
+                    "price": float(row[price_column]),
+                }
+            )
+    return candles, zones, pivots
+
+
 def _render_dashboard() -> None:
     settings = get_settings()
     st.set_page_config(page_title="Datanexis", layout="wide")
@@ -172,7 +241,19 @@ def _render_dashboard() -> None:
             max_value=settings.dashboard_max_candles,
             value=settings.dashboard_default_candles,
         )
+        chart_engine = st.radio(
+            "Chart engine",
+            ("Interactive", "Classic (Plotly)"),
+            index=0,
+        )
         replay_enabled = st.checkbox("Replay at a specific time")
+        if replay_enabled:
+            st.session_state["datanexis_live_updates"] = False
+        live_updates = st.checkbox(
+            "Live updates",
+            key="datanexis_live_updates",
+            disabled=replay_enabled,
+        )
         selected_time = None
         if replay_enabled:
             selected_time = st.datetime_input(
@@ -192,10 +273,26 @@ def _render_dashboard() -> None:
         st.error(str(exc))
         st.stop()
 
-    st.plotly_chart(
-        _build_chart(frame, evidence),
-        width="stretch",
-    )
+    if chart_engine == "Interactive":
+        candles, chart_zones, pivots = _interactive_chart_data(frame, timeframe)
+        render_interactive_chart(
+            candles=candles,
+            zones=chart_zones,
+            pivots=pivots,
+            symbol=symbol,
+            timeframe=timeframe,
+            live=live_updates and not replay_enabled,
+            height=690,
+            as_of=selected_time if replay_enabled else None,
+        )
+        st.caption(
+            "The live candle is for display only. Evidence panels use closed candles only."
+        )
+    else:
+        st.plotly_chart(
+            _build_chart(frame, evidence),
+            width="stretch",
+        )
 
     decimals = settings.dashboard_decimal_places
     latest = evidence.latest_candle
