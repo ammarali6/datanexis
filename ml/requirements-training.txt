@@ -1,0 +1,2 @@
+# Install a PyTorch build separately after verifying the lab GPU and CUDA driver.
+lightgbm==4.7.0

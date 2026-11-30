@@ -1,6 +1,6 @@
 # DATANEXIS 60% Implementation Plan
 
-**Status:** Approved; implementation started 2026-12-01
+**Status:** P-A complete; P-B preparation implemented and validated; model training pending lab verification
 **Prepared:** 2026-11-30
 **Scope:** Reach the agreed 60% milestone without claiming that milestone until its acceptance checks pass.
 
@@ -93,6 +93,8 @@ These defaults were approved as implementation assumptions where interview respo
 - Exchange rate limits, incomplete responses, large backfills and partial local writes. Use bounded retries, checkpoints and safe atomic replacement.
 
 ### P-B — Baselines and trained models
+
+**Current state:** Train/validation preparation, sequence construction, metric reporting and an explicitly gated training CLI are implemented and tested. No model training has been run; verify the lab environment before choosing a PyTorch build or starting GRU training.
 
 **Deliverables**
 
