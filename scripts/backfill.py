@@ -1,3 +1,4 @@
+import argparse
 import sys
 from pathlib import Path
 
@@ -40,6 +41,23 @@ def _format_date_range(data: pd.DataFrame) -> str:
 
 def main() -> None:
     settings = get_settings()
+    parser = argparse.ArgumentParser(description="Backfill configured OHLCV data.")
+    parser.add_argument(
+        "--symbols",
+        nargs="+",
+        choices=settings.symbols,
+        default=settings.symbols,
+        help="Symbols to process; defaults to every configured symbol.",
+    )
+    parser.add_argument(
+        "--timeframes",
+        nargs="+",
+        choices=settings.timeframes,
+        default=settings.timeframes,
+        help="Timeframes to process; defaults to every configured timeframe.",
+    )
+    args = parser.parse_args()
+
     configured_exchanges = list(
         dict.fromkeys([settings.exchange, *settings.exchange_fallbacks])
     )
@@ -56,12 +74,11 @@ def main() -> None:
     if selected_exchange is not None:
         logger.info("Using existing dataset exchange: %s", selected_exchange)
 
-    start_default = pd.Timestamp(settings.backfill_start, tz="UTC")
     now = pd.Timestamp.now(tz="UTC")
     summaries: list[dict[str, str | int]] = []
 
-    for symbol in settings.symbols:
-        for timeframe in settings.timeframes:
+    for symbol in args.symbols:
+        for timeframe in args.timeframes:
             status = "ok"
             rows_fetched = 0
             date_range = "no new rows"
@@ -92,7 +109,13 @@ def main() -> None:
                         + timeframe_to_timedelta(timeframe)
                     )
                 else:
-                    start = start_default
+                    start = pd.Timestamp(
+                        settings.timeframe_start_dates.get(
+                            timeframe,
+                            settings.backfill_start,
+                        ),
+                        tz="UTC",
+                    )
 
                 if start >= now:
                     fetched = pd.DataFrame(columns=previous.columns)

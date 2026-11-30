@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
+from app.services.validation import report as report_module
 from app.services.validation.checks import (
     check_duplicate_timestamps,
     check_missing_candles,
@@ -68,6 +69,21 @@ def test_checks_catch_each_data_quality_problem() -> None:
 
     unsorted = _frame(["2025-01-01T01:00:00Z", "2025-01-01T00:00:00Z"])
     assert check_non_monotonic_timestamps(unsorted)["count"] == 1
+
+
+def test_five_minute_gaps_are_flagged_without_filling() -> None:
+    frame = _frame(
+        [
+            "2025-01-01T00:00:00Z",
+            "2025-01-01T00:10:00Z",
+        ]
+    )
+    frame["timeframe"] = "5m"
+
+    result = check_missing_candles(frame, "5m")
+
+    assert result["count"] == 1
+    assert result["samples"][0]["missing_candles"] == 1
 
 
 def test_clean_removes_invalid_rows_and_flags_gaps_without_filling() -> None:
@@ -154,6 +170,18 @@ def test_quality_report_and_manifest_include_gap_and_file_hash(
     monkeypatch.setattr(
         "app.services.validation.report.load_cleaned", lambda *_: frame
     )
+    atomic_writes = []
+    original_atomic_write = report_module._write_text_atomically
+
+    def record_atomic_write(path, content):
+        atomic_writes.append(path)
+        original_atomic_write(path, content)
+
+    monkeypatch.setattr(
+        report_module,
+        "_write_text_atomically",
+        record_atomic_write,
+    )
 
     report_path, manifest_path = write_quality_outputs({}, settings)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -164,3 +192,4 @@ def test_quality_report_and_manifest_include_gap_and_file_hash(
     assert manifest["source_exchange"] == "test"
     assert manifest["files"][0]["row_count"] == 3
     assert len(manifest["files"][0]["sha256"]) == 64
+    assert manifest_path in atomic_writes

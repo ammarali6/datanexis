@@ -1,6 +1,6 @@
 # Datanexis Protocol
 
-**Version:** 0.3 (draft: scale-free ML features and spaced analog retrieval)
+**Version:** 0.4 (draft: 5m data and multi-timeframe feature support)
 **Status:** Definitions below are fixed BEFORE any model is trained. Items marked `[DECISION]` must be confirmed, then this file is frozen and any later change is logged in the Change Log at the bottom.
 
 Principle: Python calculates every number. Text (template or optional local LLM) only explains a validated payload.
@@ -11,14 +11,17 @@ Principle: Python calculates every number. Text (template or optional local LLM)
 
 - **Source:** Binance spot market via CCXT. One exchange for the whole dataset (stored in the `source` column).
 - **Symbols:** BTC/USDT, ETH/USDT.
-- **Timeframes:** 15m, 1h, 4h, 1d. All timestamps are UTC and mark the candle **open** time.
-- **History:** from 2021-01-01 to the last closed candle at dataset build time.
+- **Timeframes:** 5m, 15m, 1h, 4h, 1d. All timestamps are UTC and mark the candle **open** time.
+- **History:** 5m starts 2023-01-01; other timeframes start 2021-01-01. Each ends at the last closed candle at dataset build time.
 - **Schema:** `timestamp, open, high, low, close, volume, symbol, timeframe, source`.
 - **Closed candles only:** a candle is used only after its close time (`timestamp + timeframe`) has passed. The still-forming candle is never stored or used.
 - **Dataset version:** recorded in `data/cleaned/manifest.json` (row counts and SHA-256 hashes). Every result in the report names the dataset version it used.
 - **Raw data is never edited.** Cleaning writes to a separate partition.
 
 ### Known gaps (from the quality report, 2026-11-28)
+
+The historical report predates 5m support. The 5m partition has not yet been
+backfilled, so its coverage and gap statistics are not available.
 
 | Timeframe | Gaps per symbol | Missing candles | Largest gap |
 | --- | --- | --- | --- |
@@ -28,7 +31,7 @@ Principle: Python calculates every number. Text (template or optional local LLM)
 
 - Gaps are **flagged, never filled** (no invented candles).
 - Any feature row whose lookback window contains a gap gets `gap_in_lookback = True` and is **excluded from ML training and analog search**. It may still be displayed.
-- `[DECISION]` **Primary timeframe for ML and analogs: 1h**, with 4h and 1d as context only. 15m is used for display and optional refinement.
+- `[DECISION]` **Primary timeframe for ML and analogs: 1h**. Models remain trained on 1h only; 5m, 15m, 4h and 1d are available for feature analysis and display.
 
 ### Warm-up
 
@@ -118,7 +121,7 @@ Using confirmed pivots only:
 - Each zone stores: `lower`, `upper`, `touch_count`, `first_pivot_time`, `last_touch_time`.
 - `[DECISION]` Minimum 2 touches for a zone to be displayed.
 - Zone is **support** if it lies below the current close, **resistance** if above, and **contested** if the close is inside it.
-- `[DECISION]` A zone expires if untouched for 1000 candles (on the 1h timeframe).
+- `[DECISION]` A zone expires if untouched for 1000 primary-timeframe candles (1000 hours). Feature generation converts this elapsed duration to the equivalent number of candles for the selected timeframe.
 - Display always shows zones as ranges, never as a single exact price.
 
 ---
@@ -239,3 +242,4 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
 | 2026-11-29 | 0.1 | First draft | Created before feature engineering |
 | 2026-11-29 | 0.2 | Added Section 9b (GRU, LSTM, optional Transformer, tuning, seeds, calibration, ablation) | Deep learning made a core part of the project, declared before any training |
 | 2026-11-29 | 0.3 | Added Section 9c scale-free ML feature set and analog spacing rule | Prevent raw price levels and clustered analog examples from biasing ML inputs/results |
+| 2026-12-01 | 0.4 | Added 5m history from 2023-01-01, retained 1h-only model inputs, and defined equivalent zone expiry across timeframes | Extend multi-timeframe data/features without changing the model's primary timeframe |

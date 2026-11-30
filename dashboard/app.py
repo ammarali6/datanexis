@@ -4,6 +4,7 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
+import ccxt
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -15,9 +16,14 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.core.config import get_settings
+from app.core.logging import get_logger
 from app.schemas.evidence import EvidencePayload
 from app.services.evidence_service import build_evidence, load_closed_features
+from app.services.ingestion.update import update_market_data
 from chart_component import render_interactive_chart
+
+
+logger = get_logger(__name__)
 
 
 @st.cache_data
@@ -190,6 +196,7 @@ def _interactive_chart_data(
         )
 
     duration = {
+        "5m": pd.Timedelta(minutes=5),
         "15m": pd.Timedelta(minutes=15),
         "1h": pd.Timedelta(hours=1),
         "4h": pd.Timedelta(hours=4),
@@ -261,8 +268,53 @@ def _render_dashboard() -> None:
                 value=datetime.now(timezone.utc).replace(tzinfo=None),
                 help="Naive times entered here are interpreted as UTC.",
             ).replace(tzinfo=timezone.utc)
+        update_requested = st.button(
+            "Update selected data",
+            disabled=replay_enabled,
+            help=(
+                "Fetch closed candles from the pinned exchange, then rebuild "
+                "this symbol/timeframe."
+            ),
+        )
 
     as_of_arg = None if selected_time is None else selected_time.isoformat()
+    if "datanexis_update_notice" in st.session_state:
+        st.success(st.session_state.pop("datanexis_update_notice"))
+    if update_requested:
+        try:
+            with st.spinner(f"Updating {symbol} {timeframe} from closed candles..."):
+                update_summary = update_market_data(
+                    symbol,
+                    timeframe,
+                    settings=settings,
+                )
+        except (ValueError, RuntimeError, OSError, ccxt.BaseError) as exc:
+            logger.exception(
+                "Selected data update failed for %s %s",
+                symbol,
+                timeframe,
+            )
+            st.error(f"Data update failed: {exc}")
+            st.stop()
+        if update_summary.rows_fetched or update_summary.rebuilt:
+            _cached_evidence.clear()
+            _cached_features.clear()
+            action = (
+                f"Added {update_summary.rows_fetched} closed candles and rebuilt"
+                if update_summary.rows_fetched
+                else "Rebuilt features from existing raw data"
+            )
+            st.session_state["datanexis_update_notice"] = (
+                f"{action} for {symbol} {timeframe}: "
+                f"{update_summary.rows_with_features} feature rows. "
+                f"Dataset version: {update_summary.dataset_version}."
+            )
+            st.rerun()
+        st.info(
+            f"No new closed candles were available for {symbol} {timeframe}. "
+            f"Dataset version: {update_summary.dataset_version}."
+        )
+
     try:
         evidence = _cached_evidence(symbol, timeframe, as_of_arg)
         frame = _cached_features(symbol, timeframe, as_of_arg, candle_limit)
@@ -406,29 +458,36 @@ def _render_dashboard() -> None:
 
     st.subheader("Historical analogs")
     analogs = evidence.analogs
-    st.write(
-        f"{analogs.n} independent analogs "
-        f"(at least {settings.analog_min_spacing_candles} candles apart)"
-    )
+    if analogs.status == "not_available":
+        st.info(
+            "Historical analogs are available on "
+            f"{settings.primary_timeframe} only."
+        )
+    else:
+        st.write(
+            f"{analogs.n} independent analogs "
+            f"(at least {settings.analog_min_spacing_candles} candles apart)"
+        )
     if analogs.status == "insufficient_evidence":
         st.info("insufficient evidence")
-    else:
+    elif analogs.status == "ok":
         st.metric("Up outcome share", f"{_fmt(100 * analogs.up_share, decimals)}%")
         st.write(
             "95% Wilson interval: "
             f"{_fmt(100 * analogs.ci_low, decimals)}% to "
             f"{_fmt(100 * analogs.ci_high, decimals)}%"
         )
-    if analogs.nearest_analog_timestamps:
-        st.dataframe(
-            pd.DataFrame(
-                {"Timestamp (UTC)": analogs.nearest_analog_timestamps}
-            ),
-            hide_index=True,
-            width="stretch",
-        )
-    else:
-        st.info("No analog dates are available.")
+    if analogs.status != "not_available":
+        if analogs.nearest_analog_timestamps:
+            st.dataframe(
+                pd.DataFrame(
+                    {"Timestamp (UTC)": analogs.nearest_analog_timestamps}
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+        else:
+            st.info("No analog dates are available.")
 
     if evidence.data_quality.is_warmup:
         st.warning("The selected candle is marked as a warm-up row.")

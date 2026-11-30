@@ -16,6 +16,7 @@ DASHBOARD_ROOT = Path(__file__).resolve().parent
 STATIC_ROOT = DASHBOARD_ROOT / "static"
 KLINECHARTS_VERSION = "10.1.1"
 TIMEFRAME_MILLISECONDS = {
+    "5m": 5 * 60 * 1000,
     "15m": 15 * 60 * 1000,
     "1h": 60 * 60 * 1000,
     "4h": 4 * 60 * 60 * 1000,

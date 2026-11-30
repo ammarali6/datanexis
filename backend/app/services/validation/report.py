@@ -1,5 +1,6 @@
 import hashlib
 import json
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,7 @@ from app.core.config import Settings, get_settings
 from app.schemas.ohlcv import timeframe_to_timedelta
 from app.services.ingestion.storage import load_raw
 from app.services.validation.checks import run_all_checks
-from app.services.validation.cleaner import load_cleaned
+from app.services.validation.cleaner import clean, load_cleaned
 
 
 def _expected_rows(data: pd.DataFrame, timeframe: str) -> int:
@@ -23,6 +24,25 @@ def _expected_rows(data: pd.DataFrame, timeframe: str) -> int:
 
 def _markdown_value(value: str) -> str:
     return value.replace("|", "\\|").replace("\n", " ")
+
+
+def _write_text_atomically(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=path.parent,
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        delete=False,
+    ) as temporary_file:
+        temporary_path = Path(temporary_file.name)
+        temporary_file.write(content)
+    try:
+        temporary_path.replace(path)
+    finally:
+        if temporary_path.exists():
+            temporary_path.unlink()
 
 
 def _manifest(cleaned_root: Path) -> dict[str, Any]:
@@ -84,7 +104,9 @@ def write_quality_outputs(
                 int(missing_counts.max()) if not missing_counts.empty else 0
             )
             sources = sorted(set(raw["source"].dropna().astype(str)))
-            removed = rows_removed.get((symbol, timeframe), {})
+            removed = rows_removed.get((symbol, timeframe))
+            if removed is None:
+                _, removed = clean(raw, timeframe)
 
             if raw.empty:
                 date_range = "No raw data"
@@ -110,7 +132,6 @@ def write_quality_outputs(
             )
 
     report_path = settings.project_root / "docs" / "data_quality_report.md"
-    report_path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
         "# Data Quality Report",
         "",
@@ -143,12 +164,9 @@ def write_quality_outputs(
             )
             + " |"
         )
-    report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _write_text_atomically(report_path, "\n".join(lines) + "\n")
 
     manifest_path = settings.paths.cleaned / "manifest.json"
-    manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    manifest_path.write_text(
-        json.dumps(_manifest(settings.paths.cleaned), indent=2) + "\n",
-        encoding="utf-8",
-    )
+    manifest_json = json.dumps(_manifest(settings.paths.cleaned), indent=2) + "\n"
+    _write_text_atomically(manifest_path, manifest_json)
     return report_path, manifest_path

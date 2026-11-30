@@ -75,6 +75,22 @@ def test_replay_html_excludes_candles_not_closed_by_as_of() -> None:
     assert config["live"] is False
 
 
+def test_five_minute_chart_uses_five_minute_period() -> None:
+    html = build_interactive_chart_html(
+        candles=_candles(),
+        zones=[],
+        pivots=[],
+        symbol="BTC/USDT",
+        timeframe="5m",
+        live=False,
+        height=650,
+    )
+
+    config = _config_from_html(html)
+    assert config["timeframe"] == "5m"
+    assert '"5m": { type: "minute", span: 5 }' in html
+
+
 def test_static_and_replay_html_do_not_include_live_feed_script() -> None:
     html = build_interactive_chart_html(
         candles=_candles(),

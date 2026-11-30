@@ -4,6 +4,11 @@ All rows are indexed by candle open time and interpreted at that candle's close.
 Every feature uses only candles closed by the feature row's close. Pivot values
 are first emitted when their right-hand confirmation window has closed.
 
+Features are generated for 5m, 15m, 1h, 4h and 1d data. The 5m history starts
+on 2023-01-01; other timeframes start on 2021-01-01. The primary timeframe
+remains 1h. Zone expiry is 1000 primary-timeframe candles (1000 hours), converted
+to the equivalent candle count for each timeframe.
+
 | Feature | Definition | Lookback / availability |
 | --- | --- | --- |
 | `ema_{ema_fast}` | Exponential moving average of close with `adjust=False`. | Configured EMA span; recursive from the first candle. |

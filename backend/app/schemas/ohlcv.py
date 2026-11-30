@@ -41,6 +41,7 @@ def enforce_schema(df: pd.DataFrame) -> pd.DataFrame:
 
 def timeframe_to_timedelta(timeframe: str) -> timedelta:
     durations = {
+        "5m": timedelta(minutes=5),
         "15m": timedelta(minutes=15),
         "1h": timedelta(hours=1),
         "4h": timedelta(hours=4),

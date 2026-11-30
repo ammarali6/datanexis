@@ -1,8 +1,9 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from app.core.config import get_settings
-from app.services.analogs.retrieval import find_analogs_in_data
+from app.services.analogs.retrieval import find_analogs, find_analogs_in_data
 from app.services.analogs.uncertainty import summarize
 from app.services.analogs.vectors import (
     eligible_vectors,
@@ -68,6 +69,13 @@ def test_candidates_respect_horizon_and_recent_exclusion(tmp_path):
     )
     assert len(result) <= settings.analog_k
     assert len(result) < settings.analog_k
+
+
+def test_analogs_are_restricted_to_the_primary_timeframe():
+    settings = get_settings()
+
+    with pytest.raises(ValueError, match="only on 1h"):
+        find_analogs("BTC/USDT", "5m", "2024-01-01T00:00:00Z", settings=settings)
 
 
 def test_missing_zone_snapshots_are_capped_not_removed():

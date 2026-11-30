@@ -32,6 +32,7 @@ class Settings(BaseModel):
     backfill_start: str
     symbols: list[str]
     timeframes: list[str]
+    timeframe_start_dates: dict[str, str]
     paths: PathSettings
     indicator_periods: IndicatorPeriods
     pivot_window: int

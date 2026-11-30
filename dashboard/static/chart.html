@@ -83,7 +83,7 @@
   <script>
     const CONFIG = __DATANEXIS_CONFIG__;
     const chartData = CONFIG.candles;
-    const timeframeMilliseconds = { "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 }[CONFIG.timeframe];
+    const timeframeMilliseconds = { "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 }[CONFIG.timeframe];
     const statusBadge = document.getElementById("status-badge");
     const lastUpdate = document.getElementById("last-update");
     const formingBadge = document.getElementById("forming-badge");
@@ -418,6 +418,7 @@
     __LIVE_SCRIPT__
     chart.setSymbol({ ticker: CONFIG.symbol, pricePrecision: 4, volumePrecision: 3 });
     const periods = {
+      "5m": { type: "minute", span: 5 },
       "15m": { type: "minute", span: 15 },
       "1h": { type: "hour", span: 1 },
       "4h": { type: "hour", span: 4 },

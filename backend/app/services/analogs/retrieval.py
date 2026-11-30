@@ -166,6 +166,10 @@ def find_analogs(
     scaler_path: str | None = None,
 ) -> pd.DataFrame:
     settings = settings or get_settings()
+    if timeframe != settings.primary_timeframe:
+        raise ValueError(
+            f"Analogs are available only on {settings.primary_timeframe}."
+        )
     features = load_feature_data(symbol, timeframe, settings)
     return find_analogs_in_data(
         features,

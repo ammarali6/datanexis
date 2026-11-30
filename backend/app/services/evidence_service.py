@@ -134,13 +134,23 @@ def build_evidence(
     row = frame.iloc[-1]
     candle_duration = pd.Timedelta(timeframe_to_timedelta(timeframe))
     as_of = _utc_timestamp(row["timestamp"]) + candle_duration
-    analog_results = find_analogs(
-        symbol,
-        timeframe,
-        row["timestamp"],
-        settings=settings,
-    )
-    summary = summarize(analog_results, settings)
+    if timeframe == settings.primary_timeframe:
+        analog_results = find_analogs(
+            symbol,
+            timeframe,
+            row["timestamp"],
+            settings=settings,
+        )
+        summary = summarize(analog_results, settings)
+    else:
+        analog_results = pd.DataFrame(columns=["timestamp"])
+        summary = {
+            "status": "not_available",
+            "n": 0,
+            "up_share": None,
+            "confidence_interval": None,
+            "median_forward_return": None,
+        }
     confidence_interval = summary["confidence_interval"]
     nearest_timestamps = [
         _utc_timestamp(value).to_pydatetime()

@@ -1,3 +1,5 @@
+import math
+
 import pandas as pd
 
 from app.core.config import Settings, get_settings
@@ -14,6 +16,13 @@ from app.services.validation.cleaner import load_cleaned
 
 
 logger = get_logger(__name__)
+
+
+def _zone_expiry_candles(timeframe: str, settings: Settings) -> int:
+    reference_duration = timeframe_to_timedelta(settings.primary_timeframe)
+    candle_duration = timeframe_to_timedelta(timeframe)
+    expiry_duration = settings.zone_expiry_candles * reference_duration
+    return math.ceil(expiry_duration / candle_duration)
 
 
 def compute_features(
@@ -57,7 +66,7 @@ def compute_features(
         settings.zone_atr_multiplier,
         settings.zone_boundary_atr_multiplier,
         settings.zone_min_touches,
-        settings.zone_expiry_candles,
+        _zone_expiry_candles(timeframe, settings),
         settings.zone_distance_cap_atr,
     )
 
