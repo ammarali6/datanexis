@@ -94,7 +94,7 @@ These defaults were approved as implementation assumptions where interview respo
 
 ### P-B — Baselines and trained models
 
-**Current state:** Train/validation preparation, sequence construction, metric reporting and an explicitly gated training CLI are implemented and tested. No model training has been run; verify the lab environment before choosing a PyTorch build or starting GRU training.
+**Current state:** Train/validation preparation, sequence construction, metric reporting and an explicitly gated training CLI are implemented and tested. Training is restricted to the lab computer (`PC-13` by default; override with `DATANEXIS_LAB_HOSTNAME`). No model training has been run; verify lab data and GPU readiness before starting any training.
 
 **Deliverables**
 

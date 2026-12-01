@@ -16,6 +16,7 @@ from ml.training import (
     binary_metrics,
     bootstrap_metric_intervals,
     persistence_probabilities,
+    require_lab_host,
     train_validation_suite,
 )
 from ml.training_data import (
@@ -198,6 +199,7 @@ def test_existing_model_outputs_are_rejected_before_data_loading(
     model_path.parent.mkdir(parents=True)
     model_path.write_bytes(b"existing artifact")
     monkeypatch.setattr(training_module, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(training_module.socket, "gethostname", lambda: "PC-13")
 
     def fail_if_loaded(*args, **kwargs):
         raise AssertionError("Data loading must not happen after overwrite refusal.")
@@ -210,6 +212,37 @@ def test_existing_model_outputs_are_rejected_before_data_loading(
         assert str(model_path) in str(error)
     else:
         raise AssertionError("Existing model output must not be overwritten.")
+
+
+def test_training_is_restricted_to_configured_lab_host(monkeypatch):
+    monkeypatch.setenv("DATANEXIS_LAB_HOSTNAME", "PC-13")
+    monkeypatch.setattr(training_module.socket, "gethostname", lambda: "LAPTOP")
+
+    try:
+        require_lab_host()
+    except RuntimeError as error:
+        assert "restricted to the lab computer" in str(error)
+        assert "LAPTOP" in str(error)
+    else:
+        raise AssertionError("Training must be blocked outside the lab host.")
+
+
+def test_training_suite_blocks_wrong_host_before_loading_data(monkeypatch):
+    settings = _settings()
+    monkeypatch.setenv("DATANEXIS_LAB_HOSTNAME", "PC-13")
+    monkeypatch.setattr(training_module.socket, "gethostname", lambda: "LAPTOP")
+
+    def fail_if_loaded(*args, **kwargs):
+        raise AssertionError("Wrong-host check must run before data loading.")
+
+    monkeypatch.setattr(training_module, "load_training_features", fail_if_loaded)
+
+    try:
+        train_validation_suite("BTC/USDT", settings=settings)
+    except RuntimeError as error:
+        assert "restricted to the lab computer" in str(error)
+    else:
+        raise AssertionError("Training suite must refuse to run on a laptop.")
 
 
 def test_sequence_windows_spanning_a_gap_are_dropped():

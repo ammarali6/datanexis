@@ -1,5 +1,7 @@
 import hashlib
 import json
+import os
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -41,6 +43,25 @@ LIGHTGBM_PARAMETERS = {
     "force_col_wise": True,
     "verbosity": -1,
 }
+DEFAULT_LAB_HOSTNAME = "PC-13"
+
+
+def require_lab_host() -> None:
+    expected_hostname = os.environ.get(
+        "DATANEXIS_LAB_HOSTNAME",
+        DEFAULT_LAB_HOSTNAME,
+    ).strip()
+    actual_hostname = socket.gethostname()
+    if not expected_hostname:
+        raise RuntimeError(
+            "DATANEXIS_LAB_HOSTNAME must name the lab computer before training."
+        )
+    if actual_hostname.casefold() != expected_hostname.casefold():
+        raise RuntimeError(
+            "Training is restricted to the lab computer. "
+            f"Expected hostname {expected_hostname!r}, "
+            f"but this computer is {actual_hostname!r}."
+        )
 
 
 def _probabilities(values: np.ndarray) -> np.ndarray:
@@ -310,6 +331,7 @@ def train_validation_suite(
     bootstrap_replicates: int = 1000,
     overwrite: bool = False,
 ) -> dict[str, Any]:
+    require_lab_host()
     settings = settings or get_settings()
     if symbol not in settings.symbols:
         raise ValueError(f"Unknown symbol: {symbol}")
