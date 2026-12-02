@@ -1,43 +1,47 @@
 # DATANEXIS 60% Implementation Plan
 
-**Status:** P-A through P-E complete; P-F and P-G remain
+**Status:** P-A through P-E complete; P-F is partially implemented and browser-validated; P-G setup, extension, troubleshooting and CI work is complete
 **Prepared:** 2026-11-30
 **Updated:** 2026-12-02
 **Scope:** Reach the agreed 60% milestone without claiming that milestone until its acceptance checks pass.
 
 ## 1. Verified baseline
 
-The read-only audit verified:
+The implementation and validation pass verified:
 
 - Historical Binance spot OHLCV for BTC/USDT and ETH/USDT is present at 15m, 1h, 4h and 1d. The 5m timeframe and an in-app safe update action are not present.
 - The project has validation, cleaning, manifests and a feature engine for indicators, candle geometry, confirmed pivots, market structure, previous-week levels, fair value gaps, equal levels and support/resistance zones.
 - Historical analogue retrieval, spacing rules, Wilson intervals, an ML dataset with 35 scale-free features and chronological split helpers exist.
-- The project has FastAPI evidence endpoints, a Streamlit dashboard, a Classic Plotly chart and a KLineChart interactive chart implementation. The KLineChart browser chart was visually rendered, but the live feed still needs a successful hands-on verification.
-- Trained supervised models and a final evaluation report are available locally on the lab PC. Model prediction and validation API routes are implemented, covered by synthetic tests and smoke-tested on the laptop against copied real artifacts for both symbols and all three model families. The indicator explainer, user accounts/database, Model Lab UI, theme presets and extensible dashboard-widget registry remain unimplemented.
-- The test suite reports **88 passed**, with one non-blocking Starlette/httpx deprecation warning.
-- The initial development-workspace snapshot reported Python 3.13.2, Node.js 26.13.1 and npm 11.20.0. Global pnpm is installed; there is no project frontend package manifest yet. CUDA was unavailable in that workspace; the separate lab run verified an NVIDIA RTX A4000 with CUDA available.
+- The project has FastAPI evidence endpoints, a Streamlit dashboard, and a Vite/React/TypeScript dashboard with a candle chart, evidence panels, replay controls, themes, account access including admin user creation, Model Lab, drawing templates, and saved panel order/visibility. React's production build and typecheck pass.
+- The dashboard was browser-checked against the local API and saved artifacts: evidence and the BTC/USDT 1h Model Lab populated; 4h data loaded; replay disabled live mode; theme selection applied. This check did not validate the Binance live WebSocket.
+- Trained supervised models and a final evaluation report remain local-only. Model prediction and validation routes are covered by tests and previously smoke-tested against copied real artifacts for both symbols and all three model families. No training or locked test rerun was performed.
+- The full backend suite reports **88 passed**, with one non-blocking Starlette/httpx deprecation warning.
+- Dependencies and local run instructions are documented; GitHub Actions now runs backend tests and frontend typecheck/build on Windows runners.
+- The 5m dataset still needs separate confirmation/backfill; a selector entry does not imply local 5m history is present. CUDA was verified on the lab PC, not used during this frontend work.
 - Binance's official USDⓈ-M Futures open-interest-statistics endpoint currently documents only the latest 30 days. Futures data is therefore deferred from training; reconsider display-only use if requested and verify retention at implementation time.
 
 ### Current milestone estimate
 
-The 60% acceptance checklist contains 11 deliverables. Counting each deliverable equally, with complete = 1, partial = 0.5 and missing = 0, the audit scores:
+The 60% acceptance checklist contains 11 deliverables. Counting each deliverable equally, with complete = 1, partial = 0.5 and missing = 0, the current status is:
 
 | Checklist deliverable | Audit state | Score |
 |---|---|---:|
-| Five-timeframe data and safe update action | Partial: four timeframes and historical data are present; 5m/update are missing | 0.5 |
+| Five-timeframe data and safe update action | Partial: UI/API support five timeframes, but local 5m history and an in-app safe update action are not verified/implemented | 0.5 |
 | Baselines, LightGBM and GRU trained and compared | Complete: train/validation and authorized final holdout evaluation completed | 1 |
 | Saved models served by the API | Complete: local artifacts load and return valid predictions for both symbols and all three model families | 1 |
 | TreeSHAP and permutation importance | Complete: explanation adapters pass synthetic tests and return feature evidence with real artifacts | 1 |
 | Indicator explainer and numerical validator | Complete: reviewed glossary, deterministic templates, numeric/advice validation, safe fallback and dashboard/API integration | 1 |
 | Login and per-user stored data | Complete: Argon2id auth, admin bootstrap, rotating sessions, rate limits, scoped storage, export and deletion | 1 |
-| Interactive chart, drawings, live data and themes | Partial: chart/drawing implementation exists; live verification and themes remain | 0.5 |
-| Customizable dashboard layout and widget registry | Missing | 0 |
-| Model Lab page | Missing | 0 |
+| Interactive chart, drawings, live data and themes | Partial: chart, replay, drawing edits/import/export, a latest-bar drawing template and four themes are present; live-feed hands-on verification remains | 0.5 |
+| Customizable dashboard layout and widget registry | Partial: typed panel registry, account-saved show/hide/up-down ordering and vertical resizing work; drag-and-drop is absent | 0.5 |
+| Model Lab page | Partial: validation comparisons, prediction, expected-calibration-error comparison bars and feature-impact bars work; reliability curves are absent | 0.5 |
 | Tests green | Complete: 88 passing | 1 |
-| Extension documentation | Partial: protocol and feature docs exist; developer extension guide is missing | 0.5 |
-| **Total** | **7.5 / 11** | **about 68% checklist coverage** |
+| Extension documentation | Complete: extension guide and troubleshooting guide added; README and CI updated | 1 |
+| **Total** | **9.5 / 11** | **about 86% checklist coverage** |
 
 This is a deliverable-count estimate, not a measure of lines of code, elapsed effort or overall project quality. The existing data and feature foundation is more mature than the checklist ratio suggests.
+
+The milestone is **not yet declared complete**: the checklist remains short of full completion. The partial items above are the remaining known P-F gaps; no missing data, model, or live-feed behavior is inferred from a UI control alone.
 
 ## 2. Decisions used for this proposal
 
@@ -180,18 +184,20 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 
 ### P-F — React dashboard and Model Lab
 
+**Current state:** A React/Vite/TypeScript dashboard builds and typechecks. Browser validation against the local API confirmed stored market evidence, BTC/USDT 1h validation/prediction responses, 4h display, replay mode, theme switching, latest-bar drawing template plus undo, Model Lab ECE comparison and feature-impact bars. The 88-test backend suite also passes. Remaining checklist gaps are drag-and-drop panels, a reliability curve, confirmed 5m local history and hands-on Binance WebSocket verification.
+
 **Deliverables**
 
 - Add a Vite/TypeScript frontend consuming the existing FastAPI evidence APIs; retain Streamlit/Classic Plotly as a fallback until the React paths meet parity.
 - Expand the chart to 5m/15m/1h/4h/1d, with stored historical bars and public Binance live bars; closed candles remain authoritative for evidence.
 - Add at most four candle-color presets and four canvas presets, including color-blind-safe options; provide preview and reset.
 - Persist drawings per signed-in user and pair/timeframe; retain requested tools plus undo/redo, lock/hide, object list, templates and safe deletion.
-- Add login/register flows, per-user saved widget layout, registry-driven draggable/resizable panels, Model Lab comparisons/calibration/importance plots and explainer interactions.
+- Add login/admin bootstrap and user creation, per-user saved panel visibility/order, Model Lab validation comparisons with ECE and feature-impact visualizations, and explainer interactions. Drag-and-drop panels and a validation reliability curve are not yet implemented.
 - Keep source, UTC as-of, dataset version and disclaimer visible.
 
 **Acceptance checks**
 
-- Manual and browser tests cover each timeframe, live status/reconnect/offline states, replay (no live updates), drawing editing/persistence/import/export, theme preview/reset, layout save/restore, account isolation and model/explainer states.
+- Browser verification covers the loaded dashboard and Model Lab, 4h display, replay disabling live mode, theme switching, adding/undoing the latest-bar drawing template, calibration ECE bars, and feature-impact bars. It does not yet cover the live WebSocket, user account isolation in-browser, every timeframe, saved drawings/layouts, or drag-and-drop.
 - No network calls other than approved Binance feeds and explicitly configured local services.
 - Classic Streamlit/Plotly chart remains available until migration approval.
 
@@ -200,6 +206,8 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 - React migration could consume significant time. Keep API contracts stable, deliver a minimum useful page first and retain Streamlit fallback.
 
 ### P-G — Documentation and project quality
+
+**Current state:** README setup/run steps, developer extension guidance, troubleshooting guidance, and GitHub Actions for backend tests plus frontend typecheck/build are in place. The API already exposes `/health`, FastAPI OpenAPI docs, structured logging helpers, and explicit error responses. Full backend and frontend checks pass locally.
 
 **Deliverables**
 

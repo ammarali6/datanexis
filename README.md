@@ -2,7 +2,7 @@
 
 An AI-assisted technical analysis dashboard for BTC/USDT and ETH/USDT, where Python calculates every number and text only explains validated results.
 
-## Setup
+## Backend setup
 
 Create a virtual environment:
 
@@ -35,11 +35,42 @@ Copy-Item .env.example .env
 
 The local account API uses Argon2id password hashes and hashed, rotating bearer-token sessions. Account creation is admin-only after the one-time bootstrap. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md) for setup, API usage, export and backup.
 
-Start the API from the project root:
+## Run the application
+
+Start the API from the project root in **Terminal 1**:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
 ```
+
+The API is available at `http://127.0.0.1:8000`; its interactive API reference is at `http://127.0.0.1:8000/docs`. Check `http://127.0.0.1:8000/health` for the health response.
+
+Install and start the React dashboard from the `frontend` folder in **Terminal 2**:
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+`npm ci` is needed for the initial install and after changing the lockfile. The dashboard is at `http://127.0.0.1:5173` and proxies API requests to the local backend. Use Node.js 22.12 or later. Do not expose the development API to an untrusted network.
+
+Model/data endpoints require the ignored local datasets and model artifacts described above. Copy only approved data and artifacts into their configured paths; do not commit them, account databases, `.env`, or secrets. Live Binance candles are optional, public display-only chart updates; they never change evidence calculations.
+
+Run frontend verification from `frontend`:
+
+```powershell
+npm run typecheck
+npm run build
+```
+
+Run backend tests from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+For developer extension guidance, see [docs/EXTENDING.md](docs/EXTENDING.md). For common setup and runtime errors, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## Model API
 
@@ -49,4 +80,4 @@ Start the API from the project root:
 
 Model/data version mismatches and missing artifacts fail explicitly. Probabilities are uncalibrated research outputs, explanations describe model behavior rather than causality, and the endpoints are not trading advice.
 
-**Status:** Phases P-A through P-E are complete. P-F frontend delivery and P-G final documentation/quality work remain.
+**Status:** P-A through P-E are complete. P-F has a build-verified React dashboard and Model Lab, with the remaining UI limitations tracked in [docs/PLAN_60.md](docs/PLAN_60.md). P-G setup, extension, troubleshooting and CI documentation is in place.
