@@ -3,8 +3,9 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Path as ApiPath, Query, Request
 from fastapi.encoders import jsonable_encoder
+from fastapi.responses import Response
 
 from app.core.config import Settings
 from app.schemas.evidence import (
@@ -19,6 +20,19 @@ from app.schemas.evidence import (
     ZonePayload,
 )
 from app.schemas.explainer import EvidenceExplanationPayload
+from app.schemas.auth import (
+    AdminCreateUserPayload,
+    BootstrapAdminPayload,
+    CredentialsPayload,
+    DataCategory,
+    DeleteAccountPayload,
+    RefreshPayload,
+    TokenPayload,
+    UserDataItemPayload,
+    UserDataListPayload,
+    UserDataPayload,
+    UserPayload,
+)
 from app.schemas.model import ModelPredictionPayload, ModelValidationPayload
 from app.schemas.ohlcv import timeframe_to_timedelta
 from app.services.analogs.retrieval import find_analogs
@@ -32,6 +46,20 @@ from app.services.evidence_service import (
 )
 from app.services.narration.explainer import explain_evidence
 from app.services.features.zones import zones_at
+from app.services.authentication import (
+    AuthenticatedUser,
+    AuthenticationService,
+    BootstrapComplete,
+    BootstrapForbidden,
+    BootstrapUnavailable,
+    InvalidCredentials,
+    InvalidRefreshToken,
+    InvalidUserData,
+    LastAdministrator,
+    LoginThrottled,
+    UserAlreadyExists,
+    UserNotFound,
+)
 from ml.features import ML_FEATURE_COLUMNS, build_ml_features
 from ml.registry import ModelArtifactError
 from ml.sequences import build_latest_sequence
@@ -42,6 +70,37 @@ router = APIRouter()
 
 def _settings(request: Request) -> Settings:
     return request.app.state.settings
+
+
+def _auth_service(request: Request) -> AuthenticationService:
+    return request.app.state.auth_service
+
+
+def _current_user(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> AuthenticatedUser:
+    scheme, separator, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not separator or not token.strip():
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        return _auth_service(request).authenticate(token.strip())
+    except InvalidCredentials as exc:
+        raise HTTPException(
+            status_code=401,
+            detail=str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+
+def _admin_user(user: AuthenticatedUser = Depends(_current_user)) -> AuthenticatedUser:
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required.")
+    return user
 
 
 def _validate_pair(settings: Settings, symbol: str, timeframe: str) -> None:
@@ -86,6 +145,166 @@ def _cutoff(value: datetime | None) -> datetime:
 @router.get("/health", response_model=HealthPayload)
 def health() -> HealthPayload:
     return HealthPayload(status="ok")
+
+
+@router.post("/auth/bootstrap", response_model=UserPayload, status_code=201)
+def bootstrap_admin(
+    request: Request,
+    payload: BootstrapAdminPayload,
+) -> UserPayload:
+    try:
+        user = _auth_service(request).bootstrap_admin(
+            payload.bootstrap_token,
+            payload.username,
+            payload.password,
+        )
+    except BootstrapUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except BootstrapForbidden as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except BootstrapComplete as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return UserPayload(id=user.id, username=user.username, role=user.role)
+
+
+@router.post("/auth/admin/users", response_model=UserPayload, status_code=201)
+def admin_create_user(
+    request: Request,
+    payload: AdminCreateUserPayload,
+    _admin: AuthenticatedUser = Depends(_admin_user),
+) -> UserPayload:
+    try:
+        user = _auth_service(request).create_user(payload.username, payload.password)
+    except UserAlreadyExists as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return UserPayload(id=user.id, username=user.username, role=user.role)
+
+
+@router.post("/auth/login", response_model=TokenPayload)
+def login(request: Request, payload: CredentialsPayload) -> TokenPayload:
+    remote_address = request.client.host if request.client is not None else "unknown"
+    try:
+        tokens = _auth_service(request).login(
+            payload.username,
+            payload.password,
+            remote_address,
+        )
+    except LoginThrottled as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except InvalidCredentials as exc:
+        raise HTTPException(
+            status_code=401,
+            detail=str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+    return TokenPayload.model_validate(tokens)
+
+
+@router.post("/auth/refresh", response_model=TokenPayload)
+def refresh_tokens(
+    request: Request,
+    payload: RefreshPayload,
+) -> TokenPayload:
+    try:
+        tokens = _auth_service(request).refresh(payload.refresh_token)
+    except InvalidRefreshToken as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    return TokenPayload.model_validate(tokens)
+
+
+@router.post("/auth/logout", status_code=204)
+def logout(
+    request: Request,
+    user: AuthenticatedUser = Depends(_current_user),
+) -> Response:
+    _auth_service(request).logout(user.session_id)
+    return Response(status_code=204)
+
+
+@router.get("/auth/me", response_model=UserPayload)
+def current_account(
+    request: Request,
+    current: AuthenticatedUser = Depends(_current_user),
+) -> UserPayload:
+    try:
+        user = _auth_service(request).get_user(current.id)
+    except UserNotFound as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    return UserPayload(id=user.id, username=user.username, role=user.role)
+
+
+@router.get("/account/export")
+def export_account(
+    request: Request,
+    user: AuthenticatedUser = Depends(_current_user),
+) -> dict[str, Any]:
+    try:
+        return _auth_service(request).export_user_data(user.id)
+    except UserNotFound as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+
+@router.delete("/auth/me", status_code=204)
+def delete_account(
+    request: Request,
+    payload: DeleteAccountPayload,
+    user: AuthenticatedUser = Depends(_current_user),
+) -> Response:
+    try:
+        _auth_service(request).delete_account(user.id, payload.password)
+    except InvalidCredentials as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except LastAdministrator as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except UserNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return Response(status_code=204)
+
+
+@router.get("/account/data/{category}", response_model=UserDataListPayload)
+def list_account_data(
+    request: Request,
+    category: DataCategory,
+    user: AuthenticatedUser = Depends(_current_user),
+) -> UserDataListPayload:
+    items = _auth_service(request).list_user_data(user.id, category)
+    return UserDataListPayload.model_validate({"category": category, "items": items})
+
+
+@router.put(
+    "/account/data/{category}/{item_id}",
+    response_model=UserDataItemPayload,
+)
+def save_account_data(
+    request: Request,
+    category: DataCategory,
+    item_id: str = ApiPath(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$"),
+    payload: UserDataPayload = ...,
+    user: AuthenticatedUser = Depends(_current_user),
+) -> UserDataItemPayload:
+    try:
+        _auth_service(request).save_user_data(
+            user.id,
+            category,
+            item_id,
+            payload.data,
+        )
+    except InvalidUserData as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return UserDataItemPayload(item_id=item_id, data=payload.data)
+
+
+@router.delete("/account/data/{category}/{item_id}", status_code=204)
+def delete_account_data(
+    request: Request,
+    category: DataCategory,
+    item_id: str = ApiPath(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$"),
+    user: AuthenticatedUser = Depends(_current_user),
+) -> Response:
+    removed = _auth_service(request).delete_user_data(user.id, category, item_id)
+    if not removed:
+        raise HTTPException(status_code=404, detail="Account data item not found.")
+    return Response(status_code=204)
 
 
 @router.get("/symbols", response_model=SymbolsPayload)

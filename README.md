@@ -26,6 +26,15 @@ To load the GRU ensemble, install a PyTorch build compatible with the machine as
 
 Training and tuning remain restricted to the lab PC. API development, tests and inference can run on a laptop; model inference uses the CPU. For a real-artifact smoke test, copy the trained model artifacts, validation reports, dataset manifest and required cleaned market data from the lab PC into the corresponding local project paths. No retraining or final-test run is needed for this check.
 
+For local accounts, copy `.env.example` to `.env`, set a private random `DATANEXIS_ADMIN_BOOTSTRAP_TOKEN`, then apply the account database migration:
+
+```powershell
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
+```
+
+The local account API uses Argon2id password hashes and hashed, rotating bearer-token sessions. Account creation is admin-only after the one-time bootstrap. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md) for setup, API usage, export and backup.
+
 Start the API from the project root:
 
 ```powershell
@@ -40,4 +49,4 @@ Start the API from the project root:
 
 Model/data version mismatches and missing artifacts fail explicitly. Probabilities are uncalibrated research outputs, explanations describe model behavior rather than causality, and the endpoints are not trading advice.
 
-**Status:** P-C registry/API and real-artifact smoke verification are complete on the laptop; the broader 60% milestone remains in progress.
+**Status:** Phases P-A through P-E are complete. P-F frontend delivery and P-G final documentation/quality work remain.

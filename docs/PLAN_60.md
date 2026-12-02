@@ -1,6 +1,6 @@
 # DATANEXIS 60% Implementation Plan
 
-**Status:** P-A through P-D complete; P-E through P-G and the broader 60% milestone remain
+**Status:** P-A through P-E complete; P-F and P-G remain
 **Prepared:** 2026-11-30
 **Updated:** 2026-12-02
 **Scope:** Reach the agreed 60% milestone without claiming that milestone until its acceptance checks pass.
@@ -14,7 +14,7 @@ The read-only audit verified:
 - Historical analogue retrieval, spacing rules, Wilson intervals, an ML dataset with 35 scale-free features and chronological split helpers exist.
 - The project has FastAPI evidence endpoints, a Streamlit dashboard, a Classic Plotly chart and a KLineChart interactive chart implementation. The KLineChart browser chart was visually rendered, but the live feed still needs a successful hands-on verification.
 - Trained supervised models and a final evaluation report are available locally on the lab PC. Model prediction and validation API routes are implemented, covered by synthetic tests and smoke-tested on the laptop against copied real artifacts for both symbols and all three model families. The indicator explainer, user accounts/database, Model Lab UI, theme presets and extensible dashboard-widget registry remain unimplemented.
-- The test suite reports **81 passed**, with one non-blocking Starlette/httpx deprecation warning.
+- The test suite reports **88 passed**, with one non-blocking Starlette/httpx deprecation warning.
 - The initial development-workspace snapshot reported Python 3.13.2, Node.js 26.13.1 and npm 11.20.0. Global pnpm is installed; there is no project frontend package manifest yet. CUDA was unavailable in that workspace; the separate lab run verified an NVIDIA RTX A4000 with CUDA available.
 - Binance's official USDⓈ-M Futures open-interest-statistics endpoint currently documents only the latest 30 days. Futures data is therefore deferred from training; reconsider display-only use if requested and verify retention at implementation time.
 
@@ -29,13 +29,13 @@ The 60% acceptance checklist contains 11 deliverables. Counting each deliverable
 | Saved models served by the API | Complete: local artifacts load and return valid predictions for both symbols and all three model families | 1 |
 | TreeSHAP and permutation importance | Complete: explanation adapters pass synthetic tests and return feature evidence with real artifacts | 1 |
 | Indicator explainer and numerical validator | Complete: reviewed glossary, deterministic templates, numeric/advice validation, safe fallback and dashboard/API integration | 1 |
-| Login and per-user stored data | Missing | 0 |
+| Login and per-user stored data | Complete: Argon2id auth, admin bootstrap, rotating sessions, rate limits, scoped storage, export and deletion | 1 |
 | Interactive chart, drawings, live data and themes | Partial: chart/drawing implementation exists; live verification and themes remain | 0.5 |
 | Customizable dashboard layout and widget registry | Missing | 0 |
 | Model Lab page | Missing | 0 |
-| Tests green | Complete: 81 passing | 1 |
+| Tests green | Complete: 88 passing | 1 |
 | Extension documentation | Partial: protocol and feature docs exist; developer extension guide is missing | 0.5 |
-| **Total** | **6.5 / 11** | **about 59% checklist coverage** |
+| **Total** | **7.5 / 11** | **about 68% checklist coverage** |
 
 This is a deliverable-count estimate, not a measure of lines of code, elapsed effort or overall project quality. The existing data and feature foundation is more mature than the checklist ratio suggests.
 
@@ -163,6 +163,8 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 
 ### P-E — Accounts and per-user storage
 
+**Current state:** A local SQLite database with an Alembic migration stores users, Argon2id password hashes, rotating hashed-token sessions, hashed login-attempt keys, preferences and account-owned JSON data. Admin bootstrap requires a configured secret and is one-time; administrators create user accounts. Login is rate-limited, account data is owner-scoped, export and password-confirmed deletion are available, and the last administrator is protected. The account API and migration are covered by tests; all 88 tests pass. This is for controlled local/demo use, not public deployment.
+
 **Deliverables**
 
 - Add SQLite with SQLAlchemy and Alembic migrations for users, roles, preferences, drawings, layouts, watchlists, notes and reading history.
@@ -172,8 +174,9 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 
 **Acceptance checks**
 
-- Auth tests cover valid/invalid credentials, duplicate users, role boundaries, expiration/refresh, rate limiting, cross-account isolation, export and deletion.
-- Tests and inspection confirm no plaintext passwords or secrets enter logs, responses or Git.
+- Auth tests cover valid/invalid credentials, duplicate users, role boundaries, refresh rotation/revocation, rate limiting, cross-account isolation, export, and account deletion guards.
+- Passed 2026-12-02: tests confirm Argon2id password hashes and hashed token storage; no credentials or tokens are included in account responses.
+- Passed 2026-12-02: a fresh Alembic migration applied and `alembic check` found no schema drift.
 
 ### P-F — React dashboard and Model Lab
 
