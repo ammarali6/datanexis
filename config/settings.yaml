@@ -19,6 +19,7 @@ paths:
   raw: data/raw
   cleaned: data/cleaned
   derived: data/derived
+  models: ml/results/models
 indicator_periods:
   ema_fast: 20
   ema_slow: 50

@@ -18,6 +18,7 @@ from app.schemas.evidence import (
     ZonesResponsePayload,
     ZonePayload,
 )
+from app.schemas.model import ModelPredictionPayload, ModelValidationPayload
 from app.schemas.ohlcv import timeframe_to_timedelta
 from app.services.analogs.retrieval import find_analogs
 from app.services.analogs.uncertainty import summarize
@@ -29,6 +30,9 @@ from app.services.evidence_service import (
     validate_market,
 )
 from app.services.features.zones import zones_at
+from ml.features import ML_FEATURE_COLUMNS, build_ml_features
+from ml.registry import ModelArtifactError
+from ml.sequences import build_latest_sequence
 
 
 router = APIRouter()
@@ -261,3 +265,102 @@ def evidence(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/model/predict", response_model=ModelPredictionPayload)
+def model_predict(
+    request: Request,
+    symbol: str,
+    timeframe: str,
+    family: str = Query(default="gru_ensemble"),
+    t: datetime | None = None,
+) -> ModelPredictionPayload:
+    settings = _settings(request)
+    _validate_pair(settings, symbol, timeframe)
+    if timeframe != settings.primary_timeframe:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Model predictions require the {settings.primary_timeframe} "
+                "timeframe."
+            ),
+        )
+    try:
+        model = request.app.state.model_registry.load(symbol, family)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ModelArtifactError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    try:
+        frame, _ = load_closed_features(symbol, timeframe, t, settings)
+        row = frame.iloc[-1]
+        if family == "gru_ensemble":
+            model_features = build_latest_sequence(frame, settings=settings)
+        else:
+            features = build_ml_features(frame, settings)
+            model_features = features.loc[
+                [features.index[-1]],
+                list(ML_FEATURE_COLUMNS),
+            ].astype("float64")
+        probabilities = model.predict_proba(model_features)
+        if probabilities.shape != (1,):
+            raise ModelArtifactError(
+                "Model must return exactly one probability for the latest candle."
+            )
+        drivers = model.explain(model_features)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Stored feature data is missing required field: {exc.args[0]}",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ModelArtifactError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    as_of = _as_of_for_frame(frame, timeframe)
+    return ModelPredictionPayload(
+        symbol=symbol,
+        timeframe=timeframe,
+        as_of=as_of.to_pydatetime(),
+        label_horizon_candles=settings.label_horizon_candles,
+        model_family=family,
+        model_version=model.metadata.version,
+        dataset_version=model.metadata.dataset_version,
+        probability_up=float(probabilities[0]),
+        calibration_note=model.metadata.calibration_note,
+        feature_driver_evidence=[
+            {
+                "feature": driver.feature,
+                "impact": driver.impact,
+                "scale": driver.scale,
+            }
+            for driver in drivers
+        ],
+    )
+
+
+@router.get("/model/validation", response_model=ModelValidationPayload)
+def model_validation(
+    request: Request,
+    symbol: str,
+) -> ModelValidationPayload:
+    settings = _settings(request)
+    if symbol not in settings.symbols:
+        raise HTTPException(status_code=404, detail=f"Unknown symbol: {symbol}")
+    try:
+        report = request.app.state.model_registry.validation_report(symbol)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ModelArtifactError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return ModelValidationPayload.model_validate(report)

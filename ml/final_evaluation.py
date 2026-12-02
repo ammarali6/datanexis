@@ -10,7 +10,7 @@ import pandas as pd
 from app.core.config import Settings, get_settings
 from app.schemas.ohlcv import timeframe_to_timedelta
 from ml.features import ML_FEATURE_COLUMNS, build_ml_features
-from ml.gru import require_cuda
+from ml.gru import build_gru_model, require_cuda
 from ml.sequences import (
     SEQUENCE_FEATURE_COLUMNS,
     build_sequence_batch,
@@ -51,7 +51,7 @@ def _check_artifacts(
     torch: Any,
 ) -> dict[str, dict[str, Any]]:
     artifacts: dict[str, dict[str, Any]] = {}
-    model_directory = RESULTS_DIRECTORY / "models"
+    model_directory = settings.paths.models
     expected_seeds = range(settings.random_seed, settings.random_seed + 5)
     for symbol in symbols:
         slug = symbol.replace("/", "")
@@ -105,7 +105,7 @@ def _check_artifacts(
             scales = np.asarray(parameters.get("scaler_scale"), dtype="float64")
             if means.shape != (len(SEQUENCE_FEATURE_COLUMNS),) or scales.shape != means.shape:
                 raise ValueError(f"Invalid GRU scaler metadata in {path}.")
-            model = _make_gru(torch, parameters)
+            model = build_gru_model(torch, parameters)
             model.load_state_dict(state_dict)
             artifacts[symbol]["gru_checkpoints"][seed] = checkpoint
     return artifacts
@@ -232,31 +232,6 @@ def _read_test_features(
     return data
 
 
-def _make_gru(torch: Any, parameters: dict[str, Any]) -> Any:
-    hidden_size = int(parameters["hidden_size"])
-    layers = int(parameters["layers"])
-    dropout = float(parameters["dropout"])
-
-    class GRUClassifier(torch.nn.Module):
-        def __init__(self) -> None:
-            super().__init__()
-            self.recurrent = torch.nn.GRU(
-                input_size=len(SEQUENCE_FEATURE_COLUMNS),
-                hidden_size=hidden_size,
-                num_layers=layers,
-                batch_first=True,
-                dropout=dropout if layers > 1 else 0.0,
-            )
-            self.dropout = torch.nn.Dropout(dropout)
-            self.output = torch.nn.Linear(hidden_size, 1)
-
-        def forward(self, values: Any) -> Any:
-            output, _ = self.recurrent(values)
-            return self.output(self.dropout(output[:, -1, :])).squeeze(-1)
-
-    return GRUClassifier()
-
-
 def _gru_ensemble_probabilities(
     torch: Any,
     sequence_values: np.ndarray,
@@ -273,7 +248,7 @@ def _gru_ensemble_probabilities(
         scales = np.where(scales == 0, 1.0, scales)
         scaled = (sequence_values - means) / scales
         inputs = torch.tensor(scaled, dtype=torch.float32, device=device)
-        model = _make_gru(torch, parameters).to(device)
+        model = build_gru_model(torch, parameters).to(device)
         model.load_state_dict(checkpoint["state_dict"])
         model.eval()
         with torch.no_grad():

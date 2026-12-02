@@ -14,6 +14,7 @@ class PathSettings(BaseModel):
     raw: Path
     cleaned: Path
     derived: Path
+    models: Path
 
 
 class IndicatorPeriods(BaseModel):

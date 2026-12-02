@@ -335,7 +335,7 @@ def train_validation_suite(
     settings = settings or get_settings()
     if symbol not in settings.symbols:
         raise ValueError(f"Unknown symbol: {symbol}")
-    model_directory = PROJECT_ROOT / "ml" / "results" / "models"
+    model_directory = settings.paths.models
     symbol_slug = symbol.replace("/", "")
     result_path = PROJECT_ROOT / "ml" / "results" / (
         f"validation_scores_{symbol_slug}.json"

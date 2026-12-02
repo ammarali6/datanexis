@@ -15,6 +15,7 @@ def synthetic_market(tmp_path):
             "raw": tmp_path / "raw",
             "cleaned": tmp_path / "cleaned",
             "derived": tmp_path / "derived",
+            "models": tmp_path / "models",
         }
     )
     settings = settings.model_copy(

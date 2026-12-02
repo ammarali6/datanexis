@@ -22,4 +22,21 @@ Install dependencies:
 pip install -r backend/requirements.txt
 ```
 
-Status: Phase 0
+To load the GRU ensemble, install a PyTorch build compatible with the machine as described in `ml/requirements-training.txt`. Model artifacts are read from `paths.models` in `config/settings.yaml` (default: `ml/results/models`). Validation reports are read from `ml/results/validation_scores_<SYMBOL>.json`. Neither artifacts nor reports are committed.
+
+Training and tuning remain restricted to the lab PC. API development, tests and inference can run on a laptop; model inference uses the CPU. For a real-artifact smoke test, copy the trained model artifacts, validation reports, dataset manifest and required cleaned market data from the lab PC into the corresponding local project paths. No retraining or final-test run is needed for this check.
+
+Start the API from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
+```
+
+## Model API
+
+- `GET /model/predict?symbol=BTC%2FUSDT&timeframe=1h&family=gru_ensemble` returns the probability for a higher close after the configured four-candle horizon, the local model version, a calibration note and feature-driver evidence. Supported families are `logistic_regression`, `lightgbm` and `gru_ensemble`. An optional UTC `t` parameter requests an as-of prediction; only closed candles are used.
+- `GET /model/validation?symbol=BTC%2FUSDT` exports validation-only metrics and bootstrap intervals for the Model Lab.
+
+Model/data version mismatches and missing artifacts fail explicitly. Probabilities are uncalibrated research outputs, explanations describe model behavior rather than causality, and the endpoints are not trading advice.
+
+**Status:** P-C model registry and API implemented; the broader 60% milestone remains in progress.

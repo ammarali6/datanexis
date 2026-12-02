@@ -1,7 +1,8 @@
 # DATANEXIS 60% Implementation Plan
 
-**Status:** P-A complete; P-B preparation implemented and validated; model training pending lab verification
+**Status:** P-A and P-B complete; P-C registry/API implementation and tests complete; lab-artifact smoke verification and the broader 60% milestone remain
 **Prepared:** 2026-11-30
+**Updated:** 2026-12-02
 **Scope:** Reach the agreed 60% milestone without claiming that milestone until its acceptance checks pass.
 
 ## 1. Verified baseline
@@ -12,9 +13,9 @@ The read-only audit verified:
 - The project has validation, cleaning, manifests and a feature engine for indicators, candle geometry, confirmed pivots, market structure, previous-week levels, fair value gaps, equal levels and support/resistance zones.
 - Historical analogue retrieval, spacing rules, Wilson intervals, an ML dataset with 35 scale-free features and chronological split helpers exist.
 - The project has FastAPI evidence endpoints, a Streamlit dashboard, a Classic Plotly chart and a KLineChart interactive chart implementation. The KLineChart browser chart was visually rendered, but the live feed still needs a successful hands-on verification.
-- No trained supervised model, saved predictor, model-serving endpoint, SHAP/GRU explanation pipeline, explainer, user accounts/database, Model Lab, theme presets or extensible dashboard-widget registry were found.
-- `pytest` currently reports **43 passed**, with one non-blocking Starlette/httpx deprecation warning.
-- This workstation reports Python 3.13.2, Node.js 26.13.1 and npm 11.20.0. Global pnpm is installed; there is no project frontend package manifest yet. `nvidia-smi`, PyTorch and CUDA are unavailable here, so the lab GPU and driver must be verified on the lab computer.
+- Trained supervised models and a final evaluation report are available locally on the lab PC. Model prediction and validation API routes are implemented and covered by synthetic tests; a real-artifact smoke test remains. This check can run on a laptop once the saved artifacts, validation reports, dataset manifest and required cleaned data are copied locally; it does not require retraining. The indicator explainer, user accounts/database, Model Lab UI, theme presets and extensible dashboard-widget registry remain unimplemented.
+- The test suite reports **76 passed**, with one non-blocking Starlette/httpx deprecation warning.
+- The initial development-workspace snapshot reported Python 3.13.2, Node.js 26.13.1 and npm 11.20.0. Global pnpm is installed; there is no project frontend package manifest yet. CUDA was unavailable in that workspace; the separate lab run verified an NVIDIA RTX A4000 with CUDA available.
 - Binance's official USDⓈ-M Futures open-interest-statistics endpoint currently documents only the latest 30 days. Futures data is therefore deferred from training; reconsider display-only use if requested and verify retention at implementation time.
 
 ### Current milestone estimate
@@ -24,17 +25,17 @@ The 60% acceptance checklist contains 11 deliverables. Counting each deliverable
 | Checklist deliverable | Audit state | Score |
 |---|---|---:|
 | Five-timeframe data and safe update action | Partial: four timeframes and historical data are present; 5m/update are missing | 0.5 |
-| Baselines, LightGBM and GRU trained and compared | Missing | 0 |
-| Saved models served by the API | Missing | 0 |
-| TreeSHAP and permutation importance | Missing | 0 |
+| Baselines, LightGBM and GRU trained and compared | Complete: train/validation and authorized final holdout evaluation completed | 1 |
+| Saved models served by the API | Partial: registry and prediction endpoint are implemented; lab artifact smoke check remains | 0.5 |
+| TreeSHAP and permutation importance | Partial: explanation adapters and synthetic tests are implemented; lab artifact smoke check remains | 0.5 |
 | Indicator explainer and numerical validator | Missing | 0 |
 | Login and per-user stored data | Missing | 0 |
 | Interactive chart, drawings, live data and themes | Partial: chart/drawing implementation exists; live verification and themes remain | 0.5 |
 | Customizable dashboard layout and widget registry | Missing | 0 |
 | Model Lab page | Missing | 0 |
-| Tests green | Complete: 43 passing | 1 |
+| Tests green | Complete: 76 passing | 1 |
 | Extension documentation | Partial: protocol and feature docs exist; developer extension guide is missing | 0.5 |
-| **Total** | **2.5 / 11** | **about 23% checklist coverage** |
+| **Total** | **4.5 / 11** | **about 41% checklist coverage** |
 
 This is a deliverable-count estimate, not a measure of lines of code, elapsed effort or overall project quality. The existing data and feature foundation is more mature than the checklist ratio suggests.
 
@@ -94,7 +95,15 @@ These defaults were approved as implementation assumptions where interview respo
 
 ### P-B — Baselines and trained models
 
-**Current state:** Training and validation comparisons completed on the lab PC for BTC/USDT and ETH/USDT (29,698 train rows and 8,752 validation rows per symbol). The five-seed GRU ensemble was marginally ahead on validation (balanced accuracy about 0.53; ROC-AUC about 0.54); this is weak evidence, not proof of predictive reliability. The locked test set was not used. Training remains restricted to the lab computer (`PC-13` by default; override with `DATANEXIS_LAB_HOSTNAME`). A one-time final test was authorized and is pending transfer of the test-period features and runner preflight.
+**Current state:** Training and validation comparisons completed on the lab PC for BTC/USDT and ETH/USDT (29,698 train rows and 8,752 validation rows per symbol). The five-seed GRU ensemble was marginally ahead on validation (balanced accuracy about 0.53; ROC-AUC about 0.54), which is weak evidence rather than proof of predictive reliability. After explicit authorization, the one-time final holdout evaluation was completed on 12,377 rows per symbol for 2025-07-01 through 2026-11-28 (1h candles; four-candle label horizon). The report is `ml/results/final_test_scores.json` on the lab PC and is not committed.
+
+| Symbol | Model | Holdout balanced accuracy | Holdout ROC-AUC |
+|---|---|---:|---:|
+| BTC/USDT | GRU ensemble | 0.520 | 0.526 |
+| ETH/USDT | GRU ensemble | 0.516 | 0.528 |
+| ETH/USDT | Persistence baseline | 0.522 | 0.522 |
+
+The holdout results are near chance and do not demonstrate a robust predictive edge; the 95% bootstrap intervals overlap those of the strongest comparison methods. LightGBM log loss was worse than the base-rate baseline for both symbols. Model selection and tuning remain based on validation only; the locked test set has been consumed and must not be rerun or used for further model selection. Training remains restricted to the lab computer (`PC-13` by default; override with `DATANEXIS_LAB_HOSTNAME`).
 
 **Deliverables**
 
@@ -111,26 +120,29 @@ These defaults were approved as implementation assumptions where interview respo
 - A guard/test proves training scripts do not import/call the locked final test split.
 - Scalers and sequence builders use training-only statistics and are leakage-tested.
 - Validation comparison is generated from real runs and states explicitly if advanced models do not improve on baselines.
-- No test-set metrics are generated or viewed.
+- The authorized one-time holdout evaluation is recorded; do not rerun it or use its results for model selection or tuning.
 
 **Risks**
 
-- Lab GPU access/VRAM/CUDA mismatch, package setup, long training runs, model overfitting or performance at/below baselines. Do not claim an A1000 or 16 GB until verified with `nvidia-smi`.
+- Model performance is near chance on the holdout; do not present it as a reliable predictive edge or trading signal. The lab GPU was verified as an NVIDIA RTX A4000 with CUDA available.
 
 ### P-C — Model registry, API serving and explainability
+
+**Current state:** Configurable artifact paths, typed adapters, metadata/data-version checks, `/model/predict`, and validation-only `/model/validation` exports are implemented. LightGBM explanations use its TreeSHAP contributions; GRU explanations use deterministic within-window permutation impacts. The full test suite passes (76 tests). A real-artifact smoke test on a development machine is still pending; it requires copied local artifacts and data, but no training.
 
 **Deliverables**
 
 - Add a typed model interface/registry (`fit`, `predict_proba`, `explain`, `save`, `load`, metadata/version) for compatible model families.
 - Load approved model artifacts from configured local paths; fail explicitly if unavailable or incompatible.
 - Add `/model/predict` returning model version, validated probability, calibration note and feature-driver evidence.
-- Add TreeSHAP for the selected LightGBM model and permutation importance for GRU; do not describe feature importance as causality.
-- Add validation plots/exports to a Model Lab-ready output schema.
+- Add TreeSHAP for LightGBM and within-window permutation importance for GRU; describe these as model behavior, not causality.
+- Export validation metrics and bootstrap intervals in a versioned, Model-Lab-ready schema.
 
 **Acceptance checks**
 
 - Unit and API tests cover missing artifacts, mismatched model/data versions, payload validation and deterministic fixture predictions.
 - Explainability results refer only to the fitted model and declared feature set; they do not call the test split.
+- Local smoke verification confirms the configured saved artifacts load and produce a valid prediction response without accessing or rerunning the locked test split.
 
 ### P-D — Indicator and evidence explainer
 
@@ -214,11 +226,11 @@ These defaults were approved as implementation assumptions where interview respo
 - Futures open-interest/funding as ML features; historical OI retention is currently documented as 30 days.
 - Hosted deployment, external identity providers, email password reset and multi-tenant scaling.
 - Audit logging beyond the minimum security/diagnostic events needed for the demo.
-- Locked test evaluation until the exact authorization phrase is received.
+- Any further use of the locked test set; its one-time evaluation has been completed.
 
 ## 7. Unresolved planning risks
 
 - Mid-term/defense deadlines and demo acceptance criteria were unavailable.
-- Lab OS, GPU model/VRAM, driver and CUDA compatibility remain unverified.
+- Lab OS version remains unverified; the RTX A4000 and CUDA availability were confirmed.
 - Owner's ability to run Node and lab-internet availability remain unverified.
 - The React migration, accounts and model training compete for limited project time. If the schedule is short, prioritize reproducible LightGBM results and explainability before optional deep learning or a polished multi-widget editor.

@@ -29,6 +29,91 @@ class SequenceBatch:
     timestamps: pd.Series
 
 
+def build_sequence_features(
+    features: pd.DataFrame,
+    settings: Settings | None = None,
+) -> pd.DataFrame:
+    settings = settings or get_settings()
+    if features.empty:
+        raise ValueError("Sequence features cannot be built from empty data.")
+    base_features = build_ml_features(features, settings)
+    volume = pd.to_numeric(features["volume"], errors="coerce")
+    log_volume = np.log(volume.where(volume.gt(0)))
+    return pd.DataFrame(
+        {
+            "log_return_1": base_features["log_return_1"],
+            "range_over_close": pd.to_numeric(
+                features["range"], errors="coerce"
+            )
+            .div(pd.to_numeric(features["close"], errors="coerce"))
+            .replace([np.inf, -np.inf], np.nan),
+            "body_ratio": pd.to_numeric(features["body_ratio"], errors="coerce"),
+            "rsi_14": base_features["rsi_14"],
+            "ema20_dist_atr": base_features["ema20_dist_atr"],
+            "ema50_dist_atr": base_features["ema50_dist_atr"],
+            "atr_pct": base_features["atr_pct"],
+            "bollinger_percent_b": base_features["bollinger_percent_b"],
+            "log_volume_change": log_volume.diff(),
+        },
+        index=features.index,
+    ).loc[:, list(SEQUENCE_FEATURE_COLUMNS)]
+
+
+def build_latest_sequence(
+    features: pd.DataFrame,
+    window_size: int = 48,
+    settings: Settings | None = None,
+) -> np.ndarray:
+    settings = settings or get_settings()
+    if window_size != 48:
+        raise ValueError("GRU inference requires the trained 48-candle window.")
+    if features.empty:
+        raise ValueError("GRU inference features cannot be empty.")
+    required_columns = {
+        "timestamp",
+        "timeframe",
+        "volume",
+        "range",
+        "close",
+        "body_ratio",
+        "is_warmup",
+        "gap_in_lookback",
+    }
+    missing_columns = sorted(required_columns.difference(features.columns))
+    if missing_columns:
+        raise ValueError(
+            f"GRU inference features are missing columns: {missing_columns}"
+        )
+    if set(features["timeframe"].astype(str)) != {settings.primary_timeframe}:
+        raise ValueError(
+            f"GRU inference requires {settings.primary_timeframe} candles."
+        )
+    data = (
+        features.sort_values("timestamp", kind="stable")
+        .drop_duplicates("timestamp", keep="last")
+        .reset_index(drop=True)
+    )
+    if len(data) < window_size:
+        raise ValueError(
+            f"GRU inference requires at least {window_size} closed candles."
+        )
+    window = data.tail(window_size).reset_index(drop=True)
+    timestamps = pd.to_datetime(window["timestamp"], utc=True)
+    duration = pd.Timedelta(timeframe_to_timedelta(settings.primary_timeframe))
+    if timestamps.diff().iloc[1:].ne(duration).any():
+        raise ValueError("GRU inference window contains a candle gap.")
+    if window["is_warmup"].fillna(True).astype(bool).any():
+        raise ValueError("GRU inference window contains warmup candles.")
+    if window["gap_in_lookback"].fillna(True).astype(bool).any():
+        raise ValueError("GRU inference window contains invalid lookback gaps.")
+    values = build_sequence_features(data, settings).tail(window_size).to_numpy(
+        dtype="float64"
+    )
+    if not np.isfinite(values).all():
+        raise ValueError("GRU inference window contains incomplete features.")
+    return values[np.newaxis, :, :]
+
+
 def build_sequence_batch(
     features: pd.DataFrame,
     labelled_rows: pd.DataFrame,
@@ -51,24 +136,7 @@ def build_sequence_batch(
         .reset_index(drop=True)
     )
     timestamps = pd.to_datetime(data["timestamp"], utc=True)
-    base_features = build_ml_features(data, settings)
-    volume = pd.to_numeric(data["volume"], errors="coerce")
-    log_volume = np.log(volume.where(volume.gt(0)))
-    sequence_features = pd.DataFrame(
-        {
-            "log_return_1": base_features["log_return_1"],
-            "range_over_close": pd.to_numeric(data["range"], errors="coerce")
-            .div(pd.to_numeric(data["close"], errors="coerce"))
-            .replace([np.inf, -np.inf], np.nan),
-            "body_ratio": pd.to_numeric(data["body_ratio"], errors="coerce"),
-            "rsi_14": base_features["rsi_14"],
-            "ema20_dist_atr": base_features["ema20_dist_atr"],
-            "ema50_dist_atr": base_features["ema50_dist_atr"],
-            "atr_pct": base_features["atr_pct"],
-            "bollinger_percent_b": base_features["bollinger_percent_b"],
-            "log_volume_change": log_volume.diff(),
-        }
-    ).loc[:, list(SEQUENCE_FEATURE_COLUMNS)]
+    sequence_features = build_sequence_features(data, settings)
     values = sequence_features.to_numpy(dtype="float64")
     eligible = (
         ~data["is_warmup"].fillna(True).astype(bool).to_numpy()

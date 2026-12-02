@@ -12,6 +12,31 @@ from ml.sequences import (
 )
 
 
+def build_gru_model(torch: Any, parameters: dict[str, Any]) -> Any:
+    hidden_size = int(parameters["hidden_size"])
+    layers = int(parameters["layers"])
+    dropout = float(parameters["dropout"])
+
+    class GRUClassifier(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.recurrent = torch.nn.GRU(
+                input_size=len(SEQUENCE_FEATURE_COLUMNS),
+                hidden_size=hidden_size,
+                num_layers=layers,
+                batch_first=True,
+                dropout=dropout if layers > 1 else 0.0,
+            )
+            self.dropout = torch.nn.Dropout(dropout)
+            self.output = torch.nn.Linear(hidden_size, 1)
+
+        def forward(self, values: Any) -> Any:
+            output, _ = self.recurrent(values)
+            return self.output(self.dropout(output[:, -1, :])).squeeze(-1)
+
+    return GRUClassifier()
+
+
 def require_cuda() -> Any:
     try:
         import torch

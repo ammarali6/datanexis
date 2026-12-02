@@ -8,6 +8,7 @@ from app.core.config import get_settings
 import ml.training as training_module
 from ml.sequences import (
     SequenceBatch,
+    build_latest_sequence,
     build_sequence_batch,
     scale_sequence_batches,
 )
@@ -118,6 +119,24 @@ def test_training_partition_selector_never_includes_locked_test_month(tmp_path):
     assert locked_test_partition not in paths
 
 
+def test_latest_gru_sequence_is_finite_and_rejects_gaps():
+    settings = _settings()
+    features = _feature_rows(settings, periods=96)
+
+    sequence = build_latest_sequence(features, settings=settings)
+
+    assert sequence.shape == (1, 48, 9)
+    assert np.isfinite(sequence).all()
+
+    features.loc[95, "timestamp"] += pd.Timedelta(hours=1)
+    try:
+        build_latest_sequence(features, settings=settings)
+    except ValueError as error:
+        assert "candle gap" in str(error)
+    else:
+        raise AssertionError("GRU inference must reject windows containing gaps.")
+
+
 def test_training_dataset_uses_only_train_and_validation_rows(monkeypatch):
     settings = _settings()
     actual_get_split = get_split
@@ -189,13 +208,13 @@ def test_existing_model_outputs_are_rejected_before_data_loading(
     monkeypatch,
 ):
     settings = _settings()
-    model_path = (
-        tmp_path
-        / "ml"
-        / "results"
-        / "models"
-        / "BTCUSDT_logistic_regression.joblib"
+    model_directory = tmp_path / "ml" / "results" / "models"
+    settings = settings.model_copy(
+        update={
+            "paths": settings.paths.model_copy(update={"models": model_directory})
+        }
     )
+    model_path = model_directory / "BTCUSDT_logistic_regression.joblib"
     model_path.parent.mkdir(parents=True)
     model_path.write_bytes(b"existing artifact")
     monkeypatch.setattr(training_module, "PROJECT_ROOT", tmp_path)
