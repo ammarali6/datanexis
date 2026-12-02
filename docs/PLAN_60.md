@@ -94,7 +94,7 @@ These defaults were approved as implementation assumptions where interview respo
 
 ### P-B — Baselines and trained models
 
-**Current state:** Train/validation preparation, sequence construction, metric reporting and an explicitly gated training CLI are implemented and tested. Training is restricted to the lab computer (`PC-13` by default; override with `DATANEXIS_LAB_HOSTNAME`). No model training has been run; verify lab data and GPU readiness before starting any training.
+**Current state:** Training and validation comparisons completed on the lab PC for BTC/USDT and ETH/USDT (29,698 train rows and 8,752 validation rows per symbol). The five-seed GRU ensemble was marginally ahead on validation (balanced accuracy about 0.53; ROC-AUC about 0.54); this is weak evidence, not proof of predictive reliability. The locked test set was not used. Training remains restricted to the lab computer (`PC-13` by default; override with `DATANEXIS_LAB_HOSTNAME`). A one-time final test was authorized and is pending transfer of the test-period features and runner preflight.
 
 **Deliverables**
 
