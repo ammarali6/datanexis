@@ -18,6 +18,7 @@ from app.schemas.evidence import (
     ZonesResponsePayload,
     ZonePayload,
 )
+from app.schemas.explainer import EvidenceExplanationPayload
 from app.schemas.model import ModelPredictionPayload, ModelValidationPayload
 from app.schemas.ohlcv import timeframe_to_timedelta
 from app.services.analogs.retrieval import find_analogs
@@ -29,6 +30,7 @@ from app.services.evidence_service import (
     load_closed_features,
     validate_market,
 )
+from app.services.narration.explainer import explain_evidence
 from app.services.features.zones import zones_at
 from ml.features import ML_FEATURE_COLUMNS, build_ml_features
 from ml.registry import ModelArtifactError
@@ -261,6 +263,24 @@ def evidence(
     _validate_pair(settings, symbol, timeframe)
     try:
         return build_evidence(symbol, timeframe, t, settings)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/explain", response_model=EvidenceExplanationPayload)
+def explain(
+    request: Request,
+    symbol: str,
+    timeframe: str,
+    t: datetime | None = None,
+) -> EvidenceExplanationPayload:
+    settings = _settings(request)
+    _validate_pair(settings, symbol, timeframe)
+    try:
+        payload = build_evidence(symbol, timeframe, t, settings)
+        return explain_evidence(payload)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError as exc:

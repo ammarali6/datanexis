@@ -1,6 +1,6 @@
 # DATANEXIS 60% Implementation Plan
 
-**Status:** P-A, P-B and P-C complete; the broader 60% milestone remains
+**Status:** P-A through P-D complete; P-E through P-G and the broader 60% milestone remain
 **Prepared:** 2026-11-30
 **Updated:** 2026-12-02
 **Scope:** Reach the agreed 60% milestone without claiming that milestone until its acceptance checks pass.
@@ -14,7 +14,7 @@ The read-only audit verified:
 - Historical analogue retrieval, spacing rules, Wilson intervals, an ML dataset with 35 scale-free features and chronological split helpers exist.
 - The project has FastAPI evidence endpoints, a Streamlit dashboard, a Classic Plotly chart and a KLineChart interactive chart implementation. The KLineChart browser chart was visually rendered, but the live feed still needs a successful hands-on verification.
 - Trained supervised models and a final evaluation report are available locally on the lab PC. Model prediction and validation API routes are implemented, covered by synthetic tests and smoke-tested on the laptop against copied real artifacts for both symbols and all three model families. The indicator explainer, user accounts/database, Model Lab UI, theme presets and extensible dashboard-widget registry remain unimplemented.
-- The test suite reports **76 passed**, with one non-blocking Starlette/httpx deprecation warning.
+- The test suite reports **81 passed**, with one non-blocking Starlette/httpx deprecation warning.
 - The initial development-workspace snapshot reported Python 3.13.2, Node.js 26.13.1 and npm 11.20.0. Global pnpm is installed; there is no project frontend package manifest yet. CUDA was unavailable in that workspace; the separate lab run verified an NVIDIA RTX A4000 with CUDA available.
 - Binance's official USDⓈ-M Futures open-interest-statistics endpoint currently documents only the latest 30 days. Futures data is therefore deferred from training; reconsider display-only use if requested and verify retention at implementation time.
 
@@ -28,14 +28,14 @@ The 60% acceptance checklist contains 11 deliverables. Counting each deliverable
 | Baselines, LightGBM and GRU trained and compared | Complete: train/validation and authorized final holdout evaluation completed | 1 |
 | Saved models served by the API | Complete: local artifacts load and return valid predictions for both symbols and all three model families | 1 |
 | TreeSHAP and permutation importance | Complete: explanation adapters pass synthetic tests and return feature evidence with real artifacts | 1 |
-| Indicator explainer and numerical validator | Missing | 0 |
+| Indicator explainer and numerical validator | Complete: reviewed glossary, deterministic templates, numeric/advice validation, safe fallback and dashboard/API integration | 1 |
 | Login and per-user stored data | Missing | 0 |
 | Interactive chart, drawings, live data and themes | Partial: chart/drawing implementation exists; live verification and themes remain | 0.5 |
 | Customizable dashboard layout and widget registry | Missing | 0 |
 | Model Lab page | Missing | 0 |
-| Tests green | Complete: 76 passing | 1 |
+| Tests green | Complete: 81 passing | 1 |
 | Extension documentation | Partial: protocol and feature docs exist; developer extension guide is missing | 0.5 |
-| **Total** | **5.5 / 11** | **50% checklist coverage** |
+| **Total** | **6.5 / 11** | **about 59% checklist coverage** |
 
 This is a deliverable-count estimate, not a measure of lines of code, elapsed effort or overall project quality. The existing data and feature foundation is more mature than the checklist ratio suggests.
 
@@ -146,6 +146,8 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 
 ### P-D — Indicator and evidence explainer
 
+**Current state:** A reviewed glossary and deterministic evidence templates are integrated into the Streamlit dashboard and `/explain` API. A numeric validator only permits values found in the validated evidence, advice wording is rejected, and incomplete or unsafe explanations fall back to a safe message. No model calculation is delegated to the explainer. The full suite passes (81 tests).
+
 **Deliverables**
 
 - Add a reviewed YAML glossary for EMA, RSI, ATR, Bollinger, volume, structure, zones, FVG, analogues and model outputs.
@@ -156,7 +158,7 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 
 **Acceptance checks**
 
-- Tests prove a supported payload number passes, a fabricated/altered number is rejected, missing fields trigger fallback and disallowed trade-advice phrasing is rejected.
+- Passed 2026-12-02: tests prove a supported payload number passes, fabricated/altered numbers are rejected, missing fields trigger fallback and disallowed trade-advice phrasing is detected and rejected.
 - No model calculation is delegated to the explainer.
 
 ### P-E — Accounts and per-user storage

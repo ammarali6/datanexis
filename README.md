@@ -36,6 +36,7 @@ Start the API from the project root:
 
 - `GET /model/predict?symbol=BTC%2FUSDT&timeframe=1h&family=gru_ensemble` returns the probability for a higher close after the configured four-candle horizon, the local model version, a calibration note and feature-driver evidence. Supported families are `logistic_regression`, `lightgbm` and `gru_ensemble`. An optional UTC `t` parameter requests an as-of prediction; only closed candles are used.
 - `GET /model/validation?symbol=BTC%2FUSDT` exports validation-only metrics and bootstrap intervals for the Model Lab.
+- `GET /explain?symbol=BTC%2FUSDT&timeframe=1h` returns deterministic, glossary-backed explanations from validated evidence. The explainer rejects unsupported numbers and advice wording, falling back to a safe message if validation fails.
 
 Model/data version mismatches and missing artifacts fail explicitly. Probabilities are uncalibrated research outputs, explanations describe model behavior rather than causality, and the endpoints are not trading advice.
 

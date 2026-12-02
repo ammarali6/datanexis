@@ -20,6 +20,7 @@ from app.core.logging import get_logger
 from app.schemas.evidence import EvidencePayload
 from app.services.evidence_service import build_evidence, load_closed_features
 from app.services.ingestion.update import update_market_data
+from app.services.narration.explainer import explain_evidence
 from chart_component import render_interactive_chart
 
 
@@ -345,6 +346,14 @@ def _render_dashboard() -> None:
             _build_chart(frame, evidence),
             width="stretch",
         )
+
+    explanation = explain_evidence(evidence)
+    st.subheader("Plain-language explanation")
+    for section in explanation.sections:
+        st.markdown(f"**{section.title}.** {section.text}")
+    with st.expander("Indicator and evidence glossary"):
+        for term, description in explanation.glossary.items():
+            st.markdown(f"**{term}.** {description}")
 
     decimals = settings.dashboard_decimal_places
     latest = evidence.latest_candle
