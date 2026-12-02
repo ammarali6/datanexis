@@ -13,7 +13,7 @@ The implementation and validation pass verified:
 - The project has validation, cleaning, manifests and a feature engine for indicators, candle geometry, confirmed pivots, market structure, previous-week levels, fair value gaps, equal levels and support/resistance zones.
 - Historical analogue retrieval, spacing rules, Wilson intervals, an ML dataset with 35 scale-free features and chronological split helpers exist.
 - The project has FastAPI evidence endpoints, a Streamlit dashboard, and a Vite/React/TypeScript dashboard with a candle chart, evidence panels, replay controls, themes, account access including admin user creation, Model Lab, drawing templates, and saved panel order/visibility. React's production build and typecheck pass.
-- The dashboard was browser-checked against the local API and saved artifacts: evidence and the BTC/USDT 1h Model Lab populated; 4h data loaded; replay disabled live mode; theme selection applied. This check did not validate the Binance live WebSocket.
+- The dashboard was browser-checked against the local API and saved artifacts: evidence and the BTC/USDT 1h Model Lab populated; 4h data loaded; replay disabled live mode; theme selection applied; and the public Binance live feed connected. Live mode was turned off after the check.
 - Trained supervised models and a final evaluation report remain local-only. Model prediction and validation routes are covered by tests and previously smoke-tested against copied real artifacts for both symbols and all three model families. No training or locked test rerun was performed.
 - The full backend suite reports **88 passed**, with one non-blocking Starlette/httpx deprecation warning.
 - Dependencies and local run instructions are documented; GitHub Actions now runs backend tests and frontend typecheck/build on Windows runners.
@@ -32,7 +32,7 @@ The 60% acceptance checklist contains 11 deliverables. Counting each deliverable
 | TreeSHAP and permutation importance | Complete: explanation adapters pass synthetic tests and return feature evidence with real artifacts | 1 |
 | Indicator explainer and numerical validator | Complete: reviewed glossary, deterministic templates, numeric/advice validation, safe fallback and dashboard/API integration | 1 |
 | Login and per-user stored data | Complete: Argon2id auth, admin bootstrap, rotating sessions, rate limits, scoped storage, export and deletion | 1 |
-| Interactive chart, drawings, live data and themes | Partial: chart, replay, drawing edits/import/export, a latest-bar drawing template and four themes are present; live-feed hands-on verification remains | 0.5 |
+| Interactive chart, drawings, live data and themes | Partial: chart, replay, drawing edits/import/export, a latest-bar drawing template, four themes and a successful live-feed connection are present | 0.5 |
 | Customizable dashboard layout and widget registry | Partial: typed panel registry, account-saved show/hide/up-down ordering and vertical resizing work; drag-and-drop is absent | 0.5 |
 | Model Lab page | Partial: validation comparisons, prediction, expected-calibration-error comparison bars and feature-impact bars work; reliability curves are absent | 0.5 |
 | Tests green | Complete: 88 passing | 1 |
@@ -184,7 +184,7 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 
 ### P-F — React dashboard and Model Lab
 
-**Current state:** A React/Vite/TypeScript dashboard builds and typechecks. Browser validation against the local API confirmed stored market evidence, BTC/USDT 1h validation/prediction responses, 4h display, replay mode, theme switching, latest-bar drawing template plus undo, Model Lab ECE comparison and feature-impact bars. The 88-test backend suite also passes. Remaining checklist gaps are drag-and-drop panels, a reliability curve, confirmed 5m local history and hands-on Binance WebSocket verification.
+**Current state:** A React/Vite/TypeScript dashboard builds and typechecks. Browser validation against the local API confirmed stored market evidence, BTC/USDT 1h validation/prediction responses, 4h display, replay mode, theme switching, latest-bar drawing template plus undo, Model Lab ECE comparison and feature-impact bars, and a successful Binance WebSocket connection. The 88-test backend suite also passes. Remaining checklist gaps are drag-and-drop panels, a reliability curve and confirmed 5m local history.
 
 **Deliverables**
 
@@ -197,7 +197,7 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 
 **Acceptance checks**
 
-- Browser verification covers the loaded dashboard and Model Lab, 4h display, replay disabling live mode, theme switching, adding/undoing the latest-bar drawing template, calibration ECE bars, and feature-impact bars. It does not yet cover the live WebSocket, user account isolation in-browser, every timeframe, saved drawings/layouts, or drag-and-drop.
+- Browser verification covers the loaded dashboard and Model Lab, 4h display, replay disabling live mode, theme switching, adding/undoing the latest-bar drawing template, calibration ECE bars, feature-impact bars and a successful live WebSocket connection. It does not yet cover user account isolation in-browser, every timeframe, saved drawings/layouts, or drag-and-drop.
 - No network calls other than approved Binance feeds and explicitly configured local services.
 - Classic Streamlit/Plotly chart remains available until migration approval.
 
