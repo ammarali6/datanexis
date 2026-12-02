@@ -39,4 +39,4 @@ Start the API from the project root:
 
 Model/data version mismatches and missing artifacts fail explicitly. Probabilities are uncalibrated research outputs, explanations describe model behavior rather than causality, and the endpoints are not trading advice.
 
-**Status:** P-C model registry and API implemented; the broader 60% milestone remains in progress.
+**Status:** P-C registry/API and real-artifact smoke verification are complete on the laptop; the broader 60% milestone remains in progress.

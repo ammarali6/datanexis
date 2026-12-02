@@ -1,6 +1,6 @@
 # DATANEXIS 60% Implementation Plan
 
-**Status:** P-A and P-B complete; P-C registry/API implementation and tests complete; lab-artifact smoke verification and the broader 60% milestone remain
+**Status:** P-A, P-B and P-C complete; the broader 60% milestone remains
 **Prepared:** 2026-11-30
 **Updated:** 2026-12-02
 **Scope:** Reach the agreed 60% milestone without claiming that milestone until its acceptance checks pass.
@@ -13,7 +13,7 @@ The read-only audit verified:
 - The project has validation, cleaning, manifests and a feature engine for indicators, candle geometry, confirmed pivots, market structure, previous-week levels, fair value gaps, equal levels and support/resistance zones.
 - Historical analogue retrieval, spacing rules, Wilson intervals, an ML dataset with 35 scale-free features and chronological split helpers exist.
 - The project has FastAPI evidence endpoints, a Streamlit dashboard, a Classic Plotly chart and a KLineChart interactive chart implementation. The KLineChart browser chart was visually rendered, but the live feed still needs a successful hands-on verification.
-- Trained supervised models and a final evaluation report are available locally on the lab PC. Model prediction and validation API routes are implemented and covered by synthetic tests; a real-artifact smoke test remains. This check can run on a laptop once the saved artifacts, validation reports, dataset manifest and required cleaned data are copied locally; it does not require retraining. The indicator explainer, user accounts/database, Model Lab UI, theme presets and extensible dashboard-widget registry remain unimplemented.
+- Trained supervised models and a final evaluation report are available locally on the lab PC. Model prediction and validation API routes are implemented, covered by synthetic tests and smoke-tested on the laptop against copied real artifacts for both symbols and all three model families. The indicator explainer, user accounts/database, Model Lab UI, theme presets and extensible dashboard-widget registry remain unimplemented.
 - The test suite reports **76 passed**, with one non-blocking Starlette/httpx deprecation warning.
 - The initial development-workspace snapshot reported Python 3.13.2, Node.js 26.13.1 and npm 11.20.0. Global pnpm is installed; there is no project frontend package manifest yet. CUDA was unavailable in that workspace; the separate lab run verified an NVIDIA RTX A4000 with CUDA available.
 - Binance's official USDⓈ-M Futures open-interest-statistics endpoint currently documents only the latest 30 days. Futures data is therefore deferred from training; reconsider display-only use if requested and verify retention at implementation time.
@@ -26,8 +26,8 @@ The 60% acceptance checklist contains 11 deliverables. Counting each deliverable
 |---|---|---:|
 | Five-timeframe data and safe update action | Partial: four timeframes and historical data are present; 5m/update are missing | 0.5 |
 | Baselines, LightGBM and GRU trained and compared | Complete: train/validation and authorized final holdout evaluation completed | 1 |
-| Saved models served by the API | Partial: registry and prediction endpoint are implemented; lab artifact smoke check remains | 0.5 |
-| TreeSHAP and permutation importance | Partial: explanation adapters and synthetic tests are implemented; lab artifact smoke check remains | 0.5 |
+| Saved models served by the API | Complete: local artifacts load and return valid predictions for both symbols and all three model families | 1 |
+| TreeSHAP and permutation importance | Complete: explanation adapters pass synthetic tests and return feature evidence with real artifacts | 1 |
 | Indicator explainer and numerical validator | Missing | 0 |
 | Login and per-user stored data | Missing | 0 |
 | Interactive chart, drawings, live data and themes | Partial: chart/drawing implementation exists; live verification and themes remain | 0.5 |
@@ -35,7 +35,7 @@ The 60% acceptance checklist contains 11 deliverables. Counting each deliverable
 | Model Lab page | Missing | 0 |
 | Tests green | Complete: 76 passing | 1 |
 | Extension documentation | Partial: protocol and feature docs exist; developer extension guide is missing | 0.5 |
-| **Total** | **4.5 / 11** | **about 41% checklist coverage** |
+| **Total** | **5.5 / 11** | **50% checklist coverage** |
 
 This is a deliverable-count estimate, not a measure of lines of code, elapsed effort or overall project quality. The existing data and feature foundation is more mature than the checklist ratio suggests.
 
@@ -128,7 +128,7 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 
 ### P-C — Model registry, API serving and explainability
 
-**Current state:** Configurable artifact paths, typed adapters, metadata/data-version checks, `/model/predict`, and validation-only `/model/validation` exports are implemented. LightGBM explanations use its TreeSHAP contributions; GRU explanations use deterministic within-window permutation impacts. The full test suite passes (76 tests). A real-artifact smoke test on a development machine is still pending; it requires copied local artifacts and data, but no training.
+**Current state:** Configurable artifact paths, typed adapters, metadata/data-version checks, `/model/predict`, and validation-only `/model/validation` exports are implemented. LightGBM explanations use its TreeSHAP contributions; GRU explanations use deterministic within-window permutation impacts. The full test suite passes (76 tests). On 2026-12-02, the laptop smoke test loaded validation reports and produced valid predictions with feature-driver evidence for BTC/USDT and ETH/USDT using logistic regression, LightGBM and GRU. This used CPU inference only and did not retrain models or rerun the locked final test.
 
 **Deliverables**
 
@@ -142,7 +142,7 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 
 - Unit and API tests cover missing artifacts, mismatched model/data versions, payload validation and deterministic fixture predictions.
 - Explainability results refer only to the fitted model and declared feature set; they do not call the test split.
-- Local smoke verification confirms the configured saved artifacts load and produce a valid prediction response without accessing or rerunning the locked test split.
+- Passed 2026-12-02: local smoke verification confirmed the configured saved artifacts load and produce valid prediction responses with feature-driver evidence for both symbols and all three model families, without retraining or rerunning the locked final test.
 
 ### P-D — Indicator and evidence explainer
 
