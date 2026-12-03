@@ -3,15 +3,39 @@ import pandas as pd
 
 from app.core.config import get_settings
 from app.services.features.pipeline import compute_features
-from app.services.validation.cleaner import load_cleaned
 from ml.features import ML_FEATURE_COLUMNS, build_ml_features
+
+
+def _synthetic_market_data(timeframe: str, rows: int = 600) -> pd.DataFrame:
+    rng = np.random.default_rng(42)
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.003, size=rows)))
+    open_price = np.r_[close[0], close[:-1]]
+    high = np.maximum(open_price, close) * (1 + rng.uniform(0, 0.01, rows))
+    low = np.minimum(open_price, close) * (1 - rng.uniform(0, 0.01, rows))
+    return pd.DataFrame(
+        {
+            "timestamp": pd.date_range(
+                "2024-01-01",
+                periods=rows,
+                freq="h",
+                tz="UTC",
+            ),
+            "open": open_price,
+            "high": high,
+            "low": low,
+            "close": close,
+            "volume": rng.uniform(1, 100, rows),
+            "symbol": "BTC/USDT",
+            "timeframe": timeframe,
+            "source": "synthetic",
+        }
+    )
 
 
 def test_feature_values_at_timestamp_do_not_depend_on_future_candles() -> None:
     settings = get_settings()
     timeframe = "1h"
-    cleaned = load_cleaned("BTC/USDT", timeframe).tail(3000).reset_index(drop=True)
-    assert len(cleaned) >= 20, "Leakage test requires at least 20 real cleaned rows."
+    cleaned = _synthetic_market_data(timeframe)
 
     full_features = compute_features(cleaned, timeframe, settings)
     full_ml_features = build_ml_features(full_features, settings)
