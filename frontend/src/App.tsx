@@ -40,6 +40,7 @@ import {
   validateDrawingsPayload,
 } from "./drawings/types";
 import { DrawingPanel } from "./features/drawings/DrawingPanel";
+import { AccountPanel } from "./features/account/AccountPanel";
 import { IndicatorsDialog } from "./features/indicators/IndicatorsDialog";
 import { ThemeDialog } from "./features/themes/ThemeDialog";
 import {
@@ -184,9 +185,8 @@ export default function App() {
   const [account, setAccount] = useState<UserResponse | null>(null);
   const [accountLoading, setAccountLoading] = useState(false);
   const [accountError, setAccountError] = useState<unknown>(null);
-  const [loginUsername, setLoginUsername] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [accountMessage, setAccountMessage] = useState("");
+  const [sessionNotice, setSessionNotice] = useState("");
+  const [prefSaveStatus, setPrefSaveStatus] = useState("");
 
   const drawingScopeKey = account
     ? `${account.username}:${drawingStorageItemId(symbol, timeframe)}`
@@ -212,6 +212,10 @@ export default function App() {
   const handleScenarioChange = useCallback(
     (next: MockScenarioId) => {
       setMockScenario(next);
+      setSessionNotice("");
+      setPrefSaveStatus("");
+      setDrawingHistoriesByScope({});
+      setSelectedDrawingId(null);
       if (service instanceof MockDataService) {
         service.setScenario(next);
       }
@@ -504,15 +508,21 @@ export default function App() {
     void service
       .getMe()
       .then((profile) => {
-        if (active) setAccount(profile);
+        if (active) {
+          setAccount(profile);
+          setSessionNotice("");
+        }
       })
       .catch((err: unknown) => {
         if (!active) return;
         setAccount(null);
         setAccountError(err);
+        setDrawingHistoriesByScope({});
+        setSelectedDrawingId(null);
         if (!mockEnabled) {
           writeStoredTokens(null);
           setTokens(null);
+          setSessionNotice("Your session expired or was revoked. Please sign in again.");
         }
       })
       .finally(() => {
@@ -608,44 +618,45 @@ export default function App() {
     }
   }
 
-  async function handleLoginSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    setAccountMessage("");
-    setAccountError(null);
+  async function handleSavePreferences(
+    cTheme = canvasThemeId,
+    cPreset = candlePresetId,
+  ) {
+    if (!account) return;
+    setPrefSaveStatus("");
     try {
-      const nextTokens = await service.login({
-        username: loginUsername,
-        password: loginPassword,
+      await service.saveAccountData("preferences", "default", {
+        canvasTheme: cTheme,
+        candlePreset: cPreset,
+        defaultSymbol: symbol,
+        defaultTimeframe: timeframe,
       });
-      if (!mockEnabled) {
-        setTokens(nextTokens);
-      }
-      const profile = await service.getMe();
-      setAccount(profile);
-      setLoginPassword("");
-      setAccountMessage(
-        mockEnabled
-          ? "Simulated mock sign-in only (no server account created or verified)."
-          : `Signed in as ${profile.username}.`,
-      );
+      setPrefSaveStatus(`Preferences saved for ${account.username}.`);
     } catch (err: unknown) {
-      setAccountError(err);
+      setPrefSaveStatus(
+        err instanceof Error
+          ? `Could not save preferences: ${err.message}`
+          : "Could not save preferences.",
+      );
     }
   }
 
   async function handleSignOut() {
-    setAccountMessage("");
+    setSessionNotice("");
+    setPrefSaveStatus("");
     try {
       await service.logout();
     } finally {
       setAccount(null);
       setDrawingHistoriesByScope({});
       setSelectedDrawingId(null);
+      setCanvasThemeId(DEFAULT_CANVAS_THEME_ID);
+      setCandlePresetId(DEFAULT_CANDLE_PRESET_ID);
       if (!mockEnabled) {
         writeStoredTokens(null);
         setTokens(null);
       }
-      setAccountMessage("Signed out.");
+      setSessionNotice("Signed out cleanly.");
     }
   }
 
@@ -1099,85 +1110,40 @@ export default function App() {
         )}
 
         {route === "account" && (
-          <div className="two-col-grid">
-            <section className="panel" aria-label="Account status">
-              <div className="panel-header">
-                <h2>Account &amp; Session</h2>
-                <span className="panel-meta">
-                  {mockEnabled
-                    ? "Simulated local fixtures (no server account)"
-                    : "FastAPI owner-scoped session"}
-                </span>
-              </div>
-
-              {accountLoading && (
-                <StatePanel
-                  variant="loading"
-                  title="Checking session"
-                  message="Verifying current session profile..."
-                />
-              )}
-
-              {!accountLoading && accountError !== null && (
-                <StatePanel
-                  variant="error"
-                  title="Session requires sign-in"
-                  error={accountError}
-                />
-              )}
-
-              {!accountLoading && account && (
-                <div className="form-stack">
-                  <div className="metric-grid">
-                    <div className="metric-card">
-                      <span>Username</span>
-                      <strong>{account.username}</strong>
-                    </div>
-                    <div className="metric-card">
-                      <span>Role</span>
-                      <strong>{account.role}</strong>
-                    </div>
-                  </div>
-                  <button type="button" onClick={() => void handleSignOut()}>
-                    Sign out
-                  </button>
-                </div>
-              )}
-
-              {!accountLoading && !account && (
-                <form
-                  className="form-stack"
-                  onSubmit={(event) => void handleLoginSubmit(event)}
-                >
-                  <label>
-                    Username
-                    <input
-                      type="text"
-                      value={loginUsername}
-                      onChange={(e) => setLoginUsername(e.target.value)}
-                      autoComplete="username"
-                      required
-                    />
-                  </label>
-                  <label>
-                    Password
-                    <input
-                      type="password"
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      autoComplete="current-password"
-                      required
-                    />
-                  </label>
-                  <button type="submit" className="primary-btn">
-                    Sign in
-                  </button>
-                </form>
-              )}
-
-              {accountMessage && <p className="panel-meta">{accountMessage}</p>}
-            </section>
-          </div>
+          <AccountPanel
+            service={service}
+            mockEnabled={mockEnabled}
+            account={account}
+            accountLoading={accountLoading}
+            accountError={accountError}
+            sessionNotice={sessionNotice}
+            onLoginSuccess={(profile, message) => {
+              if (!mockEnabled) {
+                setTokens(readStoredTokens());
+              }
+              setAccount(profile);
+              setAccountError(null);
+              setSessionNotice(message);
+            }}
+            onSignOut={handleSignOut}
+            onAccountDeleted={() => {
+              setAccount(null);
+              setDrawingHistoriesByScope({});
+              setSelectedDrawingId(null);
+              if (!mockEnabled) {
+                writeStoredTokens(null);
+                setTokens(null);
+              }
+              setSessionNotice("Account deleted.");
+            }}
+            canvasThemeId={canvasThemeId}
+            candlePresetId={candlePresetId}
+            defaultSymbol={symbol}
+            defaultTimeframe={timeframe}
+            savedDrawingsCount={activeDrawings.length}
+            onSavePreferences={() => handleSavePreferences()}
+            prefSaveStatus={prefSaveStatus}
+          />
         )}
       </main>
 
@@ -1219,14 +1185,7 @@ export default function App() {
           setCanvasThemeId(cId);
           setCandlePresetId(candleId);
           if (account) {
-            void service
-              .saveAccountData("preferences", "default", {
-                canvasTheme: cId,
-                candlePreset: candleId,
-              })
-              .catch(() => {
-                // Keep applied theme in UI; Phase 6 surfaces account preference save feedback.
-              });
+            void handleSavePreferences(cId, candleId);
           }
         }}
         onClose={() => {
