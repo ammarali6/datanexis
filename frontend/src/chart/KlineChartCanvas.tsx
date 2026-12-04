@@ -8,6 +8,7 @@ import {
   type Crosshair,
   type IndicatorFigure,
   type KLineData,
+  type OverlayCreate,
   type Period,
 } from "klinecharts";
 import type {
@@ -15,6 +16,12 @@ import type {
   IndicatorSeriesResponse,
   Timeframe,
 } from "../api/types";
+import type {
+  ActiveDrawingTool,
+  DrawingPoint,
+  DrawingRecord,
+  DrawingToolName,
+} from "../drawings/types";
 import { getIndicatorAdapter } from "../indicators/registry";
 import type { ActiveIndicatorConfig } from "../indicators/types";
 import type { LiveCandleUpdate } from "./binanceLive";
@@ -22,6 +29,15 @@ import type { LiveCandleUpdate } from "./binanceLive";
 let customPrimitivesRegistered = false;
 
 const BACKEND_SERIES_INDICATOR = "DNX_BACKEND_SERIES";
+const USER_DRAWING_GROUP = "dn-user-drawings";
+
+const TIMEFRAME_MS: Record<Timeframe, number> = {
+  "5m": 5 * 60 * 1000,
+  "15m": 15 * 60 * 1000,
+  "1h": 60 * 60 * 1000,
+  "4h": 4 * 60 * 60 * 1000,
+  "1d": 24 * 60 * 60 * 1000,
+};
 
 function ensureCustomPrimitivesRegistered(): void {
   if (customPrimitivesRegistered) return;
@@ -59,6 +75,98 @@ function ensureCustomPrimitivesRegistered(): void {
             color: "#e9d5ff",
             backgroundColor: "rgba(88, 28, 135, 0.88)",
             borderColor: "#a855f7",
+            borderSize: 1,
+            borderRadius: 4,
+            paddingLeft: 6,
+            paddingRight: 6,
+            paddingTop: 3,
+            paddingBottom: 3,
+            size: 11,
+          },
+        },
+      ];
+    },
+  });
+
+  registerOverlay({
+    name: "dnRectangle",
+    totalStep: 3,
+    needDefaultPointFigure: true,
+    needDefaultXAxisFigure: true,
+    needDefaultYAxisFigure: true,
+    createPointFigures: ({ coordinates }) => {
+      if (coordinates.length < 2) return [];
+      const x = Math.min(coordinates[0].x, coordinates[1].x);
+      const y = Math.min(coordinates[0].y, coordinates[1].y);
+      const width = Math.abs(coordinates[1].x - coordinates[0].x);
+      const height = Math.abs(coordinates[1].y - coordinates[0].y);
+      return [
+        {
+          type: "rect",
+          attrs: { x, y, width, height },
+          styles: { style: "stroke_fill" },
+        },
+      ];
+    },
+  });
+
+  registerOverlay({
+    name: "dnMeasure",
+    totalStep: 3,
+    needDefaultPointFigure: true,
+    needDefaultXAxisFigure: true,
+    needDefaultYAxisFigure: true,
+    createPointFigures: ({ coordinates, overlay }) => {
+      if (coordinates.length < 2) return [];
+      const pts = overlay.points ?? [];
+      const p0 = Number(pts[0]?.value);
+      const p1 = Number(pts[1]?.value);
+      const t0 = Number(pts[0]?.timestamp);
+      const t1 = Number(pts[1]?.timestamp);
+      const tfMs =
+        typeof overlay.extendData === "number" && overlay.extendData > 0
+          ? overlay.extendData
+          : 3600000;
+      const delta = Number.isFinite(p0) && Number.isFinite(p1) ? p1 - p0 : 0;
+      const pct =
+        Number.isFinite(p0) && p0 !== 0 ? (delta / p0) * 100 : 0;
+      const bars =
+        Number.isFinite(t0) && Number.isFinite(t1)
+          ? Math.round(Math.abs(t1 - t0) / tfMs)
+          : 0;
+
+      const x = Math.min(coordinates[0].x, coordinates[1].x);
+      const y = Math.min(coordinates[0].y, coordinates[1].y);
+      const width = Math.abs(coordinates[1].x - coordinates[0].x);
+      const height = Math.abs(coordinates[1].y - coordinates[0].y);
+      const midX = (coordinates[0].x + coordinates[1].x) / 2;
+      const midY = Math.max(20, Math.min(coordinates[0].y, coordinates[1].y) - 10);
+      const sign = delta >= 0 ? "+" : "";
+      const label = `${sign}${delta.toFixed(2)} (${sign}${pct.toFixed(2)}%) · ${bars} bars`;
+
+      return [
+        {
+          type: "rect",
+          attrs: { x, y, width, height },
+          styles: {
+            style: "stroke_fill",
+            color: "rgba(59, 130, 246, 0.14)",
+            borderColor: "#3b82f6",
+            borderSize: 1,
+            borderStyle: "dashed",
+          },
+        },
+        {
+          type: "line",
+          attrs: { coordinates },
+        },
+        {
+          type: "text",
+          attrs: { x: midX, y: midY, text: label, align: "center" },
+          styles: {
+            color: "#f8fafc",
+            backgroundColor: "rgba(15, 23, 42, 0.9)",
+            borderColor: "#3b82f6",
             borderSize: 1,
             borderRadius: 4,
             paddingLeft: 6,
@@ -125,6 +233,12 @@ type KlineChartCanvasProps = {
   asOfUtc: string;
   activeIndicators: ActiveIndicatorConfig[];
   indicatorSeries: IndicatorSeriesResponse | null;
+  activeTool: ActiveDrawingTool;
+  magnet: boolean;
+  drawings: DrawingRecord[];
+  onDrawingCreated: (drawing: DrawingRecord) => void;
+  onDrawingMoved: (id: string, points: DrawingPoint[]) => void;
+  onSelectDrawing: (id: string | null) => void;
 };
 
 function fmtPrice(value: number): string {
@@ -141,6 +255,49 @@ function fmtVolume(value: number): string {
   });
 }
 
+function buildOverlayStyles(drawing: Pick<DrawingRecord, "color" | "lineWidth" | "lineStyle">) {
+  const fillAlpha = `${drawing.color}24`;
+  return {
+    line: {
+      color: drawing.color,
+      size: drawing.lineWidth,
+      style: drawing.lineStyle,
+    },
+    rect: {
+      color: fillAlpha,
+      borderColor: drawing.color,
+      borderSize: drawing.lineWidth,
+      borderStyle: drawing.lineStyle,
+    },
+    polygon: {
+      color: fillAlpha,
+      borderColor: drawing.color,
+      borderSize: drawing.lineWidth,
+      borderStyle: drawing.lineStyle,
+    },
+    text: {
+      color: drawing.color,
+      backgroundColor: "rgba(15, 23, 42, 0.85)",
+      borderColor: drawing.color,
+      borderSize: 1,
+      borderRadius: 4,
+      paddingLeft: 5,
+      paddingRight: 5,
+      paddingTop: 2,
+      paddingBottom: 2,
+    },
+  };
+}
+
+function sanitizePoints(
+  points: Array<{ timestamp?: number; value?: number }>,
+): DrawingPoint[] {
+  return points.map((p) => ({
+    timestamp: typeof p.timestamp === "number" ? p.timestamp : undefined,
+    value: typeof p.value === "number" ? p.value : undefined,
+  }));
+}
+
 export function KlineChartCanvas({
   symbol,
   timeframe,
@@ -150,11 +307,33 @@ export function KlineChartCanvas({
   asOfUtc,
   activeIndicators,
   indicatorSeries,
+  activeTool,
+  magnet,
+  drawings,
+  onDrawingCreated,
+  onDrawingMoved,
+  onSelectDrawing,
 }: KlineChartCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
   const subscribeCallbackRef = useRef<((data: KLineData) => void) | null>(null);
   const candlesRef = useRef<KLineData[]>([]);
+  const inProgressOverlayIdRef = useRef<string | null>(null);
+  const callbacksRef = useRef({
+    onDrawingCreated,
+    onDrawingMoved,
+    onSelectDrawing,
+    timeframe,
+    magnet,
+  });
+  callbacksRef.current = {
+    onDrawingCreated,
+    onDrawingMoved,
+    onSelectDrawing,
+    timeframe,
+    magnet,
+  };
+
   const [hovered, setHovered] = useState<OhlcvHoverSnapshot | null>(null);
 
   const klineBars = useMemo<KLineData[]>(
@@ -341,7 +520,6 @@ export function KlineChartCanvas({
     const chart = chartRef.current;
     if (!chart) return;
 
-    // Clear previously rendered backend indicator instances so pane/visibility changes stay exact
     const existing = chart.getIndicators({ name: BACKEND_SERIES_INDICATOR });
     for (const item of existing) {
       chart.removeIndicator({ id: item.id, paneId: item.paneId });
@@ -375,8 +553,8 @@ export function KlineChartCanvas({
         }
       }
 
-      const figures: IndicatorFigure<unknown>[] =
-        seriesItem.outputs.map((output) => {
+      const figures: IndicatorFigure<unknown>[] = seriesItem.outputs.map(
+        (output) => {
           const outStyle = adapter?.outputs[output.output_id];
           const color = outStyle?.color ?? "#60a5fa";
           const isBar = outStyle?.render === "histogram";
@@ -403,7 +581,8 @@ export function KlineChartCanvas({
               };
             },
           };
-        });
+        },
+      );
 
       const paneId =
         config.placement === "overlay"
@@ -429,6 +608,109 @@ export function KlineChartCanvas({
       );
     }
   }, [activeIndicators, indicatorSeries, klineBars]);
+
+  // Synchronize React-managed drawings onto KLineCharts canvas
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    // Remove all managed overlays (keeping any unfinished interactive drawing intact)
+    const existing = chart.getOverlays({ groupId: USER_DRAWING_GROUP });
+    for (const overlay of existing) {
+      if (overlay.id !== inProgressOverlayIdRef.current) {
+        chart.removeOverlay({ id: overlay.id });
+      }
+    }
+
+    const tfMs = TIMEFRAME_MS[timeframe];
+    for (const drawing of drawings) {
+      const overlayCreate: OverlayCreate<unknown> = {
+        id: drawing.id,
+        name: drawing.tool,
+        groupId: USER_DRAWING_GROUP,
+        paneId: "candle_pane",
+        points: drawing.points,
+        visible: drawing.visible,
+        lock: drawing.locked,
+        mode: drawing.magnet ? "strong_magnet" : "normal",
+        styles: buildOverlayStyles(drawing),
+        extendData:
+          drawing.tool === "simpleAnnotation"
+            ? drawing.text ?? "Note"
+            : drawing.tool === "dnMeasure"
+              ? tfMs
+              : undefined,
+        onSelected: (event) => {
+          callbacksRef.current.onSelectDrawing(event.overlay.id);
+        },
+        onDeselected: () => {
+          callbacksRef.current.onSelectDrawing(null);
+        },
+        onPressedMoveEnd: (event) => {
+          const pts = sanitizePoints(event.overlay.points ?? []);
+          callbacksRef.current.onDrawingMoved(event.overlay.id, pts);
+        },
+      };
+      chart.createOverlay(overlayCreate);
+    }
+  }, [drawings, timeframe, klineBars]);
+
+  // Start interactive drawing placement when activeTool !== "cursor"
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    if (inProgressOverlayIdRef.current) {
+      chart.removeOverlay({ id: inProgressOverlayIdRef.current });
+      inProgressOverlayIdRef.current = null;
+    }
+
+    if (activeTool === "cursor") {
+      return;
+    }
+
+    const draftId = `dnx-${crypto.randomUUID()}`;
+    const toolName: DrawingToolName = activeTool;
+    const defaultColor = "#3b82f6";
+    const defaultText = toolName === "simpleAnnotation" ? "Note" : undefined;
+
+    inProgressOverlayIdRef.current = draftId;
+    chart.createOverlay({
+      id: draftId,
+      name: toolName,
+      groupId: USER_DRAWING_GROUP,
+      paneId: "candle_pane",
+      mode: magnet ? "strong_magnet" : "normal",
+      styles: buildOverlayStyles({
+        color: defaultColor,
+        lineWidth: 2,
+        lineStyle: "solid",
+      }),
+      extendData:
+        toolName === "simpleAnnotation"
+          ? defaultText
+          : toolName === "dnMeasure"
+            ? TIMEFRAME_MS[callbacksRef.current.timeframe]
+            : undefined,
+      onDrawEnd: (event) => {
+        const pts = sanitizePoints(event.overlay.points ?? []);
+        inProgressOverlayIdRef.current = null;
+        chart.removeOverlay({ id: event.overlay.id });
+        callbacksRef.current.onDrawingCreated({
+          id: draftId,
+          tool: toolName,
+          points: pts,
+          color: defaultColor,
+          lineWidth: 2,
+          lineStyle: "solid",
+          visible: true,
+          locked: false,
+          magnet: callbacksRef.current.magnet,
+          text: defaultText,
+        });
+      },
+    });
+  }, [activeTool, magnet]);
 
   // Apply display-only live forming candle without mutating historical closed candles
   useEffect(() => {

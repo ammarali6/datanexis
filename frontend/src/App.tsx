@@ -22,6 +22,24 @@ import { DisclaimerFooter } from "./components/DisclaimerFooter";
 import { MockBanner } from "./components/MockBanner";
 import { StatePanel } from "./components/StatePanel";
 import { type AppRoute, TopBar } from "./components/TopBar";
+import {
+  canRedoDrawing,
+  canUndoDrawing,
+  createDrawingHistory,
+  currentDrawings,
+  type DrawingHistoryState,
+  pushDrawingSnapshot,
+  redoDrawingSnapshot,
+  undoDrawingSnapshot,
+} from "./drawings/history";
+import {
+  type ActiveDrawingTool,
+  type DrawingPoint,
+  type DrawingRecord,
+  drawingStorageItemId,
+  validateDrawingsPayload,
+} from "./drawings/types";
+import { DrawingPanel } from "./features/drawings/DrawingPanel";
 import { IndicatorsDialog } from "./features/indicators/IndicatorsDialog";
 import {
   DEFAULT_INDICATOR_SET,
@@ -109,6 +127,20 @@ export default function App() {
   const [indicatorError, setIndicatorError] = useState<unknown>(null);
   const [indicatorLoading, setIndicatorLoading] = useState(false);
 
+  // Drawings per user + symbol + timeframe with bounded undo/redo
+  const [activeDrawingTool, setActiveDrawingTool] =
+    useState<ActiveDrawingTool>("cursor");
+  const [magnetEnabled, setMagnetEnabled] = useState(false);
+  const [drawingHistoriesByScope, setDrawingHistoriesByScope] = useState<
+    Record<string, DrawingHistoryState>
+  >({});
+  const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(
+    null,
+  );
+  const [drawingSaveBusy, setDrawingSaveBusy] = useState(false);
+  const [drawingSaveStatus, setDrawingSaveStatus] = useState("");
+  const [drawingImportError, setDrawingImportError] = useState("");
+
   const [validationLoading, setValidationLoading] = useState(false);
   const [validationError, setValidationError] = useState<unknown>(null);
   const [validation, setValidation] = useState<ModelValidation | null>(null);
@@ -122,6 +154,27 @@ export default function App() {
   const [loginUsername, setLoginUsername] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [accountMessage, setAccountMessage] = useState("");
+
+  const drawingScopeKey = account
+    ? `${account.username}:${drawingStorageItemId(symbol, timeframe)}`
+    : `anon:${drawingStorageItemId(symbol, timeframe)}`;
+  const currentHistory =
+    drawingHistoriesByScope[drawingScopeKey] ?? createDrawingHistory();
+  const activeDrawings = currentDrawings(currentHistory);
+
+  const commitDrawings = useCallback(
+    (next: DrawingRecord[]) => {
+      setDrawingSaveStatus("Unsaved changes");
+      setDrawingHistoriesByScope((prev) => {
+        const base = prev[drawingScopeKey] ?? createDrawingHistory();
+        return {
+          ...prev,
+          [drawingScopeKey]: pushDrawingSnapshot(base, next),
+        };
+      });
+    },
+    [drawingScopeKey],
+  );
 
   const handleScenarioChange = useCallback(
     (next: MockScenarioId) => {
@@ -438,6 +491,68 @@ export default function App() {
     };
   }, [mockEnabled, service, tokens, refreshTick]);
 
+  // Load saved drawings for authenticated user + symbol + timeframe
+  useEffect(() => {
+    setSelectedDrawingId(null);
+    setDrawingSaveStatus("");
+    setDrawingImportError("");
+    if (!account) return;
+
+    let active = true;
+    const itemId = drawingStorageItemId(symbol, timeframe);
+    const scopeKey = `${account.username}:${itemId}`;
+
+    void service
+      .listAccountData<{ drawings?: unknown }>("drawings")
+      .then((res) => {
+        if (!active) return;
+        const found = res.items.find((item) => item.item_id === itemId);
+        if (!found) {
+          setDrawingHistoriesByScope((prev) => ({
+            ...prev,
+            [scopeKey]: createDrawingHistory([]),
+          }));
+          return;
+        }
+        const validated = validateDrawingsPayload(found.data.drawings ?? []);
+        if (validated.ok) {
+          setDrawingHistoriesByScope((prev) => ({
+            ...prev,
+            [scopeKey]: createDrawingHistory(validated.drawings),
+          }));
+          setDrawingSaveStatus(`Loaded ${validated.drawings.length} saved`);
+        } else {
+          setDrawingImportError(`Saved drawing data rejected: ${validated.error}`);
+        }
+      })
+      .catch(() => {
+        // Keep current session state cleanly if list fails.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [account, service, symbol, timeframe]);
+
+  async function handleSaveDrawings() {
+    if (!account) return;
+    setDrawingSaveBusy(true);
+    setDrawingSaveStatus("");
+    const itemId = drawingStorageItemId(symbol, timeframe);
+    try {
+      await service.saveAccountData("drawings", itemId, {
+        drawings: activeDrawings,
+      });
+      setDrawingSaveStatus(`Saved (${activeDrawings.length}) to ${account.username}`);
+    } catch (err: unknown) {
+      setDrawingSaveStatus(
+        err instanceof Error ? `Save failed: ${err.message}` : "Save failed",
+      );
+    } finally {
+      setDrawingSaveBusy(false);
+    }
+  }
+
   async function handleLoginSubmit(event: React.FormEvent) {
     event.preventDefault();
     setAccountMessage("");
@@ -469,6 +584,8 @@ export default function App() {
       await service.logout();
     } finally {
       setAccount(null);
+      setDrawingHistoriesByScope({});
+      setSelectedDrawingId(null);
       if (!mockEnabled) {
         writeStoredTokens(null);
         setTokens(null);
@@ -514,15 +631,40 @@ export default function App() {
 
       <div className="workspace-toolbar" role="toolbar" aria-label="Chart tools">
         <div className="toolbar-group">
-          <button type="button" disabled title="Drawing tools added in Phase 4">
-            Drawings (Phase 4)
-          </button>
           <button
             type="button"
             onClick={() => setIndicatorsDialogOpen(true)}
             aria-haspopup="dialog"
           >
             Indicators ({activeIndicators.length})
+          </button>
+          <button
+            type="button"
+            disabled={!canUndoDrawing(currentHistory)}
+            onClick={() =>
+              setDrawingHistoriesByScope((prev) => ({
+                ...prev,
+                [drawingScopeKey]: undoDrawingSnapshot(
+                  prev[drawingScopeKey] ?? createDrawingHistory(),
+                ),
+              }))
+            }
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            disabled={!canRedoDrawing(currentHistory)}
+            onClick={() =>
+              setDrawingHistoriesByScope((prev) => ({
+                ...prev,
+                [drawingScopeKey]: redoDrawingSnapshot(
+                  prev[drawingScopeKey] ?? createDrawingHistory(),
+                ),
+              }))
+            }
+          >
+            Redo
           </button>
           <button type="button" disabled title="Theme presets added in Phase 5">
             Theme: Midnight
@@ -644,6 +786,83 @@ export default function App() {
                       asOfUtc={candlesAsOfUtc}
                       activeIndicators={activeIndicators}
                       indicatorSeries={indicatorSeries}
+                      activeTool={activeDrawingTool}
+                      magnet={magnetEnabled}
+                      drawings={activeDrawings}
+                      onDrawingCreated={(created) => {
+                        commitDrawings([...activeDrawings, created]);
+                        setSelectedDrawingId(created.id);
+                        setActiveDrawingTool("cursor");
+                      }}
+                      onDrawingMoved={(id, points: DrawingPoint[]) => {
+                        commitDrawings(
+                          activeDrawings.map((item) =>
+                            item.id === id ? { ...item, points } : item,
+                          ),
+                        );
+                      }}
+                      onSelectDrawing={setSelectedDrawingId}
+                    />
+
+                    <DrawingPanel
+                      symbol={symbol}
+                      timeframe={timeframe}
+                      activeTool={activeDrawingTool}
+                      onSelectTool={setActiveDrawingTool}
+                      magnet={magnetEnabled}
+                      onToggleMagnet={() => setMagnetEnabled((v) => !v)}
+                      drawings={activeDrawings}
+                      selectedId={selectedDrawingId}
+                      onSelectDrawing={setSelectedDrawingId}
+                      onUpdateDrawing={(id, patch) => {
+                        commitDrawings(
+                          activeDrawings.map((item) =>
+                            item.id === id ? { ...item, ...patch } : item,
+                          ),
+                        );
+                      }}
+                      onDeleteDrawing={(id) => {
+                        commitDrawings(
+                          activeDrawings.filter((item) => item.id !== id),
+                        );
+                        if (selectedDrawingId === id) {
+                          setSelectedDrawingId(null);
+                        }
+                      }}
+                      onClearUnlocked={() => {
+                        commitDrawings(
+                          activeDrawings.filter((item) => item.locked),
+                        );
+                        setSelectedDrawingId(null);
+                      }}
+                      canUndo={canUndoDrawing(currentHistory)}
+                      canRedo={canRedoDrawing(currentHistory)}
+                      onUndo={() =>
+                        setDrawingHistoriesByScope((prev) => ({
+                          ...prev,
+                          [drawingScopeKey]: undoDrawingSnapshot(
+                            prev[drawingScopeKey] ?? createDrawingHistory(),
+                          ),
+                        }))
+                      }
+                      onRedo={() =>
+                        setDrawingHistoriesByScope((prev) => ({
+                          ...prev,
+                          [drawingScopeKey]: redoDrawingSnapshot(
+                            prev[drawingScopeKey] ?? createDrawingHistory(),
+                          ),
+                        }))
+                      }
+                      signedIn={Boolean(account)}
+                      saveStatus={drawingSaveStatus}
+                      saveBusy={drawingSaveBusy}
+                      onSaveToProfile={() => void handleSaveDrawings()}
+                      onImportDrawings={(imported) => {
+                        commitDrawings(imported);
+                        setSelectedDrawingId(null);
+                      }}
+                      importError={drawingImportError}
+                      onSetImportError={setDrawingImportError}
                     />
                   </>
                 )}
