@@ -41,6 +41,13 @@ import {
 } from "./drawings/types";
 import { DrawingPanel } from "./features/drawings/DrawingPanel";
 import { IndicatorsDialog } from "./features/indicators/IndicatorsDialog";
+import { ThemeDialog } from "./features/themes/ThemeDialog";
+import {
+  DEFAULT_CANDLE_PRESET_ID,
+  DEFAULT_CANVAS_THEME_ID,
+  getCandlePreset,
+  getCanvasTheme,
+} from "./themes/registry";
 import {
   DEFAULT_INDICATOR_SET,
   getIndicatorAdapter,
@@ -140,6 +147,32 @@ export default function App() {
   const [drawingSaveBusy, setDrawingSaveBusy] = useState(false);
   const [drawingSaveStatus, setDrawingSaveStatus] = useState("");
   const [drawingImportError, setDrawingImportError] = useState("");
+
+  // Themes (committed + live preview)
+  const [themeDialogOpen, setThemeDialogOpen] = useState(false);
+  const [canvasThemeId, setCanvasThemeId] = useState(DEFAULT_CANVAS_THEME_ID);
+  const [candlePresetId, setCandlePresetId] = useState(DEFAULT_CANDLE_PRESET_ID);
+  const [previewCanvasThemeId, setPreviewCanvasThemeId] = useState<string | null>(
+    null,
+  );
+  const [previewCandlePresetId, setPreviewCandlePresetId] = useState<string | null>(
+    null,
+  );
+  const activeCanvasTheme = getCanvasTheme(
+    previewCanvasThemeId ?? canvasThemeId,
+  );
+  const activeCandlePreset = getCandlePreset(
+    previewCandlePresetId ?? candlePresetId,
+  );
+
+  // Apply CSS custom properties for active canvas theme
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.colorScheme = activeCanvasTheme.colorScheme;
+    for (const [token, value] of Object.entries(activeCanvasTheme.tokens)) {
+      root.style.setProperty(token, value);
+    }
+  }, [activeCanvasTheme]);
 
   const [validationLoading, setValidationLoading] = useState(false);
   const [validationError, setValidationError] = useState<unknown>(null);
@@ -491,14 +524,36 @@ export default function App() {
     };
   }, [mockEnabled, service, tokens, refreshTick]);
 
-  // Load saved drawings for authenticated user + symbol + timeframe
+  // Load saved preferences (themes) & drawings for authenticated user
   useEffect(() => {
     setSelectedDrawingId(null);
     setDrawingSaveStatus("");
     setDrawingImportError("");
-    if (!account) return;
+    if (!account) {
+      setCanvasThemeId(DEFAULT_CANVAS_THEME_ID);
+      setCandlePresetId(DEFAULT_CANDLE_PRESET_ID);
+      return;
+    }
 
     let active = true;
+    void service
+      .listAccountData<{ canvasTheme?: unknown; candlePreset?: unknown }>(
+        "preferences",
+      )
+      .then((res) => {
+        if (!active) return;
+        const pref = res.items.find((item) => item.item_id === "default");
+        if (typeof pref?.data.canvasTheme === "string") {
+          setCanvasThemeId(getCanvasTheme(pref.data.canvasTheme).id);
+        }
+        if (typeof pref?.data.candlePreset === "string") {
+          setCandlePresetId(getCandlePreset(pref.data.candlePreset).id);
+        }
+      })
+      .catch(() => {
+        // Keep defaults on preference load error.
+      });
+
     const itemId = drawingStorageItemId(symbol, timeframe);
     const scopeKey = `${account.username}:${itemId}`;
 
@@ -666,8 +721,12 @@ export default function App() {
           >
             Redo
           </button>
-          <button type="button" disabled title="Theme presets added in Phase 5">
-            Theme: Midnight
+          <button
+            type="button"
+            onClick={() => setThemeDialogOpen(true)}
+            aria-haspopup="dialog"
+          >
+            Theme: {activeCanvasTheme.name} · {activeCandlePreset.name}
           </button>
 
           <label className="replay-field">
@@ -802,6 +861,8 @@ export default function App() {
                         );
                       }}
                       onSelectDrawing={setSelectedDrawingId}
+                      canvasTheme={activeCanvasTheme}
+                      candlePreset={activeCandlePreset}
                     />
 
                     <DrawingPanel
@@ -1142,6 +1203,38 @@ export default function App() {
             [marketKey]: next,
           }));
         }}
+      />
+
+      <ThemeDialog
+        open={themeDialogOpen}
+        canvasThemeId={canvasThemeId}
+        candlePresetId={candlePresetId}
+        onPreviewChange={(cId, candleId) => {
+          setPreviewCanvasThemeId(cId);
+          setPreviewCandlePresetId(candleId);
+        }}
+        onApply={(cId, candleId) => {
+          setPreviewCanvasThemeId(null);
+          setPreviewCandlePresetId(null);
+          setCanvasThemeId(cId);
+          setCandlePresetId(candleId);
+          if (account) {
+            void service
+              .saveAccountData("preferences", "default", {
+                canvasTheme: cId,
+                candlePreset: candleId,
+              })
+              .catch(() => {
+                // Keep applied theme in UI; Phase 6 surfaces account preference save feedback.
+              });
+          }
+        }}
+        onClose={() => {
+          setPreviewCanvasThemeId(null);
+          setPreviewCandlePresetId(null);
+          setThemeDialogOpen(false);
+        }}
+        signedIn={Boolean(account)}
       />
     </div>
   );

@@ -9,7 +9,12 @@
   --positive: #22c55e;
   --negative: #ef4444;
   --warning: #f59e0b;
-  --focus-ring: rgba(96, 165, 250, 0.55);
+  --focus-ring: rgba(96, 165, 250, 0.75);
+  --toolbar-bg: rgba(18, 25, 38, 0.85);
+  --backdrop-bg: rgba(5, 8, 15, 0.78);
+  --live-pill-bg: rgba(168, 85, 247, 0.2);
+  --live-pill-border: rgba(168, 85, 247, 0.55);
+  --live-pill-text: #e9d5ff;
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   color-scheme: dark;
   font-synthesis: none;
@@ -373,9 +378,9 @@ select {
 .hud-live-pill {
   padding: 0.12rem 0.45rem;
   border-radius: 999px;
-  background: rgba(168, 85, 247, 0.2);
-  border: 1px solid rgba(168, 85, 247, 0.55);
-  color: #e9d5ff;
+  background: var(--live-pill-bg);
+  border: 1px solid var(--live-pill-border);
+  color: var(--live-pill-text);
   font-size: 0.72rem;
   font-weight: 700;
 }
@@ -429,7 +434,7 @@ select {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(5, 8, 15, 0.75);
+  background: var(--backdrop-bg);
   display: grid;
   place-items: center;
   padding: 1rem;
@@ -699,6 +704,54 @@ select {
   display: inline-block;
 }
 
+.theme-grid {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.theme-option-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+  padding: 0.6rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.theme-option-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.theme-swatch-preview {
+  width: 36px;
+  height: 32px;
+  border-radius: 7px;
+  border: 2px solid;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+
+.theme-accessibility-card {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.theme-preview-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .workspace-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -706,7 +759,7 @@ select {
   justify-content: space-between;
   gap: 0.6rem;
   padding: 0.55rem 1.25rem;
-  background: rgba(18, 25, 38, 0.72);
+  background: var(--toolbar-bg);
   border-bottom: 1px solid var(--border);
 }
 

@@ -24,6 +24,11 @@ import type {
 } from "../drawings/types";
 import { getIndicatorAdapter } from "../indicators/registry";
 import type { ActiveIndicatorConfig } from "../indicators/types";
+import {
+  type CandlePresetDescriptor,
+  type CanvasThemeDescriptor,
+  resolveCandleColors,
+} from "../themes/types";
 import type { LiveCandleUpdate } from "./binanceLive";
 
 let customPrimitivesRegistered = false;
@@ -239,6 +244,8 @@ type KlineChartCanvasProps = {
   onDrawingCreated: (drawing: DrawingRecord) => void;
   onDrawingMoved: (id: string, points: DrawingPoint[]) => void;
   onSelectDrawing: (id: string | null) => void;
+  canvasTheme: CanvasThemeDescriptor;
+  candlePreset: CandlePresetDescriptor;
 };
 
 function fmtPrice(value: number): string {
@@ -313,6 +320,8 @@ export function KlineChartCanvas({
   onDrawingCreated,
   onDrawingMoved,
   onSelectDrawing,
+  canvasTheme,
+  candlePreset,
 }: KlineChartCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
@@ -371,66 +380,6 @@ export function KlineChartCanvas({
     chartRef.current = chart;
 
     chart.setTimezone("UTC");
-    chart.setStyles({
-      grid: {
-        show: true,
-        horizontal: {
-          show: true,
-          color: "rgba(148, 163, 184, 0.12)",
-          size: 1,
-          style: "dashed",
-        },
-        vertical: {
-          show: true,
-          color: "rgba(148, 163, 184, 0.08)",
-          size: 1,
-          style: "dashed",
-        },
-      },
-      candle: {
-        type: "candle_solid",
-        bar: {
-          upColor: "#22c55e",
-          downColor: "#ef4444",
-          noChangeColor: "#94a3b8",
-          upBorderColor: "#22c55e",
-          downBorderColor: "#ef4444",
-          noChangeBorderColor: "#94a3b8",
-          upWickColor: "#22c55e",
-          downWickColor: "#ef4444",
-          noChangeWickColor: "#94a3b8",
-        },
-        tooltip: {
-          showRule: "none",
-        },
-      },
-      xAxis: {
-        show: true,
-        axisLine: { color: "#263348" },
-        tickLine: { color: "#263348" },
-        tickText: { color: "#9aa9bf" },
-      },
-      yAxis: {
-        show: true,
-        axisLine: { color: "#263348" },
-        tickLine: { color: "#263348" },
-        tickText: { color: "#9aa9bf" },
-      },
-      crosshair: {
-        show: true,
-        horizontal: {
-          line: { color: "#64748b", style: "dashed" },
-          text: { backgroundColor: "#1e293b", color: "#f8fafc" },
-        },
-        vertical: {
-          line: { color: "#64748b", style: "dashed" },
-          text: { backgroundColor: "#1e293b", color: "#f8fafc" },
-        },
-      },
-      separator: {
-        color: "#263348",
-      },
-    });
 
     chart.setDataLoader({
       getBars: ({ type, callback }) => {
@@ -500,6 +449,79 @@ export function KlineChartCanvas({
       dispose(el);
     };
   }, []);
+
+  // Apply active canvas theme & candle preset styles dynamically
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const colors = resolveCandleColors(candlePreset, canvasTheme.colorScheme);
+    chart.setStyles({
+      grid: {
+        show: true,
+        horizontal: {
+          show: true,
+          color: canvasTheme.chart.gridHorizontal,
+          size: 1,
+          style: "dashed",
+        },
+        vertical: {
+          show: true,
+          color: canvasTheme.chart.gridVertical,
+          size: 1,
+          style: "dashed",
+        },
+      },
+      candle: {
+        type: candlePreset.candleType,
+        bar: {
+          upColor: colors.upColor,
+          downColor: colors.downColor,
+          noChangeColor: canvasTheme.chart.noChangeColor,
+          upBorderColor: colors.upBorderColor,
+          downBorderColor: colors.downBorderColor,
+          noChangeBorderColor: canvasTheme.chart.noChangeColor,
+          upWickColor: colors.upWickColor,
+          downWickColor: colors.downWickColor,
+          noChangeWickColor: canvasTheme.chart.noChangeColor,
+        },
+        tooltip: {
+          showRule: "none",
+        },
+      },
+      xAxis: {
+        show: true,
+        axisLine: { color: canvasTheme.chart.axisLine },
+        tickLine: { color: canvasTheme.chart.axisLine },
+        tickText: { color: canvasTheme.chart.tickText },
+      },
+      yAxis: {
+        show: true,
+        axisLine: { color: canvasTheme.chart.axisLine },
+        tickLine: { color: canvasTheme.chart.axisLine },
+        tickText: { color: canvasTheme.chart.tickText },
+      },
+      crosshair: {
+        show: true,
+        horizontal: {
+          line: { color: canvasTheme.chart.crosshairLine, style: "dashed" },
+          text: {
+            backgroundColor: canvasTheme.chart.crosshairTextBg,
+            color: canvasTheme.chart.crosshairTextColor,
+          },
+        },
+        vertical: {
+          line: { color: canvasTheme.chart.crosshairLine, style: "dashed" },
+          text: {
+            backgroundColor: canvasTheme.chart.crosshairTextBg,
+            color: canvasTheme.chart.crosshairTextColor,
+          },
+        },
+      },
+      separator: {
+        color: canvasTheme.chart.separator,
+      },
+    });
+  }, [canvasTheme, candlePreset]);
 
   // Reload closed historical bars when symbol, timeframe, or candles change
   useEffect(() => {
@@ -835,10 +857,9 @@ export function KlineChartCanvas({
       />
 
       <p className="chart-boundary-note">
-        Closed historical bars come from the DATANEXIS backend (`GET /candles`,
-        as-of {asOfUtc} UTC). Optional Binance Spot live updates are
-        display-only and never alter historical candles, indicators, zones,
-        analogs, or model predictions.
+        {candlePreset.directionCue} · Closed historical bars come from the
+        DATANEXIS backend (`GET /candles`, as-of {asOfUtc} UTC). Optional
+        Binance Spot live updates are display-only.
       </p>
     </div>
   );
