@@ -861,6 +861,19 @@ select {
   font-size: 0.84rem;
 }
 
+.model-lab-layout {
+  display: grid;
+  gap: 1rem;
+}
+
+.driver-pos {
+  color: var(--positive);
+}
+
+.driver-neg {
+  color: var(--negative);
+}
+
 .workspace-toolbar {
   display: flex;
   flex-wrap: wrap;

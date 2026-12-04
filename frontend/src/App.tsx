@@ -7,6 +7,7 @@ import type {
   Candle,
   EvidenceResponse,
   ExplanationResponse,
+  IndicatorExplanationResponse,
   IndicatorSeriesResponse,
   ModelPrediction,
   ModelValidation,
@@ -45,7 +46,9 @@ import { AccountPanel } from "./features/account/AccountPanel";
 import { AnalogsPanel } from "./features/evidence/AnalogsPanel";
 import { StructureQualityPanel } from "./features/evidence/StructureQualityPanel";
 import { ZonesPanel } from "./features/evidence/ZonesPanel";
+import { ExplainPanel } from "./features/explain/ExplainPanel";
 import { IndicatorsDialog } from "./features/indicators/IndicatorsDialog";
+import { ModelLabPanel } from "./features/model-lab/ModelLabPanel";
 import { ThemeDialog } from "./features/themes/ThemeDialog";
 import {
   DEFAULT_CANDLE_PRESET_ID,
@@ -63,16 +66,6 @@ import { MockDataService } from "./mocks/mockClient";
 
 const DEFAULT_SYMBOLS = ["BTC/USDT", "ETH/USDT"];
 const DEFAULT_TIMEFRAMES: Timeframe[] = ["5m", "15m", "1h", "4h", "1d"];
-
-function fmtNumber(value: number | null | undefined, digits = 2): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) {
-    return "—";
-  }
-  return value.toLocaleString("en-US", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
-}
 
 export default function App() {
   const mockEnabled = isMockModeEnabled();
@@ -188,9 +181,17 @@ export default function App() {
   const [validationLoading, setValidationLoading] = useState(false);
   const [validationError, setValidationError] = useState<unknown>(null);
   const [validation, setValidation] = useState<ModelValidation | null>(null);
+  const [modelFamily, setModelFamily] = useState("gru_ensemble");
   const [predictionLoading, setPredictionLoading] = useState(false);
   const [predictionError, setPredictionError] = useState<unknown>(null);
   const [prediction, setPrediction] = useState<ModelPrediction | null>(null);
+
+  const [indicatorExplain, setIndicatorExplain] =
+    useState<IndicatorExplanationResponse | null>(null);
+  const [indicatorExplainLoading, setIndicatorExplainLoading] = useState(false);
+  const [indicatorExplainError, setIndicatorExplainError] =
+    useState<unknown>(null);
+  const explainRef = useRef<HTMLElement | null>(null);
 
   const [account, setAccount] = useState<UserResponse | null>(null);
   const [accountLoading, setAccountLoading] = useState(false);
@@ -320,6 +321,8 @@ export default function App() {
     setEvidenceError(null);
     setAnalogsDetail(null);
     setAnalogsError(null);
+    setIndicatorExplain(null);
+    setIndicatorExplainError(null);
 
     void service
       .getEvidence({ symbol, timeframe, t: replayUtc })
@@ -369,6 +372,31 @@ export default function App() {
       });
   }, [service, symbol, timeframe, replayUtc]);
 
+  const handleExplainIndicators = useCallback(() => {
+    setIndicatorExplainLoading(true);
+    setIndicatorExplainError(null);
+    void service
+      .postExplainIndicators({
+        symbol,
+        timeframe,
+        as_of: replayUtc ?? evidence?.as_of,
+        indicators: activeIndicators.map((i) => ({
+          id: i.id,
+          instance_id: i.instance_id,
+          params: i.params,
+        })),
+      })
+      .then((res) => {
+        setIndicatorExplain(res);
+      })
+      .catch((err: unknown) => {
+        setIndicatorExplain(null);
+        setIndicatorExplainError(err);
+      })
+      .finally(() => {
+        setIndicatorExplainLoading(false);
+      });
+  }, [service, symbol, timeframe, replayUtc, evidence?.as_of, activeIndicators]);
   function stepReplayByHours(deltaHours: number) {
     const baseMs = replayUtc
       ? Date.parse(replayUtc)
@@ -512,7 +540,7 @@ export default function App() {
       .getModelPredict({
         symbol,
         timeframe,
-        family: "gru_ensemble",
+        family: modelFamily,
         t: replayUtc,
       })
       .then((res) => {
@@ -531,7 +559,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [route, service, symbol, timeframe, replayUtc, refreshTick]);
+  }, [route, service, symbol, timeframe, modelFamily, replayUtc, refreshTick]);
 
   // Account check
   useEffect(() => {
@@ -779,6 +807,17 @@ export default function App() {
             aria-haspopup="dialog"
           >
             Theme: {activeCanvasTheme.name} · {activeCandlePreset.name}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRoute("dashboard");
+              window.setTimeout(() => {
+                explainRef.current?.scrollIntoView({ behavior: "smooth" });
+              }, 50);
+            }}
+          >
+            Explain
           </button>
 
           <label className="replay-field">
@@ -1084,123 +1123,46 @@ export default function App() {
                 )}
               </section>
 
-              <section className="panel">
+              <section
+                ref={explainRef}
+                className="panel"
+                aria-label="Backend Explanation"
+              >
                 <div className="panel-header">
                   <h3>Backend Explanation</h3>
                   <span className="panel-meta">
                     {explanation?.used_fallback ? "Fallback" : "Template"}
                   </span>
                 </div>
-                {explanation ? (
-                  <ul className="list-plain">
-                    {explanation.sections.map((section) => (
-                      <li key={section.title}>
-                        <div>
-                          <strong>{section.title}</strong>
-                          <div className="panel-meta">{section.text}</div>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="panel-meta">
-                    {evidenceLoading
-                      ? "Waiting for backend explanation..."
-                      : "Explanation unavailable for this market selection."}
-                  </p>
-                )}
+                <ExplainPanel
+                  explanation={explanation}
+                  loading={evidenceLoading}
+                  indicatorExplain={indicatorExplain}
+                  indicatorExplainLoading={indicatorExplainLoading}
+                  indicatorExplainError={indicatorExplainError}
+                  onExplainIndicators={handleExplainIndicators}
+                  hasActiveIndicators={activeIndicators.length > 0}
+                />
               </section>
             </aside>
           </div>
         )}
 
         {route === "model-lab" && (
-          <div className="two-col-grid">
-            <section className="panel" aria-label="Model validation">
-              <div className="panel-header">
-                <h2>Model Validation ({symbol})</h2>
-                <span className="panel-meta">Validation split only</span>
-              </div>
-              {validationLoading && (
-                <StatePanel
-                  variant="loading"
-                  title="Loading validation metrics"
-                  message="Fetching validation-only model evaluation report..."
-                />
-              )}
-              {!validationLoading && validationError !== null && (
-                <StatePanel
-                  variant="error"
-                  title="Validation report unavailable"
-                  error={validationError}
-                  onRetry={() => setRefreshTick((n) => n + 1)}
-                />
-              )}
-              {!validationLoading && !validationError && validation && (
-                <div className="metric-grid">
-                  {Object.entries(validation.models).map(([family, entry]) => (
-                    <div className="metric-card" key={family}>
-                      <span>{family}</span>
-                      <strong>
-                        ROC AUC:{" "}
-                        {fmtNumber(
-                          entry.metrics.roc_auc as number | undefined,
-                          3,
-                        )}
-                      </strong>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="panel" aria-label="Model prediction">
-              <div className="panel-header">
-                <h2>
-                  Model Prediction ({symbol} · {timeframe})
-                </h2>
-                <span className="panel-meta">Primary 1h timeframe only</span>
-              </div>
-              {predictionLoading && (
-                <StatePanel
-                  variant="loading"
-                  title="Loading model prediction"
-                  message="Requesting causal 1h prediction from backend registry..."
-                />
-              )}
-              {!predictionLoading && predictionError !== null && (
-                <StatePanel
-                  variant="error"
-                  title="Prediction unavailable"
-                  error={predictionError}
-                  actionLabel={timeframe !== "1h" ? "Switch to 1h" : undefined}
-                  onAction={
-                    timeframe !== "1h" ? () => setTimeframe("1h") : undefined
-                  }
-                />
-              )}
-              {!predictionLoading && !predictionError && prediction && (
-                <div className="metric-grid">
-                  <div className="metric-card">
-                    <span>
-                      Probability Up ({prediction.label_horizon_candles}h)
-                    </span>
-                    <strong>
-                      {(prediction.probability_up * 100).toFixed(1)}%
-                    </strong>
-                  </div>
-                  <div className="metric-card">
-                    <span>Model Version</span>
-                    <strong>{prediction.model_version}</strong>
-                  </div>
-                  <div className="metric-card">
-                    <span>Note</span>
-                    <strong>{prediction.calibration_note}</strong>
-                  </div>
-                </div>
-              )}
-            </section>
-          </div>
+          <ModelLabPanel
+            symbol={symbol}
+            timeframe={timeframe}
+            modelFamily={modelFamily}
+            onChangeModelFamily={setModelFamily}
+            onSwitchTo1h={() => setTimeframe("1h")}
+            validation={validation}
+            validationLoading={validationLoading}
+            validationError={validationError}
+            prediction={prediction}
+            predictionLoading={predictionLoading}
+            predictionError={predictionError}
+            onRetry={() => setRefreshTick((n) => n + 1)}
+          />
         )}
 
         {route === "account" && (
