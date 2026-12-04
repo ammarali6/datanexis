@@ -1,4 +1,5 @@
 import type { Timeframe, UserResponse } from "../api/types";
+import type { LiveFeedState } from "../chart/binanceLive";
 
 export type AppRoute = "dashboard" | "model-lab" | "account";
 
@@ -11,10 +12,33 @@ type TopBarProps = {
   timeframe: Timeframe;
   onChangeSymbol: (symbol: string) => void;
   onChangeTimeframe: (tf: Timeframe) => void;
+  liveEnabled: boolean;
+  onToggleLive: (enabled: boolean) => void;
+  liveState: LiveFeedState;
+  liveDetail: string;
+  onReconnectLive: () => void;
+  isReplay: boolean;
   account: UserResponse | null;
   apiHealthy: boolean | null;
   isMock: boolean;
 };
+
+function liveBadgeText(state: LiveFeedState): string {
+  switch (state) {
+    case "connecting":
+      return "LIVE: CONNECTING";
+    case "live":
+      return "LIVE: STREAMING";
+    case "reconnecting":
+      return "LIVE: RECONNECTING";
+    case "offline":
+      return "LIVE: OFFLINE";
+    case "paused-replay":
+      return "LIVE: PAUSED (REPLAY)";
+    default:
+      return "LIVE: OFF";
+  }
+}
 
 export function TopBar({
   route,
@@ -25,6 +49,12 @@ export function TopBar({
   timeframe,
   onChangeSymbol,
   onChangeTimeframe,
+  liveEnabled,
+  onToggleLive,
+  liveState,
+  liveDetail,
+  onReconnectLive,
+  isReplay,
   account,
   apiHealthy,
   isMock,
@@ -125,6 +155,42 @@ export function TopBar({
               {tf}
             </button>
           ))}
+        </div>
+
+        <div className="live-control-group">
+          <label
+            className={`live-toggle ${isReplay ? "is-disabled" : ""}`}
+            title={
+              isReplay
+                ? "Live updates are paused during historical replay"
+                : "Optional Binance Spot display-only WebSocket stream"
+            }
+          >
+            <input
+              type="checkbox"
+              checked={liveEnabled}
+              disabled={isReplay}
+              onChange={(event) => onToggleLive(event.target.checked)}
+            />
+            <span>Binance Live</span>
+          </label>
+          <span
+            className={`status-chip live-state-${liveState}`}
+            title={liveDetail || liveBadgeText(liveState)}
+            data-testid="live-feed-status"
+          >
+            <span className="status-dot" aria-hidden="true" />
+            {liveBadgeText(liveState)}
+          </span>
+          {liveState === "offline" && !isReplay && (
+            <button
+              type="button"
+              className="mini-btn"
+              onClick={onReconnectLive}
+            >
+              Reconnect
+            </button>
+          )}
         </div>
 
         <span

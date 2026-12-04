@@ -277,6 +277,131 @@ select {
   background: var(--canvas);
 }
 
+.live-control-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.live-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--text);
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--canvas);
+  cursor: pointer;
+}
+
+.live-toggle input {
+  accent-color: var(--accent);
+}
+
+.live-toggle.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.live-state-live .status-dot {
+  background: var(--positive);
+}
+
+.live-state-connecting .status-dot,
+.live-state-reconnecting .status-dot {
+  background: var(--warning);
+}
+
+.live-state-offline .status-dot {
+  background: var(--negative);
+}
+
+.live-state-paused-replay {
+  border-color: rgba(168, 85, 247, 0.55);
+  color: #e9d5ff;
+}
+
+.replay-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.mini-btn {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.78rem;
+  border-radius: 6px;
+}
+
+.chart-stage {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.chart-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-hud-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--muted);
+}
+
+.hud-symbol {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.hud-live-pill {
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.2);
+  border: 1px solid rgba(168, 85, 247, 0.55);
+  color: #e9d5ff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.chart-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.kline-canvas {
+  width: 100%;
+  height: 500px;
+  min-height: 360px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--canvas);
+  overflow: hidden;
+}
+
+.chart-boundary-note {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
 .workspace-toolbar {
   display: flex;
   flex-wrap: wrap;

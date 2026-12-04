@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { readStoredTokens, writeStoredTokens } from "./api/client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readStoredTokens, toUtcIso, writeStoredTokens } from "./api/client";
 import { createDataService } from "./api/service";
 import type {
   AuthTokens,
@@ -10,9 +10,13 @@ import type {
   ModelValidation,
   Timeframe,
   UserResponse,
-  ZonesResponse,
-  AnalogsResponse,
 } from "./api/types";
+import {
+  BinanceLiveClient,
+  type LiveCandleUpdate,
+  type LiveFeedState,
+} from "./chart/binanceLive";
+import { KlineChartCanvas } from "./chart/KlineChartCanvas";
 import { DisclaimerFooter } from "./components/DisclaimerFooter";
 import { MockBanner } from "./components/MockBanner";
 import { StatePanel } from "./components/StatePanel";
@@ -22,15 +26,6 @@ import { MockDataService } from "./mocks/mockClient";
 
 const DEFAULT_SYMBOLS = ["BTC/USDT", "ETH/USDT"];
 const DEFAULT_TIMEFRAMES: Timeframe[] = ["5m", "15m", "1h", "4h", "1d"];
-
-type MarketBundle = {
-  candles: Candle[];
-  asOfUtc: string;
-  evidence: EvidenceResponse;
-  zones: ZonesResponse;
-  analogs: AnalogsResponse;
-  explanation: ExplanationResponse;
-};
 
 function fmtNumber(value: number | null | undefined, digits = 2): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
@@ -66,12 +61,33 @@ export default function App() {
     useState<Timeframe[]>(DEFAULT_TIMEFRAMES);
   const [symbol, setSymbol] = useState<string>("BTC/USDT");
   const [timeframe, setTimeframe] = useState<Timeframe>("1h");
+  const [replayLocalInput, setReplayLocalInput] = useState("");
+  const replayUtc = toUtcIso(replayLocalInput);
+  const isReplay = Boolean(replayUtc);
+
   const [apiHealthy, setApiHealthy] = useState<boolean | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
-  const [marketLoading, setMarketLoading] = useState(true);
-  const [marketError, setMarketError] = useState<unknown>(null);
-  const [market, setMarket] = useState<MarketBundle | null>(null);
+  // Separate fast candle state from heavier evidence/explain state
+  const [candlesLoading, setCandlesLoading] = useState(true);
+  const [candlesError, setCandlesError] = useState<unknown>(null);
+  const [candles, setCandles] = useState<Candle[]>([]);
+  const [candlesAsOfUtc, setCandlesAsOfUtc] = useState<string>("—");
+
+  const [evidenceLoading, setEvidenceLoading] = useState(true);
+  const [evidenceError, setEvidenceError] = useState<unknown>(null);
+  const [evidence, setEvidence] = useState<EvidenceResponse | null>(null);
+  const [explanation, setExplanation] = useState<ExplanationResponse | null>(
+    null,
+  );
+
+  // Optional Binance display-only live WebSocket feed
+  const [liveEnabled, setLiveEnabled] = useState(false);
+  const [liveState, setLiveState] = useState<LiveFeedState>("off");
+  const [liveDetail, setLiveDetail] = useState("");
+  const [liveBar, setLiveBar] = useState<LiveCandleUpdate | null>(null);
+  const [liveReconnectSeq, setLiveReconnectSeq] = useState(0);
+  const liveClientRef = useRef<BinanceLiveClient | null>(null);
 
   const [validationLoading, setValidationLoading] = useState(false);
   const [validationError, setValidationError] = useState<unknown>(null);
@@ -135,7 +151,7 @@ export default function App() {
         if (res.timeframes.length > 0) setTimeframes(res.timeframes);
       })
       .catch(() => {
-        // Keep configured defaults if symbols call fails; primary market panel handles errors explicitly.
+        // Retain configured defaults on startup failure; main panel surfaces errors explicitly.
       });
 
     return () => {
@@ -143,43 +159,121 @@ export default function App() {
     };
   }, [service, refreshTick]);
 
-  // Dashboard market & evidence fetch
+  // 1) Fast closed-candle history load
   useEffect(() => {
     let active = true;
-    setMarketLoading(true);
-    setMarketError(null);
+    setCandlesLoading(true);
+    setCandlesError(null);
+    setLiveBar(null);
 
-    void Promise.all([
-      service.getCandles({ symbol, timeframe, limit: 160 }),
-      service.getEvidence({ symbol, timeframe }),
-      service.getZones({ symbol, timeframe }),
-      service.getAnalogs({ symbol, timeframe }),
-      service.getExplain({ symbol, timeframe }),
-    ])
-      .then(([candlesRes, evidence, zones, analogs, explanation]) => {
+    void service
+      .getCandles({
+        symbol,
+        timeframe,
+        limit: 500,
+        end: replayUtc,
+      })
+      .then((res) => {
         if (!active) return;
-        setMarket({
-          candles: candlesRes.rows,
-          asOfUtc: candlesRes.as_of,
-          evidence,
-          zones,
-          analogs,
-          explanation,
-        });
+        setCandles(res.rows);
+        setCandlesAsOfUtc(res.as_of);
       })
       .catch((err: unknown) => {
         if (!active) return;
-        setMarket(null);
-        setMarketError(err);
+        setCandles([]);
+        setCandlesAsOfUtc("—");
+        setCandlesError(err);
       })
       .finally(() => {
-        if (active) setMarketLoading(false);
+        if (active) setCandlesLoading(false);
       });
 
     return () => {
       active = false;
     };
-  }, [service, symbol, timeframe, refreshTick]);
+  }, [service, symbol, timeframe, replayUtc, refreshTick]);
+
+  // 2) Sequential/independent evidence + explanation load (Evidence includes zones + analogs summary)
+  useEffect(() => {
+    let active = true;
+    setEvidenceLoading(true);
+    setEvidenceError(null);
+
+    void service
+      .getEvidence({ symbol, timeframe, t: replayUtc })
+      .then(async (ev) => {
+        if (!active) return;
+        setEvidence(ev);
+        try {
+          const ex = await service.getExplain({
+            symbol,
+            timeframe,
+            t: replayUtc,
+          });
+          if (active) setExplanation(ex);
+        } catch {
+          if (active) setExplanation(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setEvidence(null);
+        setExplanation(null);
+        setEvidenceError(err);
+      })
+      .finally(() => {
+        if (active) setEvidenceLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [service, symbol, timeframe, replayUtc, refreshTick]);
+
+  // 3) Optional Binance Spot WebSocket (display-only; stopped during replay or missing history)
+  useEffect(() => {
+    if (!liveClientRef.current) {
+      liveClientRef.current = new BinanceLiveClient({
+        onStateChange: (state, _attempt, detail) => {
+          setLiveState(state);
+          setLiveDetail(detail ?? "");
+        },
+        onCandle: (bar) => {
+          setLiveBar(bar);
+        },
+      });
+    }
+    const client = liveClientRef.current;
+
+    if (isReplay) {
+      setLiveBar(null);
+      client.disconnect(
+        "paused-replay",
+        "Live feed paused while historical UTC replay is active.",
+      );
+      return;
+    }
+
+    if (!liveEnabled || candlesError !== null || candles.length === 0) {
+      setLiveBar(null);
+      client.disconnect("off", "Live feed off.");
+      return;
+    }
+
+    client.connect(symbol, timeframe);
+
+    return () => {
+      client.disconnect("off", "Live feed disconnected.");
+    };
+  }, [
+    liveEnabled,
+    isReplay,
+    symbol,
+    timeframe,
+    candlesError,
+    candles.length,
+    liveReconnectSeq,
+  ]);
 
   // Model Lab fetch
   useEffect(() => {
@@ -206,7 +300,12 @@ export default function App() {
     setPredictionLoading(true);
     setPredictionError(null);
     void service
-      .getModelPredict({ symbol, timeframe, family: "gru_ensemble" })
+      .getModelPredict({
+        symbol,
+        timeframe,
+        family: "gru_ensemble",
+        t: replayUtc,
+      })
       .then((res) => {
         if (active) setPrediction(res);
       })
@@ -223,7 +322,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [route, service, symbol, timeframe, refreshTick]);
+  }, [route, service, symbol, timeframe, replayUtc, refreshTick]);
 
   // Account check
   useEffect(() => {
@@ -260,11 +359,6 @@ export default function App() {
       active = false;
     };
   }, [mockEnabled, service, tokens, refreshTick]);
-
-  const latestCandle = useMemo(() => {
-    if (!market?.candles.length) return null;
-    return market.candles[market.candles.length - 1];
-  }, [market]);
 
   async function handleLoginSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -305,6 +399,8 @@ export default function App() {
     }
   }
 
+  const liveActive = liveEnabled && !isReplay && candlesError === null;
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-workspace">
@@ -327,6 +423,12 @@ export default function App() {
         timeframe={timeframe}
         onChangeSymbol={setSymbol}
         onChangeTimeframe={setTimeframe}
+        liveEnabled={liveEnabled}
+        onToggleLive={setLiveEnabled}
+        liveState={liveState}
+        liveDetail={liveDetail}
+        onReconnectLive={() => setLiveReconnectSeq((n) => n + 1)}
+        isReplay={isReplay}
         account={account}
         apiHealthy={apiHealthy}
         isMock={mockEnabled}
@@ -343,12 +445,30 @@ export default function App() {
           <button type="button" disabled title="Theme presets added in Phase 5">
             Theme: Midnight
           </button>
-          <button type="button" disabled title="UTC Replay added in Phase 7">
-            Replay UTC (Phase 7)
-          </button>
+
+          <label className="replay-field">
+            <span>Replay (local time &rarr; UTC)</span>
+            <input
+              type="datetime-local"
+              aria-label="Replay local cutoff time"
+              value={replayLocalInput}
+              onChange={(event) => setReplayLocalInput(event.target.value)}
+            />
+          </label>
+          {isReplay && (
+            <button
+              type="button"
+              className="mini-btn"
+              onClick={() => setReplayLocalInput("")}
+            >
+              Return to latest
+            </button>
+          )}
         </div>
         <span className="toolbar-note">
-          Closed backend history · Live Binance Spot overlay is display-only
+          {isReplay
+            ? `Replay UTC cutoff: ${replayUtc}`
+            : "Latest closed backend bars"}
         </span>
       </div>
 
@@ -358,26 +478,27 @@ export default function App() {
             <section className="panel" aria-label="Chart workspace">
               <div className="panel-header">
                 <h2>
-                  {symbol} · {timeframe} Chart Workspace
+                  {symbol} · {timeframe} Price Chart
                 </h2>
                 <span className="panel-meta">
-                  As-of (UTC): {market?.asOfUtc ?? "—"}
+                  Closed As-of (UTC): {candlesAsOfUtc} ·{" "}
+                  {candles.length > 0 ? `${candles.length} bars` : "0 bars"}
                 </span>
               </div>
 
-              {marketLoading && (
+              {candlesLoading && (
                 <StatePanel
                   variant="loading"
                   title="Loading closed historical candles"
-                  message={`Fetching ${symbol} ${timeframe} closed bars and evidence from ${mockEnabled ? "development mock fixtures" : "FastAPI backend"}...`}
+                  message={`Fetching ${symbol} ${timeframe} closed bars from ${mockEnabled ? "development mock fixtures" : "FastAPI backend"}...`}
                 />
               )}
 
-              {!marketLoading && marketError !== null && (
+              {!candlesLoading && candlesError !== null && (
                 <StatePanel
                   variant="error"
                   title={`Unable to load ${symbol} (${timeframe})`}
-                  error={marketError}
+                  error={candlesError}
                   onRetry={() => setRefreshTick((n) => n + 1)}
                   actionLabel={timeframe === "5m" ? "Switch to 1h" : undefined}
                   onAction={
@@ -386,10 +507,9 @@ export default function App() {
                 />
               )}
 
-              {!marketLoading &&
-                marketError === null &&
-                market &&
-                market.candles.length === 0 && (
+              {!candlesLoading &&
+                candlesError === null &&
+                candles.length === 0 && (
                   <StatePanel
                     variant="empty"
                     title="No closed candles available"
@@ -397,45 +517,17 @@ export default function App() {
                   />
                 )}
 
-              {!marketLoading &&
-                marketError === null &&
-                market &&
-                market.candles.length > 0 && (
-                  <div className="chart-placeholder">
-                    <div className="chart-summary-box">
-                      <h3>
-                        Phase 1 Shell Ready · {market.candles.length} Closed Bars
-                        Loaded
-                      </h3>
-                      <p className="panel-meta">
-                        Interactive KLineCharts canvas and optional Binance Spot
-                        live feed will render here in Phase 2.
-                      </p>
-                      {latestCandle && (
-                        <div className="metric-grid">
-                          <div className="metric-card">
-                            <span>Latest Open (UTC)</span>
-                            <strong>{latestCandle.timestamp}</strong>
-                          </div>
-                          <div className="metric-card">
-                            <span>Close</span>
-                            <strong>{fmtNumber(latestCandle.close)}</strong>
-                          </div>
-                          <div className="metric-card">
-                            <span>High / Low</span>
-                            <strong>
-                              {fmtNumber(latestCandle.high)} /{" "}
-                              {fmtNumber(latestCandle.low)}
-                            </strong>
-                          </div>
-                          <div className="metric-card">
-                            <span>Volume</span>
-                            <strong>{fmtNumber(latestCandle.volume)}</strong>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+              {!candlesLoading &&
+                candlesError === null &&
+                candles.length > 0 && (
+                  <KlineChartCanvas
+                    symbol={symbol}
+                    timeframe={timeframe}
+                    candles={candles}
+                    liveBar={liveBar}
+                    liveActive={liveActive}
+                    asOfUtc={candlesAsOfUtc}
+                  />
                 )}
             </section>
 
@@ -444,38 +536,48 @@ export default function App() {
                 <div className="panel-header">
                   <h3>Market Evidence</h3>
                   <span className="panel-meta">
-                    {market?.evidence.dataset_version ?? "—"}
+                    {evidence?.dataset_version ?? "—"}
                   </span>
                 </div>
-                {market ? (
+                {evidenceLoading && (
+                  <StatePanel
+                    variant="loading"
+                    title="Computing historical evidence"
+                    message="Loading structure, zones, and historical analogs..."
+                  />
+                )}
+                {!evidenceLoading && evidenceError !== null && (
+                  <StatePanel
+                    variant="error"
+                    title="Evidence unavailable"
+                    error={evidenceError}
+                  />
+                )}
+                {!evidenceLoading && evidenceError === null && evidence && (
                   <div className="metric-grid">
                     <div className="metric-card">
                       <span>Trend State</span>
-                      <strong>{market.evidence.structure.trend_state}</strong>
+                      <strong>{evidence.structure.trend_state}</strong>
                     </div>
                     <div className="metric-card">
                       <span>Zones Detected</span>
-                      <strong>{market.zones.zones.length}</strong>
+                      <strong>{evidence.zones.length}</strong>
                     </div>
                     <div className="metric-card">
                       <span>Analogs (n)</span>
-                      <strong>{market.analogs.summary.n}</strong>
+                      <strong>{evidence.analogs.n}</strong>
                     </div>
                     <div className="metric-card">
                       <span>Data Quality</span>
                       <strong>
-                        {market.evidence.data_quality.is_warmup
+                        {evidence.data_quality.is_warmup
                           ? "Warmup"
-                          : market.evidence.data_quality.gap_in_lookback
+                          : evidence.data_quality.gap_in_lookback
                             ? "Gap detected"
                             : "Verified"}
                       </strong>
                     </div>
                   </div>
-                ) : (
-                  <p className="panel-meta">
-                    Evidence loads alongside closed market candles.
-                  </p>
                 )}
               </section>
 
@@ -483,12 +585,12 @@ export default function App() {
                 <div className="panel-header">
                   <h3>Backend Explanation</h3>
                   <span className="panel-meta">
-                    {market?.explanation.used_fallback ? "Fallback" : "Template"}
+                    {explanation?.used_fallback ? "Fallback" : "Template"}
                   </span>
                 </div>
-                {market ? (
+                {explanation ? (
                   <ul className="list-plain">
-                    {market.explanation.sections.map((section) => (
+                    {explanation.sections.map((section) => (
                       <li key={section.title}>
                         <div>
                           <strong>{section.title}</strong>
@@ -499,7 +601,9 @@ export default function App() {
                   </ul>
                 ) : (
                   <p className="panel-meta">
-                    Waiting for backend explanation response.
+                    {evidenceLoading
+                      ? "Waiting for backend explanation..."
+                      : "Explanation unavailable for this market selection."}
                   </p>
                 )}
               </section>
@@ -549,7 +653,9 @@ export default function App() {
 
             <section className="panel" aria-label="Model prediction">
               <div className="panel-header">
-                <h2>Model Prediction ({symbol} · {timeframe})</h2>
+                <h2>
+                  Model Prediction ({symbol} · {timeframe})
+                </h2>
                 <span className="panel-meta">Primary 1h timeframe only</span>
               </div>
               {predictionLoading && (
@@ -573,8 +679,12 @@ export default function App() {
               {!predictionLoading && !predictionError && prediction && (
                 <div className="metric-grid">
                   <div className="metric-card">
-                    <span>Probability Up ({prediction.label_horizon_candles}h)</span>
-                    <strong>{(prediction.probability_up * 100).toFixed(1)}%</strong>
+                    <span>
+                      Probability Up ({prediction.label_horizon_candles}h)
+                    </span>
+                    <strong>
+                      {(prediction.probability_up * 100).toFixed(1)}%
+                    </strong>
                   </div>
                   <div className="metric-card">
                     <span>Model Version</span>
@@ -674,13 +784,13 @@ export default function App() {
       </main>
 
       <DisclaimerFooter
-        disclaimer={market?.evidence.disclaimer}
-        datasetVersion={market?.evidence.dataset_version}
-        asOfUtc={market?.asOfUtc}
+        disclaimer={evidence?.disclaimer}
+        datasetVersion={evidence?.dataset_version}
+        asOfUtc={candlesAsOfUtc}
         source={
           mockEnabled
             ? `Mock fixtures (${mockScenario})`
-            : market?.evidence.source
+            : evidence?.source
         }
       />
     </div>
