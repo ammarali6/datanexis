@@ -894,6 +894,25 @@ select {
   gap: 0.3rem;
 }
 
+.provenance-strip,
+.list-plain li,
+.state-panel-detail {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .topbar,
+  .workspace-toolbar,
+  .main-content,
+  .app-footer {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+  .kline-canvas {
+    min-height: 300px;
+  }
+}
+
 .workspace-toolbar {
   display: flex;
   flex-wrap: wrap;
