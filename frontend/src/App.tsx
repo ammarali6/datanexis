@@ -6,6 +6,7 @@ import type {
   Candle,
   EvidenceResponse,
   ExplanationResponse,
+  IndicatorSeriesResponse,
   ModelPrediction,
   ModelValidation,
   Timeframe,
@@ -21,6 +22,12 @@ import { DisclaimerFooter } from "./components/DisclaimerFooter";
 import { MockBanner } from "./components/MockBanner";
 import { StatePanel } from "./components/StatePanel";
 import { type AppRoute, TopBar } from "./components/TopBar";
+import { IndicatorsDialog } from "./features/indicators/IndicatorsDialog";
+import {
+  DEFAULT_INDICATOR_SET,
+  getIndicatorAdapter,
+} from "./indicators/registry";
+import type { ActiveIndicatorConfig } from "./indicators/types";
 import { isMockModeEnabled, type MockScenarioId } from "./mocks/config";
 import { MockDataService } from "./mocks/mockClient";
 
@@ -88,6 +95,19 @@ export default function App() {
   const [liveBar, setLiveBar] = useState<LiveCandleUpdate | null>(null);
   const [liveReconnectSeq, setLiveReconnectSeq] = useState(0);
   const liveClientRef = useRef<BinanceLiveClient | null>(null);
+
+  // Indicators per (symbol, timeframe)
+  const [indicatorsDialogOpen, setIndicatorsDialogOpen] = useState(false);
+  const [indicatorSetsByMarket, setIndicatorSetsByMarket] = useState<
+    Record<string, ActiveIndicatorConfig[]>
+  >({});
+  const marketKey = `${symbol}:${timeframe}`;
+  const activeIndicators =
+    indicatorSetsByMarket[marketKey] ?? DEFAULT_INDICATOR_SET;
+  const [indicatorSeries, setIndicatorSeries] =
+    useState<IndicatorSeriesResponse | null>(null);
+  const [indicatorError, setIndicatorError] = useState<unknown>(null);
+  const [indicatorLoading, setIndicatorLoading] = useState(false);
 
   const [validationLoading, setValidationLoading] = useState(false);
   const [validationError, setValidationError] = useState<unknown>(null);
@@ -275,6 +295,64 @@ export default function App() {
     liveReconnectSeq,
   ]);
 
+  // 4) Backend indicator series fetch (zero browser calculation fallback)
+  useEffect(() => {
+    if (candlesError !== null || candles.length === 0) {
+      setIndicatorSeries(null);
+      setIndicatorError(null);
+      setIndicatorLoading(false);
+      return;
+    }
+    if (activeIndicators.length === 0) {
+      setIndicatorSeries(null);
+      setIndicatorError(null);
+      setIndicatorLoading(false);
+      return;
+    }
+
+    let active = true;
+    setIndicatorLoading(true);
+    setIndicatorError(null);
+
+    void service
+      .postIndicatorSeries({
+        symbol,
+        timeframe,
+        limit: 500,
+        end: replayUtc,
+        indicators: activeIndicators.map((item) => ({
+          id: item.id,
+          instance_id: item.instance_id,
+          params: item.params,
+        })),
+      })
+      .then((res) => {
+        if (active) setIndicatorSeries(res);
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setIndicatorSeries(null);
+          setIndicatorError(err);
+        }
+      })
+      .finally(() => {
+        if (active) setIndicatorLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    service,
+    symbol,
+    timeframe,
+    replayUtc,
+    candlesError,
+    candles.length,
+    activeIndicators,
+    refreshTick,
+  ]);
+
   // Model Lab fetch
   useEffect(() => {
     if (route !== "model-lab") return;
@@ -439,8 +517,12 @@ export default function App() {
           <button type="button" disabled title="Drawing tools added in Phase 4">
             Drawings (Phase 4)
           </button>
-          <button type="button" disabled title="Indicators dialog added in Phase 3">
-            Indicators (Phase 3)
+          <button
+            type="button"
+            onClick={() => setIndicatorsDialogOpen(true)}
+            aria-haspopup="dialog"
+          >
+            Indicators ({activeIndicators.length})
           </button>
           <button type="button" disabled title="Theme presets added in Phase 5">
             Theme: Midnight
@@ -520,14 +602,50 @@ export default function App() {
               {!candlesLoading &&
                 candlesError === null &&
                 candles.length > 0 && (
-                  <KlineChartCanvas
-                    symbol={symbol}
-                    timeframe={timeframe}
-                    candles={candles}
-                    liveBar={liveBar}
-                    liveActive={liveActive}
-                    asOfUtc={candlesAsOfUtc}
-                  />
+                  <>
+                    <div
+                      className="indicator-strip"
+                      aria-label="Active backend indicators"
+                    >
+                      {activeIndicators.map((ind) => {
+                        const adapter = getIndicatorAdapter(ind.id);
+                        return (
+                          <span
+                            key={ind.instance_id}
+                            className={`indicator-chip ${ind.visible ? "" : "is-hidden"}`}
+                          >
+                            {adapter ? adapter.formatSummary(ind) : ind.id} ·{" "}
+                            {ind.placement}
+                            {!ind.visible ? " (hidden)" : ""}
+                          </span>
+                        );
+                      })}
+                      {indicatorLoading && (
+                        <span className="panel-meta">
+                          Loading backend indicator series...
+                        </span>
+                      )}
+                    </div>
+
+                    {indicatorError !== null && (
+                      <StatePanel
+                        variant="error"
+                        title="Backend indicator series unavailable"
+                        error={indicatorError}
+                      />
+                    )}
+
+                    <KlineChartCanvas
+                      symbol={symbol}
+                      timeframe={timeframe}
+                      candles={candles}
+                      liveBar={liveBar}
+                      liveActive={liveActive}
+                      asOfUtc={candlesAsOfUtc}
+                      activeIndicators={activeIndicators}
+                      indicatorSeries={indicatorSeries}
+                    />
+                  </>
                 )}
             </section>
 
@@ -792,6 +910,19 @@ export default function App() {
             ? `Mock fixtures (${mockScenario})`
             : evidence?.source
         }
+      />
+
+      <IndicatorsDialog
+        open={indicatorsDialogOpen}
+        onClose={() => setIndicatorsDialogOpen(false)}
+        service={service}
+        activeIndicators={activeIndicators}
+        onApply={(next) => {
+          setIndicatorSetsByMarket((prev) => ({
+            ...prev,
+            [marketKey]: next,
+          }));
+        }}
       />
     </div>
   );

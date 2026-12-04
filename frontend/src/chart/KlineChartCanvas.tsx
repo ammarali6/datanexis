@@ -2,20 +2,31 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   dispose,
   init,
+  registerIndicator,
   registerOverlay,
   type Chart,
   type Crosshair,
+  type IndicatorFigure,
   type KLineData,
   type Period,
 } from "klinecharts";
-import type { Candle, Timeframe } from "../api/types";
+import type {
+  Candle,
+  IndicatorSeriesResponse,
+  Timeframe,
+} from "../api/types";
+import { getIndicatorAdapter } from "../indicators/registry";
+import type { ActiveIndicatorConfig } from "../indicators/types";
 import type { LiveCandleUpdate } from "./binanceLive";
 
-let liveOverlayRegistered = false;
+let customPrimitivesRegistered = false;
 
-function ensureLiveOverlayRegistered(): void {
-  if (liveOverlayRegistered) return;
-  liveOverlayRegistered = true;
+const BACKEND_SERIES_INDICATOR = "DNX_BACKEND_SERIES";
+
+function ensureCustomPrimitivesRegistered(): void {
+  if (customPrimitivesRegistered) return;
+  customPrimitivesRegistered = true;
+
   registerOverlay({
     name: "dnLiveFormingMarker",
     totalStep: 2,
@@ -38,7 +49,12 @@ function ensureLiveOverlayRegistered(): void {
         },
         {
           type: "text",
-          attrs: { x: point.x - 10, y: Math.max(18, point.y - 14), text, align: "right" },
+          attrs: {
+            x: point.x - 10,
+            y: Math.max(18, point.y - 14),
+            text,
+            align: "right",
+          },
           styles: {
             color: "#e9d5ff",
             backgroundColor: "rgba(88, 28, 135, 0.88)",
@@ -54,6 +70,31 @@ function ensureLiveOverlayRegistered(): void {
         },
       ];
     },
+  });
+
+  // Backend-driven indicator renderer: zero client calculation formulas.
+  registerIndicator<
+    Record<string, number | null>,
+    unknown,
+    Map<number, Record<string, number | null>> | undefined
+  >({
+    name: BACKEND_SERIES_INDICATOR,
+    shortName: "Indicator",
+    series: "normal",
+    precision: 2,
+    calc: (dataList, indicator) => {
+      const lookup = indicator.extendData;
+      if (!(lookup instanceof Map)) {
+        return dataList.map(() => ({}));
+      }
+      return dataList.map((bar) => lookup.get(bar.timestamp) ?? {});
+    },
+    shouldUpdate: (prev, current) => ({
+      calc:
+        prev.extendData !== current.extendData ||
+        prev.figures.length !== current.figures.length,
+      draw: true,
+    }),
   });
 }
 
@@ -82,6 +123,8 @@ type KlineChartCanvasProps = {
   liveBar: LiveCandleUpdate | null;
   liveActive: boolean;
   asOfUtc: string;
+  activeIndicators: ActiveIndicatorConfig[];
+  indicatorSeries: IndicatorSeriesResponse | null;
 };
 
 function fmtPrice(value: number): string {
@@ -105,6 +148,8 @@ export function KlineChartCanvas({
   liveBar,
   liveActive,
   asOfUtc,
+  activeIndicators,
+  indicatorSeries,
 }: KlineChartCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
@@ -136,7 +181,7 @@ export function KlineChartCanvas({
     const el = containerRef.current;
     if (!el) return;
 
-    ensureLiveOverlayRegistered();
+    ensureCustomPrimitivesRegistered();
 
     const chart = init(el, {
       timezone: "UTC",
@@ -283,13 +328,107 @@ export function KlineChartCanvas({
     if (!chart) return;
     chart.setSymbol({
       ticker: symbol,
-      pricePrecision: symbol.startsWith("ETH") ? 2 : 2,
+      pricePrecision: 2,
       volumePrecision: 2,
     });
     chart.setPeriod(PERIOD_MAP[timeframe]);
     chart.resetData();
     chart.removeOverlay({ groupId: "dn-live-marker" });
   }, [symbol, timeframe, klineBars]);
+
+  // Synchronize backend-computed indicator series onto overlay or sub-panes
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    // Clear previously rendered backend indicator instances so pane/visibility changes stay exact
+    const existing = chart.getIndicators({ name: BACKEND_SERIES_INDICATOR });
+    for (const item of existing) {
+      chart.removeIndicator({ id: item.id, paneId: item.paneId });
+    }
+
+    if (!indicatorSeries || activeIndicators.length === 0) {
+      return;
+    }
+
+    const seriesByInstance = new Map(
+      indicatorSeries.series.map((s) => [s.instance_id, s]),
+    );
+
+    for (const config of activeIndicators) {
+      const seriesItem = seriesByInstance.get(config.instance_id);
+      if (!seriesItem || seriesItem.outputs.length === 0) continue;
+
+      const adapter = getIndicatorAdapter(config.id);
+      const lookup = new Map<number, Record<string, number | null>>();
+
+      for (const output of seriesItem.outputs) {
+        for (const pt of output.points) {
+          const ts = Date.parse(pt.timestamp);
+          if (Number.isNaN(ts)) continue;
+          let row = lookup.get(ts);
+          if (!row) {
+            row = {};
+            lookup.set(ts, row);
+          }
+          row[output.output_id] = pt.value;
+        }
+      }
+
+      const figures: IndicatorFigure<unknown>[] =
+        seriesItem.outputs.map((output) => {
+          const outStyle = adapter?.outputs[output.output_id];
+          const color = outStyle?.color ?? "#60a5fa";
+          const isBar = outStyle?.render === "histogram";
+          return {
+            key: output.output_id,
+            title: `${output.output_id}: `,
+            type: isBar ? "bar" : "line",
+            baseValue: outStyle?.baseValue,
+            styles: ({ data }) => {
+              if (isBar) {
+                const row = data.current as
+                  | Record<string, number | null>
+                  | null
+                  | undefined;
+                const val = row?.[output.output_id];
+                const barColor =
+                  typeof val === "number" && val < 0 ? "#ef4444" : color;
+                return { style: "fill", color: barColor };
+              }
+              return {
+                style: "solid",
+                color,
+                size: outStyle?.lineWidth ?? 1.5,
+              };
+            },
+          };
+        });
+
+      const paneId =
+        config.placement === "overlay"
+          ? "candle_pane"
+          : `dnx-pane-${config.instance_id}`;
+
+      chart.createIndicator(
+        {
+          id: config.instance_id,
+          name: BACKEND_SERIES_INDICATOR,
+          paneId,
+          shortName: adapter ? adapter.formatSummary(config) : config.id,
+          series: config.placement === "overlay" ? "price" : "normal",
+          precision: adapter?.precision ?? 2,
+          shouldFormatBigNumber: adapter?.shouldFormatBigNumber ?? false,
+          minValue: adapter?.minValue ?? null,
+          maxValue: adapter?.maxValue ?? null,
+          visible: config.visible,
+          figures,
+          extendData: lookup,
+        },
+        config.placement === "overlay",
+      );
+    }
+  }, [activeIndicators, indicatorSeries, klineBars]);
 
   // Apply display-only live forming candle without mutating historical closed candles
   useEffect(() => {
@@ -301,7 +440,6 @@ export function KlineChartCanvas({
       return;
     }
 
-    // Only plot forming ticks at or after the latest closed candle timestamp
     if (liveBar.timestamp < lastClosedTimestamp) {
       return;
     }
