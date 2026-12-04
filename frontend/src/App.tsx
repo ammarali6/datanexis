@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { readStoredTokens, toUtcIso, writeStoredTokens } from "./api/client";
 import { createDataService } from "./api/service";
 import type {
+  AnalogsResponse,
   AuthTokens,
   Candle,
   EvidenceResponse,
@@ -41,6 +42,9 @@ import {
 } from "./drawings/types";
 import { DrawingPanel } from "./features/drawings/DrawingPanel";
 import { AccountPanel } from "./features/account/AccountPanel";
+import { AnalogsPanel } from "./features/evidence/AnalogsPanel";
+import { StructureQualityPanel } from "./features/evidence/StructureQualityPanel";
+import { ZonesPanel } from "./features/evidence/ZonesPanel";
 import { IndicatorsDialog } from "./features/indicators/IndicatorsDialog";
 import { ThemeDialog } from "./features/themes/ThemeDialog";
 import {
@@ -113,6 +117,12 @@ export default function App() {
   const [explanation, setExplanation] = useState<ExplanationResponse | null>(
     null,
   );
+  const [showZonesOnChart, setShowZonesOnChart] = useState(true);
+  const [analogsDetail, setAnalogsDetail] = useState<AnalogsResponse | null>(
+    null,
+  );
+  const [analogsLoading, setAnalogsLoading] = useState(false);
+  const [analogsError, setAnalogsError] = useState<unknown>(null);
 
   // Optional Binance display-only live WebSocket feed
   const [liveEnabled, setLiveEnabled] = useState(false);
@@ -308,6 +318,8 @@ export default function App() {
     let active = true;
     setEvidenceLoading(true);
     setEvidenceError(null);
+    setAnalogsDetail(null);
+    setAnalogsError(null);
 
     void service
       .getEvidence({ symbol, timeframe, t: replayUtc })
@@ -339,6 +351,35 @@ export default function App() {
       active = false;
     };
   }, [service, symbol, timeframe, replayUtc, refreshTick]);
+
+  const handleLoadAnalogs = useCallback(() => {
+    setAnalogsLoading(true);
+    setAnalogsError(null);
+    void service
+      .getAnalogs({ symbol, timeframe, t: replayUtc })
+      .then((res) => {
+        setAnalogsDetail(res);
+      })
+      .catch((err: unknown) => {
+        setAnalogsDetail(null);
+        setAnalogsError(err);
+      })
+      .finally(() => {
+        setAnalogsLoading(false);
+      });
+  }, [service, symbol, timeframe, replayUtc]);
+
+  function stepReplayByHours(deltaHours: number) {
+    const baseMs = replayUtc
+      ? Date.parse(replayUtc)
+      : Date.parse(candlesAsOfUtc);
+    if (Number.isNaN(baseMs)) return;
+    const target = new Date(baseMs + deltaHours * 3600 * 1000);
+    // Format for datetime-local in local timezone (YYYY-MM-DDTHH:MM)
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const localFormatted = `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T${pad(target.getHours())}:${pad(target.getMinutes())}`;
+    setReplayLocalInput(localFormatted);
+  }
 
   // 3) Optional Binance Spot WebSocket (display-only; stopped during replay or missing history)
   useEffect(() => {
@@ -749,10 +790,27 @@ export default function App() {
               onChange={(event) => setReplayLocalInput(event.target.value)}
             />
           </label>
+          <button
+            type="button"
+            className="mini-btn"
+            title="Step replay back 24 hours"
+            onClick={() => stepReplayByHours(-24)}
+          >
+            -24h
+          </button>
+          <button
+            type="button"
+            className="mini-btn"
+            disabled={!isReplay}
+            title="Step replay forward 4 hours"
+            onClick={() => stepReplayByHours(4)}
+          >
+            +4h
+          </button>
           {isReplay && (
             <button
               type="button"
-              className="mini-btn"
+              className="mini-btn primary-btn"
               onClick={() => setReplayLocalInput("")}
             >
               Return to latest
@@ -765,6 +823,19 @@ export default function App() {
             : "Latest closed backend bars"}
         </span>
       </div>
+
+      {isReplay && (
+        <div className="replay-banner" role="status">
+          <span>
+            <strong>REPLAY MODE ACTIVE</strong> · Historical closed candles at{" "}
+            {replayUtc} · Live Binance updates paused
+          </span>
+          <span>
+            Source: {evidence?.source ?? "backend"} · Dataset:{" "}
+            {evidence?.dataset_version ?? "—"}
+          </span>
+        </div>
+      )}
 
       <main id="main-workspace" className="main-content">
         {route === "dashboard" && (
@@ -874,6 +945,8 @@ export default function App() {
                       onSelectDrawing={setSelectedDrawingId}
                       canvasTheme={activeCanvasTheme}
                       candlePreset={activeCandlePreset}
+                      zones={evidence?.zones ?? []}
+                      showZones={showZonesOnChart}
                     />
 
                     <DrawingPanel
@@ -943,7 +1016,7 @@ export default function App() {
             <aside className="sidebar-stack" aria-label="Evidence sidebar">
               <section className="panel">
                 <div className="panel-header">
-                  <h3>Market Evidence</h3>
+                  <h3>Structure &amp; Data Quality</h3>
                   <span className="panel-meta">
                     {evidence?.dataset_version ?? "—"}
                   </span>
@@ -963,30 +1036,51 @@ export default function App() {
                   />
                 )}
                 {!evidenceLoading && evidenceError === null && evidence && (
-                  <div className="metric-grid">
-                    <div className="metric-card">
-                      <span>Trend State</span>
-                      <strong>{evidence.structure.trend_state}</strong>
-                    </div>
-                    <div className="metric-card">
-                      <span>Zones Detected</span>
-                      <strong>{evidence.zones.length}</strong>
-                    </div>
-                    <div className="metric-card">
-                      <span>Analogs (n)</span>
-                      <strong>{evidence.analogs.n}</strong>
-                    </div>
-                    <div className="metric-card">
-                      <span>Data Quality</span>
-                      <strong>
-                        {evidence.data_quality.is_warmup
-                          ? "Warmup"
-                          : evidence.data_quality.gap_in_lookback
-                            ? "Gap detected"
-                            : "Verified"}
-                      </strong>
-                    </div>
-                  </div>
+                  <StructureQualityPanel evidence={evidence} />
+                )}
+              </section>
+
+              <section className="panel">
+                <div className="panel-header">
+                  <h3>Support &amp; Resistance Zones</h3>
+                  <span className="panel-meta">
+                    {evidence ? `${evidence.zones.length} zones` : "—"}
+                  </span>
+                </div>
+                {evidence ? (
+                  <ZonesPanel
+                    zones={evidence.zones}
+                    asOfUtc={evidence.as_of}
+                    showOnChart={showZonesOnChart}
+                    onToggleOnChart={() => setShowZonesOnChart((v) => !v)}
+                  />
+                ) : (
+                  <p className="panel-meta">
+                    Zones load alongside backend evidence.
+                  </p>
+                )}
+              </section>
+
+              <section className="panel">
+                <div className="panel-header">
+                  <h3>Historical Analogs</h3>
+                  <span className="panel-meta">
+                    {evidence ? `n = ${evidence.analogs.n}` : "—"}
+                  </span>
+                </div>
+                {evidence ? (
+                  <AnalogsPanel
+                    summary={evidence.analogs}
+                    asOfUtc={evidence.as_of}
+                    analogsDetail={analogsDetail}
+                    analogsLoading={analogsLoading}
+                    analogsError={analogsError}
+                    onLoadAnalogs={handleLoadAnalogs}
+                  />
+                ) : (
+                  <p className="panel-meta">
+                    Analogs load alongside backend evidence.
+                  </p>
                 )}
               </section>
 

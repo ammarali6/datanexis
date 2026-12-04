@@ -15,6 +15,7 @@ import type {
   Candle,
   IndicatorSeriesResponse,
   Timeframe,
+  Zone,
 } from "../api/types";
 import type {
   ActiveDrawingTool,
@@ -185,6 +186,50 @@ function ensureCustomPrimitivesRegistered(): void {
     },
   });
 
+  registerOverlay({
+    name: "dnZoneBand",
+    totalStep: 3,
+    lock: true,
+    needDefaultPointFigure: false,
+    needDefaultXAxisFigure: false,
+    needDefaultYAxisFigure: false,
+    createPointFigures: ({ coordinates, bounding, overlay }) => {
+      if (coordinates.length < 2) return [];
+      const yTop = Math.min(coordinates[0].y, coordinates[1].y);
+      const yBottom = Math.max(coordinates[0].y, coordinates[1].y);
+      const height = Math.max(2, yBottom - yTop);
+      const meta = overlay.extendData as
+        | { type?: string; touchCount?: number }
+        | undefined;
+      const isSupport = meta?.type === "support";
+      const color = isSupport ? "#22c55e" : "#ef4444";
+      const fill = isSupport
+        ? "rgba(34, 197, 94, 0.10)"
+        : "rgba(239, 68, 68, 0.10)";
+      const label = `${(meta?.type ?? "zone").toUpperCase()} (${meta?.touchCount ?? 0} touches)`;
+      return [
+        {
+          type: "rect",
+          attrs: { x: 0, y: yTop, width: bounding.width, height },
+          styles: {
+            style: "stroke_fill",
+            color: fill,
+            borderColor: color,
+            borderSize: 1,
+            borderStyle: "dashed",
+          },
+          ignoreEvent: true,
+        },
+        {
+          type: "text",
+          attrs: { x: 8, y: yTop + 13, text: label },
+          styles: { color, size: 10 },
+          ignoreEvent: true,
+        },
+      ];
+    },
+  });
+
   // Backend-driven indicator renderer: zero client calculation formulas.
   registerIndicator<
     Record<string, number | null>,
@@ -246,6 +291,8 @@ type KlineChartCanvasProps = {
   onSelectDrawing: (id: string | null) => void;
   canvasTheme: CanvasThemeDescriptor;
   candlePreset: CandlePresetDescriptor;
+  zones: Zone[];
+  showZones: boolean;
 };
 
 function fmtPrice(value: number): string {
@@ -322,6 +369,8 @@ export function KlineChartCanvas({
   onSelectDrawing,
   canvasTheme,
   candlePreset,
+  zones,
+  showZones,
 }: KlineChartCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
@@ -733,6 +782,31 @@ export function KlineChartCanvas({
       },
     });
   }, [activeTool, magnet]);
+
+  // Render locked support/resistance zone bands from backend evidence
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.removeOverlay({ groupId: "dn-zones" });
+    if (!showZones || zones.length === 0 || klineBars.length === 0) return;
+
+    const anchorTs = klineBars[0].timestamp;
+    for (let i = 0; i < zones.length; i += 1) {
+      const z = zones[i];
+      chart.createOverlay({
+        id: `dn-zone-${i}`,
+        name: "dnZoneBand",
+        groupId: "dn-zones",
+        paneId: "candle_pane",
+        lock: true,
+        points: [
+          { timestamp: anchorTs, value: z.lower },
+          { timestamp: anchorTs, value: z.upper },
+        ],
+        extendData: { type: z.type, touchCount: z.touch_count },
+      });
+    }
+  }, [zones, showZones, klineBars]);
 
   // Apply display-only live forming candle without mutating historical closed candles
   useEffect(() => {
