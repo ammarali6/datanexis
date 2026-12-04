@@ -293,6 +293,7 @@ type KlineChartCanvasProps = {
   candlePreset: CandlePresetDescriptor;
   zones: Zone[];
   showZones: boolean;
+  canvasHeightPx?: number;
 };
 
 function fmtPrice(value: number): string {
@@ -371,6 +372,7 @@ export function KlineChartCanvas({
   candlePreset,
   zones,
   showZones,
+  canvasHeightPx,
 }: KlineChartCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
@@ -926,6 +928,9 @@ export function KlineChartCanvas({
       <div
         ref={containerRef}
         className="kline-canvas"
+        style={
+          canvasHeightPx ? { height: `${canvasHeightPx}px` } : undefined
+        }
         role="img"
         aria-label={`${symbol} ${timeframe} candlestick chart as of ${asOfUtc} UTC`}
       />

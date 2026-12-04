@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readStoredTokens, toUtcIso, writeStoredTokens } from "./api/client";
 import { createDataService } from "./api/service";
 import type {
@@ -19,10 +19,8 @@ import {
   type LiveCandleUpdate,
   type LiveFeedState,
 } from "./chart/binanceLive";
-import { KlineChartCanvas } from "./chart/KlineChartCanvas";
 import { DisclaimerFooter } from "./components/DisclaimerFooter";
 import { MockBanner } from "./components/MockBanner";
-import { StatePanel } from "./components/StatePanel";
 import { type AppRoute, TopBar } from "./components/TopBar";
 import {
   canRedoDrawing,
@@ -41,13 +39,9 @@ import {
   drawingStorageItemId,
   validateDrawingsPayload,
 } from "./drawings/types";
-import { DrawingPanel } from "./features/drawings/DrawingPanel";
 import { AccountPanel } from "./features/account/AccountPanel";
-import { AnalogsPanel } from "./features/evidence/AnalogsPanel";
-import { StructureQualityPanel } from "./features/evidence/StructureQualityPanel";
-import { ZonesPanel } from "./features/evidence/ZonesPanel";
-import { ExplainPanel } from "./features/explain/ExplainPanel";
 import { IndicatorsDialog } from "./features/indicators/IndicatorsDialog";
+import { LayoutDialog } from "./features/layout/LayoutDialog";
 import { ModelLabPanel } from "./features/model-lab/ModelLabPanel";
 import { ThemeDialog } from "./features/themes/ThemeDialog";
 import {
@@ -56,13 +50,17 @@ import {
   getCandlePreset,
   getCanvasTheme,
 } from "./themes/registry";
-import {
-  DEFAULT_INDICATOR_SET,
-  getIndicatorAdapter,
-} from "./indicators/registry";
+import { DEFAULT_INDICATOR_SET } from "./indicators/registry";
 import type { ActiveIndicatorConfig } from "./indicators/types";
 import { isMockModeEnabled, type MockScenarioId } from "./mocks/config";
 import { MockDataService } from "./mocks/mockClient";
+import {
+  createDefaultLayout,
+  normalizeSavedLayout,
+  type WidgetLayoutItem,
+} from "./widgets/layout";
+import { getWidget, listWidgets } from "./widgets/registry";
+import type { WidgetRenderContext } from "./widgets/types";
 
 const DEFAULT_SYMBOLS = ["BTC/USDT", "ETH/USDT"];
 const DEFAULT_TIMEFRAMES: Timeframe[] = ["5m", "15m", "1h", "4h", "1d"];
@@ -191,7 +189,17 @@ export default function App() {
   const [indicatorExplainLoading, setIndicatorExplainLoading] = useState(false);
   const [indicatorExplainError, setIndicatorExplainError] =
     useState<unknown>(null);
-  const explainRef = useRef<HTMLElement | null>(null);
+
+  // One-file discovered widgets & per-user layout
+  const widgetDescriptors = useMemo(() => listWidgets(), []);
+  const [layoutDialogOpen, setLayoutDialogOpen] = useState(false);
+  const [layoutItems, setLayoutItems] = useState<WidgetLayoutItem[]>(
+    () => createDefaultLayout(widgetDescriptors).items,
+  );
+  const [ignoredUnknownWidgets, setIgnoredUnknownWidgets] = useState<string[]>(
+    [],
+  );
+  const [layoutStatusMessage, setLayoutStatusMessage] = useState("");
 
   const [account, setAccount] = useState<UserResponse | null>(null);
   const [accountLoading, setAccountLoading] = useState(false);
@@ -608,9 +616,12 @@ export default function App() {
     setSelectedDrawingId(null);
     setDrawingSaveStatus("");
     setDrawingImportError("");
+    setLayoutStatusMessage("");
+    setIgnoredUnknownWidgets([]);
     if (!account) {
       setCanvasThemeId(DEFAULT_CANVAS_THEME_ID);
       setCandlePresetId(DEFAULT_CANDLE_PRESET_ID);
+      setLayoutItems(createDefaultLayout(widgetDescriptors).items);
       return;
     }
 
@@ -631,6 +642,23 @@ export default function App() {
       })
       .catch(() => {
         // Keep defaults on preference load error.
+      });
+
+    void service
+      .listAccountData<Record<string, unknown>>("layouts")
+      .then((res) => {
+        if (!active) return;
+        const saved = res.items.find((item) => item.item_id === "default");
+        if (!saved) {
+          setLayoutItems(createDefaultLayout(widgetDescriptors).items);
+          return;
+        }
+        const normalized = normalizeSavedLayout(saved.data, widgetDescriptors);
+        setLayoutItems(normalized.items);
+        setIgnoredUnknownWidgets(normalized.ignoredUnknownIds);
+      })
+      .catch(() => {
+        // Keep current layout on load error.
       });
 
     const itemId = drawingStorageItemId(symbol, timeframe);
@@ -666,7 +694,63 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [account, service, symbol, timeframe]);
+  }, [account, service, symbol, timeframe, widgetDescriptors]);
+
+  async function handleSaveLayout(
+    nextItems: WidgetLayoutItem[],
+    persistToAccount: boolean,
+  ) {
+    setLayoutItems(nextItems);
+    setLayoutStatusMessage("");
+    if (!persistToAccount || !account) return;
+    try {
+      await service.saveAccountData("layouts", "default", {
+        schema_version: "1",
+        items: nextItems,
+      });
+      setLayoutStatusMessage(`Layout saved to ${account.username}.`);
+    } catch (err: unknown) {
+      setLayoutStatusMessage(
+        err instanceof Error
+          ? `Could not save layout: ${err.message}`
+          : "Could not save layout.",
+      );
+    }
+  }
+
+  function handleMoveWidget(id: string, delta: -1 | 1) {
+    setLayoutItems((prev) => {
+      const idx = prev.findIndex((i) => i.id === id);
+      if (idx < 0) return prev;
+      const target = idx + delta;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(idx, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+  }
+
+  function handleToggleWidgetVisible(id: string) {
+    setLayoutItems((prev) =>
+      prev.map((i) => (i.id === id ? { ...i, visible: !i.visible } : i)),
+    );
+  }
+
+  function handleStepWidgetHeight(id: string, deltaPx: number) {
+    const desc = getWidget(id);
+    if (!desc) return;
+    const minH = desc.minHeightPx ?? 240;
+    const maxH = desc.maxHeightPx ?? 860;
+    setLayoutItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const base = item.heightPx ?? desc.defaultHeightPx ?? 460;
+        const nextH = Math.max(minH, Math.min(maxH, base + deltaPx));
+        return { ...item, heightPx: nextH };
+      }),
+    );
+  }
 
   async function handleSaveDrawings() {
     if (!account) return;
@@ -721,6 +805,9 @@ export default function App() {
       setSelectedDrawingId(null);
       setCanvasThemeId(DEFAULT_CANVAS_THEME_ID);
       setCandlePresetId(DEFAULT_CANDLE_PRESET_ID);
+      setLayoutItems(createDefaultLayout(widgetDescriptors).items);
+      setIgnoredUnknownWidgets([]);
+      setLayoutStatusMessage("");
       if (!mockEnabled) {
         writeStoredTokens(null);
         setTokens(null);
@@ -810,10 +897,25 @@ export default function App() {
           </button>
           <button
             type="button"
+            onClick={() => setLayoutDialogOpen(true)}
+            aria-haspopup="dialog"
+          >
+            Layout ({layoutItems.filter((i) => i.visible).length}/
+            {widgetDescriptors.length})
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setRoute("dashboard");
+              setLayoutItems((prev) =>
+                prev.map((i) =>
+                  i.id === "explanation" ? { ...i, visible: true } : i,
+                ),
+              );
               window.setTimeout(() => {
-                explainRef.current?.scrollIntoView({ behavior: "smooth" });
+                document
+                  .getElementById("widget-explanation")
+                  ?.scrollIntoView({ behavior: "smooth" });
               }, 50);
             }}
           >
@@ -877,276 +979,230 @@ export default function App() {
       )}
 
       <main id="main-workspace" className="main-content">
-        {route === "dashboard" && (
-          <div className="dashboard-grid">
-            <section className="panel" aria-label="Chart workspace">
-              <div className="panel-header">
-                <h2>
-                  {symbol} · {timeframe} Price Chart
-                </h2>
-                <span className="panel-meta">
-                  Closed As-of (UTC): {candlesAsOfUtc} ·{" "}
-                  {candles.length > 0 ? `${candles.length} bars` : "0 bars"}
-                </span>
-              </div>
+        {route === "dashboard" && (() => {
+          const widgetContext: WidgetRenderContext = {
+            symbol,
+            timeframe,
+            symbols,
+            onSelectSymbol: setSymbol,
+            onSelectTimeframe: setTimeframe,
+            mockEnabled,
+            candles,
+            candlesLoading,
+            candlesError,
+            candlesAsOfUtc,
+            onRetryMarket: () => setRefreshTick((n) => n + 1),
+            liveBar,
+            liveActive,
+            activeIndicators,
+            indicatorSeries,
+            indicatorLoading,
+            indicatorError,
+            activeDrawingTool,
+            onSelectDrawingTool: setActiveDrawingTool,
+            magnetEnabled,
+            onToggleMagnet: () => setMagnetEnabled((v) => !v),
+            activeDrawings,
+            selectedDrawingId,
+            onSelectDrawing: setSelectedDrawingId,
+            onDrawingCreated: (created) => {
+              commitDrawings([...activeDrawings, created]);
+              setSelectedDrawingId(created.id);
+              setActiveDrawingTool("cursor");
+            },
+            onDrawingMoved: (id, points: DrawingPoint[]) => {
+              commitDrawings(
+                activeDrawings.map((item) =>
+                  item.id === id ? { ...item, points } : item,
+                ),
+              );
+            },
+            onUpdateDrawing: (id, patch) => {
+              commitDrawings(
+                activeDrawings.map((item) =>
+                  item.id === id ? { ...item, ...patch } : item,
+                ),
+              );
+            },
+            onDeleteDrawing: (id) => {
+              commitDrawings(activeDrawings.filter((item) => item.id !== id));
+              if (selectedDrawingId === id) {
+                setSelectedDrawingId(null);
+              }
+            },
+            onClearUnlockedDrawings: () => {
+              commitDrawings(activeDrawings.filter((item) => item.locked));
+              setSelectedDrawingId(null);
+            },
+            canUndoDrawing: canUndoDrawing(currentHistory),
+            canRedoDrawing: canRedoDrawing(currentHistory),
+            onUndoDrawing: () =>
+              setDrawingHistoriesByScope((prev) => ({
+                ...prev,
+                [drawingScopeKey]: undoDrawingSnapshot(
+                  prev[drawingScopeKey] ?? createDrawingHistory(),
+                ),
+              })),
+            onRedoDrawing: () =>
+              setDrawingHistoriesByScope((prev) => ({
+                ...prev,
+                [drawingScopeKey]: redoDrawingSnapshot(
+                  prev[drawingScopeKey] ?? createDrawingHistory(),
+                ),
+              })),
+            signedIn: Boolean(account),
+            drawingSaveStatus,
+            drawingSaveBusy,
+            onSaveDrawings: () => void handleSaveDrawings(),
+            onImportDrawings: (imported) => {
+              commitDrawings(imported);
+              setSelectedDrawingId(null);
+            },
+            drawingImportError,
+            onSetDrawingImportError: setDrawingImportError,
+            canvasTheme: activeCanvasTheme,
+            candlePreset: activeCandlePreset,
+            evidence,
+            evidenceLoading,
+            evidenceError,
+            showZonesOnChart,
+            onToggleZonesOnChart: () => setShowZonesOnChart((v) => !v),
+            analogsDetail,
+            analogsLoading,
+            analogsError,
+            onLoadAnalogs: handleLoadAnalogs,
+            explanation,
+            indicatorExplain,
+            indicatorExplainLoading,
+            indicatorExplainError,
+            onExplainIndicators: handleExplainIndicators,
+          };
 
-              {candlesLoading && (
-                <StatePanel
-                  variant="loading"
-                  title="Loading closed historical candles"
-                  message={`Fetching ${symbol} ${timeframe} closed bars from ${mockEnabled ? "development mock fixtures" : "FastAPI backend"}...`}
-                />
-              )}
+          const visibleLayoutItems = layoutItems.filter((i) => i.visible);
+          const hiddenLayoutItems = layoutItems.filter((i) => !i.visible);
+          const mainWidgets = visibleLayoutItems.filter(
+            (i) => getWidget(i.id)?.defaultSlot === "main",
+          );
+          const sidebarWidgets = visibleLayoutItems.filter(
+            (i) => getWidget(i.id)?.defaultSlot !== "main",
+          );
 
-              {!candlesLoading && candlesError !== null && (
-                <StatePanel
-                  variant="error"
-                  title={`Unable to load ${symbol} (${timeframe})`}
-                  error={candlesError}
-                  onRetry={() => setRefreshTick((n) => n + 1)}
-                  actionLabel={timeframe === "5m" ? "Switch to 1h" : undefined}
-                  onAction={
-                    timeframe === "5m" ? () => setTimeframe("1h") : undefined
-                  }
-                />
-              )}
-
-              {!candlesLoading &&
-                candlesError === null &&
-                candles.length === 0 && (
-                  <StatePanel
-                    variant="empty"
-                    title="No closed candles available"
-                    message={`The API returned 0 closed candles for ${symbol} (${timeframe}).`}
-                  />
-                )}
-
-              {!candlesLoading &&
-                candlesError === null &&
-                candles.length > 0 && (
-                  <>
-                    <div
-                      className="indicator-strip"
-                      aria-label="Active backend indicators"
-                    >
-                      {activeIndicators.map((ind) => {
-                        const adapter = getIndicatorAdapter(ind.id);
-                        return (
-                          <span
-                            key={ind.instance_id}
-                            className={`indicator-chip ${ind.visible ? "" : "is-hidden"}`}
-                          >
-                            {adapter ? adapter.formatSummary(ind) : ind.id} ·{" "}
-                            {ind.placement}
-                            {!ind.visible ? " (hidden)" : ""}
-                          </span>
-                        );
-                      })}
-                      {indicatorLoading && (
-                        <span className="panel-meta">
-                          Loading backend indicator series...
-                        </span>
-                      )}
-                    </div>
-
-                    {indicatorError !== null && (
-                      <StatePanel
-                        variant="error"
-                        title="Backend indicator series unavailable"
-                        error={indicatorError}
-                      />
-                    )}
-
-                    <KlineChartCanvas
-                      symbol={symbol}
-                      timeframe={timeframe}
-                      candles={candles}
-                      liveBar={liveBar}
-                      liveActive={liveActive}
-                      asOfUtc={candlesAsOfUtc}
-                      activeIndicators={activeIndicators}
-                      indicatorSeries={indicatorSeries}
-                      activeTool={activeDrawingTool}
-                      magnet={magnetEnabled}
-                      drawings={activeDrawings}
-                      onDrawingCreated={(created) => {
-                        commitDrawings([...activeDrawings, created]);
-                        setSelectedDrawingId(created.id);
-                        setActiveDrawingTool("cursor");
-                      }}
-                      onDrawingMoved={(id, points: DrawingPoint[]) => {
-                        commitDrawings(
-                          activeDrawings.map((item) =>
-                            item.id === id ? { ...item, points } : item,
-                          ),
-                        );
-                      }}
-                      onSelectDrawing={setSelectedDrawingId}
-                      canvasTheme={activeCanvasTheme}
-                      candlePreset={activeCandlePreset}
-                      zones={evidence?.zones ?? []}
-                      showZones={showZonesOnChart}
-                    />
-
-                    <DrawingPanel
-                      symbol={symbol}
-                      timeframe={timeframe}
-                      activeTool={activeDrawingTool}
-                      onSelectTool={setActiveDrawingTool}
-                      magnet={magnetEnabled}
-                      onToggleMagnet={() => setMagnetEnabled((v) => !v)}
-                      drawings={activeDrawings}
-                      selectedId={selectedDrawingId}
-                      onSelectDrawing={setSelectedDrawingId}
-                      onUpdateDrawing={(id, patch) => {
-                        commitDrawings(
-                          activeDrawings.map((item) =>
-                            item.id === id ? { ...item, ...patch } : item,
-                          ),
-                        );
-                      }}
-                      onDeleteDrawing={(id) => {
-                        commitDrawings(
-                          activeDrawings.filter((item) => item.id !== id),
-                        );
-                        if (selectedDrawingId === id) {
-                          setSelectedDrawingId(null);
-                        }
-                      }}
-                      onClearUnlocked={() => {
-                        commitDrawings(
-                          activeDrawings.filter((item) => item.locked),
-                        );
-                        setSelectedDrawingId(null);
-                      }}
-                      canUndo={canUndoDrawing(currentHistory)}
-                      canRedo={canRedoDrawing(currentHistory)}
-                      onUndo={() =>
-                        setDrawingHistoriesByScope((prev) => ({
-                          ...prev,
-                          [drawingScopeKey]: undoDrawingSnapshot(
-                            prev[drawingScopeKey] ?? createDrawingHistory(),
-                          ),
-                        }))
-                      }
-                      onRedo={() =>
-                        setDrawingHistoriesByScope((prev) => ({
-                          ...prev,
-                          [drawingScopeKey]: redoDrawingSnapshot(
-                            prev[drawingScopeKey] ?? createDrawingHistory(),
-                          ),
-                        }))
-                      }
-                      signedIn={Boolean(account)}
-                      saveStatus={drawingSaveStatus}
-                      saveBusy={drawingSaveBusy}
-                      onSaveToProfile={() => void handleSaveDrawings()}
-                      onImportDrawings={(imported) => {
-                        commitDrawings(imported);
-                        setSelectedDrawingId(null);
-                      }}
-                      importError={drawingImportError}
-                      onSetImportError={setDrawingImportError}
-                    />
-                  </>
-                )}
-            </section>
-
-            <aside className="sidebar-stack" aria-label="Evidence sidebar">
-              <section className="panel">
-                <div className="panel-header">
-                  <h3>Structure &amp; Data Quality</h3>
-                  <span className="panel-meta">
-                    {evidence?.dataset_version ?? "—"}
-                  </span>
-                </div>
-                {evidenceLoading && (
-                  <StatePanel
-                    variant="loading"
-                    title="Computing historical evidence"
-                    message="Loading structure, zones, and historical analogs..."
-                  />
-                )}
-                {!evidenceLoading && evidenceError !== null && (
-                  <StatePanel
-                    variant="error"
-                    title="Evidence unavailable"
-                    error={evidenceError}
-                  />
-                )}
-                {!evidenceLoading && evidenceError === null && evidence && (
-                  <StructureQualityPanel evidence={evidence} />
-                )}
-              </section>
-
-              <section className="panel">
-                <div className="panel-header">
-                  <h3>Support &amp; Resistance Zones</h3>
-                  <span className="panel-meta">
-                    {evidence ? `${evidence.zones.length} zones` : "—"}
-                  </span>
-                </div>
-                {evidence ? (
-                  <ZonesPanel
-                    zones={evidence.zones}
-                    asOfUtc={evidence.as_of}
-                    showOnChart={showZonesOnChart}
-                    onToggleOnChart={() => setShowZonesOnChart((v) => !v)}
-                  />
-                ) : (
-                  <p className="panel-meta">
-                    Zones load alongside backend evidence.
-                  </p>
-                )}
-              </section>
-
-              <section className="panel">
-                <div className="panel-header">
-                  <h3>Historical Analogs</h3>
-                  <span className="panel-meta">
-                    {evidence ? `n = ${evidence.analogs.n}` : "—"}
-                  </span>
-                </div>
-                {evidence ? (
-                  <AnalogsPanel
-                    summary={evidence.analogs}
-                    asOfUtc={evidence.as_of}
-                    analogsDetail={analogsDetail}
-                    analogsLoading={analogsLoading}
-                    analogsError={analogsError}
-                    onLoadAnalogs={handleLoadAnalogs}
-                  />
-                ) : (
-                  <p className="panel-meta">
-                    Analogs load alongside backend evidence.
-                  </p>
-                )}
-              </section>
-
+          const renderWidgetCard = (item: WidgetLayoutItem) => {
+            const desc = getWidget(item.id);
+            if (!desc) return null;
+            const WidgetComponent = desc.Component;
+            return (
               <section
-                ref={explainRef}
+                key={desc.id}
+                id={`widget-${desc.id}`}
                 className="panel"
-                aria-label="Backend Explanation"
+                aria-label={desc.title}
               >
                 <div className="panel-header">
-                  <h3>Backend Explanation</h3>
-                  <span className="panel-meta">
-                    {explanation?.used_fallback ? "Fallback" : "Template"}
-                  </span>
+                  <h2>{desc.title}</h2>
+                  <div className="widget-header-actions">
+                    {desc.defaultHeightPx !== undefined && (
+                      <>
+                        <button
+                          type="button"
+                          className="mini-btn"
+                          title="Decrease widget height"
+                          onClick={() => handleStepWidgetHeight(desc.id, -60)}
+                        >
+                          −H
+                        </button>
+                        <button
+                          type="button"
+                          className="mini-btn"
+                          title="Increase widget height"
+                          onClick={() => handleStepWidgetHeight(desc.id, 60)}
+                        >
+                          +H
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      className="mini-btn"
+                      title="Move widget up"
+                      onClick={() => handleMoveWidget(desc.id, -1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-btn"
+                      title="Move widget down"
+                      onClick={() => handleMoveWidget(desc.id, 1)}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-btn"
+                      title={`Hide ${desc.title}`}
+                      onClick={() => handleToggleWidgetVisible(desc.id)}
+                    >
+                      Hide
+                    </button>
+                  </div>
                 </div>
-                <ExplainPanel
-                  explanation={explanation}
-                  loading={evidenceLoading}
-                  indicatorExplain={indicatorExplain}
-                  indicatorExplainLoading={indicatorExplainLoading}
-                  indicatorExplainError={indicatorExplainError}
-                  onExplainIndicators={handleExplainIndicators}
-                  hasActiveIndicators={activeIndicators.length > 0}
-                />
+                <WidgetComponent {...widgetContext} heightPx={item.heightPx} />
               </section>
-            </aside>
-          </div>
-        )}
+            );
+          };
+
+          return (
+            <>
+              {(layoutStatusMessage || ignoredUnknownWidgets.length > 0) && (
+                <div className="notice-banner" role="status">
+                  {layoutStatusMessage}
+                  {ignoredUnknownWidgets.length > 0 &&
+                    ` Ignored unknown widget IDs: ${ignoredUnknownWidgets.join(", ")}`}
+                </div>
+              )}
+
+              {hiddenLayoutItems.length > 0 && (
+                <div className="hidden-widgets-bar">
+                  <span>Hidden widgets:</span>
+                  {hiddenLayoutItems.map((item) => {
+                    const desc = getWidget(item.id);
+                    if (!desc) return null;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="mini-btn"
+                        onClick={() => handleToggleWidgetVisible(item.id)}
+                      >
+                        + Restore {desc.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="dashboard-grid">
+                <div className="sidebar-stack">
+                  {mainWidgets.length === 0 ? (
+                    <section className="panel">
+                      <p className="panel-meta">
+                        All main widgets are hidden. Restore one above or open
+                        Layout to reset to default.
+                      </p>
+                    </section>
+                  ) : (
+                    mainWidgets.map(renderWidgetCard)
+                  )}
+                </div>
+
+                <aside className="sidebar-stack" aria-label="Evidence sidebar">
+                  {sidebarWidgets.map(renderWidgetCard)}
+                </aside>
+              </div>
+            </>
+          );
+        })()}
 
         {route === "model-lab" && (
           <ModelLabPanel
@@ -1250,6 +1306,18 @@ export default function App() {
           setThemeDialogOpen(false);
         }}
         signedIn={Boolean(account)}
+      />
+
+      <LayoutDialog
+        open={layoutDialogOpen}
+        onClose={() => setLayoutDialogOpen(false)}
+        descriptors={widgetDescriptors}
+        layoutItems={layoutItems}
+        ignoredUnknownIds={ignoredUnknownWidgets}
+        signedIn={Boolean(account)}
+        onApply={(nextItems, persist) =>
+          void handleSaveLayout(nextItems, persist)
+        }
       />
     </div>
   );

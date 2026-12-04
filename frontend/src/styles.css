@@ -874,6 +874,26 @@ select {
   color: var(--negative);
 }
 
+.hidden-widgets-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  border: 1px dashed var(--border);
+  background: var(--surface);
+  margin-bottom: 0.85rem;
+  font-size: 0.8rem;
+}
+
+.widget-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
 .workspace-toolbar {
   display: flex;
   flex-wrap: wrap;
