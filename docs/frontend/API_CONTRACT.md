@@ -1,0 +1,348 @@
+# DATANEXIS Frontend API Contract
+
+**Base URL:** `http://127.0.0.1:8000` locally. Vite currently proxies browser requests from `/api/*` to the backend without the `/api` prefix.
+**Auth:** protected routes use `Authorization: Bearer <access_token>`.
+**Status:** `EXISTS` means implemented in the current FastAPI app; `TO BUILD` is a proposed contract only. Do not call a proposed route as if it exists.
+**Causality:** market timestamps are UTC candle-open times. Evidence and indicator rows must use closed candles. Local 5m history may be absent and currently can return 404.
+
+## Current endpoint inventory
+
+All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture secret.
+
+| Status | Method and path | Auth | Request/example | Response |
+|---|---|---|---|---|
+| EXISTS | `GET /health` | No | `GET /health` | `HealthResponse` |
+| EXISTS | `GET /symbols` | No | `GET /symbols` | `SymbolsResponse` with configured symbols/timeframes |
+| EXISTS | `GET /candles` | No | `GET /candles?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2026-11-28T21:00:00Z` | `RowsResponse<Candle>`; 404 if local partition is missing |
+| EXISTS | `GET /features` | No | `GET /features?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2026-11-28T21:00:00Z` | `RowsResponse<FeatureRow>`; fixed precomputed feature set, not a selectable registry |
+| EXISTS | `GET /zones` | No | `GET /zones?symbol=BTC%2FUSDT&timeframe=1h&t=2026-11-28T21:00:00Z` | `ZonesResponse` |
+| EXISTS | `GET /analogs` | No | `GET /analogs?symbol=BTC%2FUSDT&timeframe=1h&t=2026-11-28T21:00:00Z` | `AnalogsResponse` |
+| EXISTS | `GET /evidence` | No | `GET /evidence?symbol=BTC%2FUSDT&timeframe=1h&t=2026-11-28T21:00:00Z` | `EvidenceResponse` |
+| EXISTS | `GET /explain` | No | `GET /explain?symbol=BTC%2FUSDT&timeframe=1h&t=2026-11-28T21:00:00Z` | `ExplanationResponse`; deterministic backend-generated sections/glossary |
+| EXISTS | `GET /model/predict` | No | `GET /model/predict?symbol=BTC%2FUSDT&timeframe=1h&family=gru_ensemble&t=2026-11-28T21:00:00Z` | `ModelPrediction`; supported timeframe is primary `1h`; artifacts must be installed locally |
+| EXISTS | `GET /model/validation` | No | `GET /model/validation?symbol=BTC%2FUSDT` | `ModelValidation`; validation data only |
+| EXISTS | `POST /auth/bootstrap` | No; one time | `POST /auth/bootstrap` with `BootstrapAdminRequest` | `UserResponse`, status 201; 409 after first account; requires configured bootstrap token |
+| EXISTS | `POST /auth/admin/users` | Admin | `POST /auth/admin/users` with `CredentialsRequest` | `UserResponse`, status 201 |
+| EXISTS | `POST /auth/login` | No | `POST /auth/login` with `CredentialsRequest` | `AuthTokens` |
+| EXISTS | `POST /auth/refresh` | No | `POST /auth/refresh` with `RefreshRequest` | Rotated `AuthTokens` |
+| EXISTS | `POST /auth/logout` | Bearer | `POST /auth/logout` | 204 |
+| EXISTS | `GET /auth/me` | Bearer | `GET /auth/me` | `UserResponse` |
+| EXISTS | `DELETE /auth/me` | Bearer | `DELETE /auth/me` with `DeleteAccountRequest` | 204; last active admin is protected |
+| EXISTS | `GET /account/export` | Bearer | `GET /account/export` | `AccountExport` for current user |
+| EXISTS | `GET /account/data/{category}` | Bearer | `GET /account/data/drawings` | `AccountDataList` for current user |
+| EXISTS | `PUT /account/data/{category}/{item_id}` | Bearer | `PUT /account/data/layouts/default` with `AccountDataWrite` | `AccountDataItem`; JSON payload maximum 256 KiB |
+| EXISTS | `DELETE /account/data/{category}/{item_id}` | Bearer | `DELETE /account/data/drawings/BTCUSDT-1h` | 204 or 404 |
+| TO BUILD | `GET /indicators` | No | `GET /indicators` | `IndicatorRegistryResponse`; definitions, parameters and output metadata |
+| TO BUILD | `POST /indicators/series` | No | `POST /indicators/series` with `IndicatorSeriesRequest` | `IndicatorSeriesResponse`; backend-computed series for requested IDs/configs |
+| TO BUILD | `POST /explain/indicators` | No | `POST /explain/indicators` with `IndicatorExplanationRequest` | `IndicatorExplanationResponse`; deterministic backend-only explanatory text |
+| TO BUILD | Account data category `indicator_sets` | Bearer | `GET/PUT/DELETE /account/data/indicator_sets/{item_id}` | Reuse the generic account-data shapes; server must allow/validate the new category |
+
+### Auth and saved-data details
+
+- Credential constraints currently are username 3–32 chars `[A-Za-z0-9._-]+`, password 12–128 chars. Bootstrap token is 32–512 chars.
+- Login returns short-lived access and rotating refresh tokens. On an authenticated 401, attempt one refresh, then clear the session and show sign-in.
+- Account-data categories currently accepted are `preferences`, `drawings`, `layouts`, `watchlists`, `notes`, and `reading_history`. `indicator_sets` is not currently accepted.
+- `preferences` supports the single item ID `default`; all account data is private to the authenticated user. Never persist one user's data into another user's mock or browser state.
+- `GET /account/export` currently returns `{ username, role, preferences, data }`; `data` contains arrays keyed by `drawings`, `layouts`, `watchlists`, `notes`, and `reading_history`.
+
+## Proposed indicator endpoints
+
+The following are requests to the backend team, not implemented routes.
+
+### `GET /indicators`
+
+Returns only server-supported, versioned indicator definitions. Example:
+
+```json
+{
+  "schema_version": "1",
+  "indicators": [
+    {
+      "id": "ema",
+      "name": "Exponential Moving Average",
+      "description": "Backend-computed EMA over closed candles.",
+      "parameters": [
+        { "id": "period", "type": "integer", "default": 20, "min": 1, "max": 500 }
+      ],
+      "outputs": [
+        { "id": "value", "name": "EMA", "render": "line", "placement": "overlay", "unit": "price" }
+      ]
+    }
+  ]
+}
+```
+
+### `POST /indicators/series`
+
+Request example:
+
+```json
+{
+  "symbol": "BTC/USDT",
+  "timeframe": "1h",
+  "limit": 500,
+  "end": "2026-11-28T21:00:00Z",
+  "indicators": [
+    { "id": "ema", "instance_id": "ema-fast", "params": { "period": 20 } },
+    { "id": "rsi", "instance_id": "rsi-main", "params": { "period": 14 } }
+  ]
+}
+```
+
+Response example:
+
+```json
+{
+  "symbol": "BTC/USDT",
+  "timeframe": "1h",
+  "as_of": "2026-11-28T21:00:00Z",
+  "dataset_version": "2026-11-28",
+  "series": [
+    {
+      "indicator_id": "ema",
+      "instance_id": "ema-fast",
+      "outputs": [
+        { "output_id": "value", "points": [{ "timestamp": "2026-11-28T20:00:00Z", "value": 59312.02 }] }
+      ]
+    }
+  ]
+}
+```
+
+Contract rules: validate IDs and parameters against the registry, reject unknown/out-of-range configs, use closed candles only, return UTC timestamps aligned with candles, include nulls for warm-up periods, and return source/version/as-of metadata. Missing history should be an explicit 404, never synthetic output.
+
+### `POST /explain/indicators`
+
+Request example:
+
+```json
+{
+  "symbol": "BTC/USDT",
+  "timeframe": "1h",
+  "as_of": "2026-11-28T21:00:00Z",
+  "indicators": [{ "id": "rsi", "instance_id": "rsi-main", "params": { "period": 14 } }]
+}
+```
+
+Response example:
+
+```json
+{
+  "symbol": "BTC/USDT",
+  "timeframe": "1h",
+  "as_of": "2026-11-28T21:00:00Z",
+  "sections": [{ "indicator_id": "rsi", "text": "..." }],
+  "disclaimer": "For educational use only. This dashboard presents historical calculations and is not financial advice."
+}
+```
+
+Text must be generated by backend deterministic templates over validated backend readings, not an LLM or frontend-authored interpretation. It must avoid trade advice and unsupported numbers.
+
+## TypeScript contracts
+
+These are frontend-facing shapes. Keep existing API types compatible; tighten types only when verified against FastAPI schemas.
+
+```ts
+export type Timeframe = "5m" | "15m" | "1h" | "4h" | "1d";
+export type UserRole = "admin" | "user";
+export type AuthTokens = {
+  access_token: string;
+  refresh_token: string;
+  token_type: "bearer";
+  expires_in: number;
+};
+export type UserResponse = { id: number; username: string; role: UserRole };
+export type CredentialsRequest = { username: string; password: string };
+export type BootstrapAdminRequest = CredentialsRequest & { bootstrap_token: string };
+export type RefreshRequest = { refresh_token: string };
+export type DeleteAccountRequest = { password: string };
+export type HealthResponse = { status: string };
+export type SymbolsResponse = { symbols: string[]; timeframes: Timeframe[] };
+export type Candle = {
+  timestamp: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+};
+export type RowsResponse<T> = {
+  symbol: string;
+  timeframe: Timeframe;
+  as_of: string;
+  rows: T[];
+};
+export type FeatureRow = Candle & Record<string, string | number | boolean | null>;
+export type Zone = {
+  lower: number;
+  upper: number;
+  touch_count: number;
+  last_touch_time: string | null;
+  type: string;
+};
+export type ZonesResponse = {
+  symbol: string;
+  timeframe: Timeframe;
+  as_of: string;
+  zones: Zone[];
+};
+export type Analog = {
+  timestamp: string;
+  distance: number;
+  forward_return: number;
+  outcome: string;
+  is_up: boolean;
+};
+export type AnalogsResponse = {
+  symbol: string;
+  timeframe: Timeframe;
+  as_of: string;
+  summary: {
+    n: number;
+    up_share: number | null;
+    ci_low: number | null;
+    ci_high: number | null;
+    median_forward_return: number | null;
+    status: string;
+    nearest_analog_timestamps: string[];
+  };
+  analogs: Analog[];
+};
+export type EvidenceResponse = {
+  schema_version: string;
+  symbol: string;
+  timeframe: Timeframe;
+  as_of: string;
+  generated_at: string;
+  source: string;
+  dataset_version: string;
+  latest_candle: Candle;
+  indicators: Record<string, number | null>;
+  structure: Record<string, string | boolean | object | null>;
+  levels: Record<string, number | null>;
+  imbalance: Record<string, object>;
+  liquidity: Record<string, number | boolean | null>;
+  zones: Zone[];
+  analogs: AnalogsResponse["summary"];
+  data_quality: { is_warmup: boolean; gap_in_lookback: boolean };
+  models: Record<string, unknown> | null;
+  disclaimer: string;
+};
+export type ExplanationResponse = {
+  schema_version: string;
+  symbol: string | null;
+  timeframe: string | null;
+  as_of: string | null;
+  sections: Array<{ title: string; text: string }>;
+  glossary: Record<string, string>;
+  used_fallback: boolean;
+  disclaimer: string;
+};
+export type ModelPrediction = {
+  symbol: string;
+  timeframe: string;
+  as_of: string;
+  label_horizon_candles: number;
+  model_family: string;
+  model_version: string;
+  dataset_version: string;
+  probability_up: number;
+  calibration_note: string;
+  feature_driver_evidence: Array<{ feature: string; impact: number; scale: string }>;
+  disclaimer: string;
+};
+export type ModelValidation = {
+  schema_version: string;
+  symbol: string;
+  timeframe: string;
+  label_horizon_candles: number;
+  dataset_version: string;
+  train_rows: number;
+  validation_rows: number;
+  train_start: string;
+  train_end: string;
+  validation_start: string;
+  validation_end: string;
+  models: Record<string, {
+    metrics: Record<string, unknown>;
+    bootstrap_95_percent_intervals: Record<string, { low: number | null; high: number | null }>;
+    seed_metrics_mean_std?: Record<string, { mean: number; std: number }> | null;
+  }>;
+};
+export type AccountDataCategory =
+  | "preferences" | "drawings" | "layouts" | "watchlists" | "notes" | "reading_history";
+export type AccountDataItem<T = Record<string, unknown>> = { item_id: string; data: T };
+export type AccountDataList = { category: AccountDataCategory; items: AccountDataItem[] };
+export type AccountDataWrite<T = Record<string, unknown>> = { data: T };
+export type AccountExport = {
+  username: string;
+  role: UserRole;
+  preferences: Record<string, unknown>;
+  data: Record<
+    Exclude<AccountDataCategory, "preferences">,
+    Array<{ id: string; data: Record<string, unknown> }>
+  >;
+};
+export type IndicatorDefinition = {
+  id: string;
+  name: string;
+  description: string;
+  parameters: Array<{
+    id: string; type: "integer" | "number" | "boolean" | "enum";
+    default: number | string | boolean; min?: number; max?: number; options?: string[];
+  }>;
+  outputs: Array<{
+    id: string; name: string; render: "line" | "histogram" | "area" | "points";
+    placement: "overlay" | "pane"; unit: "price" | "value" | "volume" | "percent";
+  }>;
+};
+export type IndicatorRegistryResponse = { schema_version: string; indicators: IndicatorDefinition[] };
+export type IndicatorSelection = {
+  id: string; instance_id: string; params: Record<string, number | string | boolean>;
+};
+export type IndicatorSeriesRequest = {
+  symbol: string; timeframe: Timeframe; limit?: number; end?: string;
+  indicators: IndicatorSelection[];
+};
+export type IndicatorSeriesResponse = {
+  symbol: string; timeframe: Timeframe; as_of: string; dataset_version: string;
+  series: Array<{
+    indicator_id: string; instance_id: string;
+    outputs: Array<{
+      output_id: string;
+      points: Array<{ timestamp: string; value: number | null }>;
+    }>;
+  }>;
+};
+export type IndicatorExplanationRequest = {
+  symbol: string; timeframe: Timeframe; as_of?: string; indicators: IndicatorSelection[];
+};
+export type IndicatorExplanationResponse = {
+  symbol: string; timeframe: Timeframe; as_of: string;
+  sections: Array<{ indicator_id: string; text: string }>; disclaimer: string;
+};
+export type ApiError = {
+  detail:
+    | string
+    | Array<{ type: string; loc: Array<string | number>; msg: string }>;
+};
+```
+
+## Error behavior
+
+- Backend validation errors: HTTP 422 with `detail`.
+- Unsupported pair/timeframe or missing local data may return 404; distinguish these in the UI.
+- Missing model artifacts may return 503; artifact/data conflicts may return 409.
+- Auth errors include 401/403/409/429/503 depending on endpoint.
+- Preserve `detail` in user-visible errors; do not show stack traces or tokens.
+- Do not silently fall back to mock responses after a real API failure.
+
+## Mock-data plan
+
+1. Add deterministic, typed fixture data under `frontend/src/mocks/fixtures/`; use synthetic candles/indicators, the demo timestamp above, and clearly fictional usernames.
+2. Use an explicit development-only switch such as `VITE_USE_MOCKS=true`. Show a persistent **MOCK DATA** badge and include the selected scenario in the UI.
+3. Provide scenarios for dashboard success, empty/missing 5m history, API error, expired session, no account, authenticated user, admin, model artifacts missing, and model validation success.
+4. Mock only existing and proposed contracts. Future indicator registry/series fixtures must use the exact proposed types above.
+5. Mock auth must never claim a server account was created; it may simulate navigation only and must be visibly labelled.
+6. Disable mocks in production builds. Never automatically switch to mocks because the backend returned an error.
+7. Browser tests should run once against fixtures and once against the live local API where artifacts/data are present.

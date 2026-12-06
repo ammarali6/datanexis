@@ -1,8 +1,8 @@
 # DATANEXIS 60% Implementation Plan
 
-**Status:** P-A through P-E complete; P-F is partially implemented and browser-validated; P-G setup, extension, troubleshooting and CI work is complete
+**Status:** P-A through P-E complete; P-F prototype is partially implemented and browser-validated; Antigravity redesign preparation is complete but implementation has not started; P-G setup, extension, troubleshooting and CI work is complete
 **Prepared:** 2026-11-30
-**Updated:** 2026-12-02
+**Updated:** 2026-12-04
 **Scope:** Reach the agreed 60% milestone without claiming that milestone until its acceptance checks pass.
 
 ## 1. Verified baseline
@@ -18,6 +18,7 @@ The implementation and validation pass verified:
 - The full backend suite reports **88 passed**, with one non-blocking Starlette/httpx deprecation warning.
 - Dependencies and local run instructions are documented; GitHub Actions now runs backend tests and frontend typecheck/build on Windows runners.
 - The 5m dataset still needs separate confirmation/backfill; a selector entry does not imply local 5m history is present. CUDA was verified on the lab PC, not used during this frontend work.
+- 2026-12-04: Frontend redesign planning documents and an Antigravity prompt were prepared under `docs/frontend/`. No frontend or backend implementation changes were made for this preparation.
 - Binance's official USDⓈ-M Futures open-interest-statistics endpoint currently documents only the latest 30 days. Futures data is therefore deferred from training; reconsider display-only use if requested and verify retention at implementation time.
 
 ### Current milestone estimate
@@ -184,7 +185,7 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 
 ### P-F — React dashboard and Model Lab
 
-**Current state:** A React/Vite/TypeScript dashboard builds and typechecks. Browser validation against the local API confirmed stored market evidence, BTC/USDT 1h validation/prediction responses, 4h display, replay mode, theme switching, latest-bar drawing template plus undo, Model Lab ECE comparison and feature-impact bars, and a successful Binance WebSocket connection. The 88-test backend suite also passes. Remaining checklist gaps are drag-and-drop panels, a reliability curve and confirmed 5m local history.
+**Current state:** The existing React/Vite/TypeScript prototype builds and typechecks and has been browser-validated for basic chart/evidence, model, replay, theme and live-display behavior. It does not meet the new full drawing, backend-driven configurable indicator, one-file plugin, and complete saved-layout requirements. On 2026-12-04, `docs/frontend/` and `.agent/` preparation documents were added for a Google Antigravity frontend redesign. The redesign has not started; backend source was not changed.
 
 **Deliverables**
 
@@ -193,11 +194,12 @@ The holdout results are near chance and do not demonstrate a robust predictive e
 - Add at most four candle-color presets and four canvas presets, including color-blind-safe options; provide preview and reset.
 - Persist drawings per signed-in user and pair/timeframe; retain requested tools plus undo/redo, lock/hide, object list, templates and safe deletion.
 - Add login/admin bootstrap and user creation, per-user saved panel visibility/order, Model Lab validation comparisons with ECE and feature-impact visualizations, and explainer interactions. Drag-and-drop panels and a validation reliability curve are not yet implemented.
+- Redesign the frontend in `frontend/` with an original chart interface, full editable drawings, backend indicator registry/series integration, per-user indicator sets, widget/theme one-file extension, and browser-agent verification. Keep any missing API work documented in `docs/frontend/BACKEND_REQUESTS.md`; do not change backend code as part of the Antigravity frontend task.
 - Keep source, UTC as-of, dataset version and disclaimer visible.
 
 **Acceptance checks**
 
-- Browser verification covers the loaded dashboard and Model Lab, 4h display, replay disabling live mode, theme switching, adding/undoing the latest-bar drawing template, calibration ECE bars, feature-impact bars and a successful live WebSocket connection. It does not yet cover user account isolation in-browser, every timeframe, saved drawings/layouts, or drag-and-drop.
+- The existing prototype's browser checks do not count as acceptance of the redesigned frontend. Verify every redesign phase with the browser agent using `.agent/workflows/verify-ui.md`; distinguish mock checks from API-backed checks and record unavailable backend features.
 - No network calls other than approved Binance feeds and explicitly configured local services.
 - Classic Streamlit/Plotly chart remains available until migration approval.
 
