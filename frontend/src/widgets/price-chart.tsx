@@ -1,10 +1,12 @@
 import { KlineChartCanvas } from "../chart/KlineChartCanvas";
+import { TradingViewAdvancedChart } from "../chart/TradingViewAdvancedChart";
 import { StatePanel } from "../components/StatePanel";
 import { DrawingPanel } from "../features/drawings/DrawingPanel";
 import { getIndicatorAdapter } from "../indicators/registry";
+import { useState } from "react";
 import type { WidgetDescriptor, WidgetRenderContext } from "./types";
 
-function PriceChartWidget({
+function DatanexisChart({
   symbol,
   timeframe,
   onSelectTimeframe,
@@ -167,6 +169,66 @@ function PriceChartWidget({
             onSetImportError={onSetDrawingImportError}
           />
         </>
+      )}
+    </div>
+  );
+}
+
+function PriceChartWidget(props: WidgetRenderContext) {
+  const [activeChartTab, setActiveChartTab] = useState<
+    "datanexis" | "tradingview"
+  >("datanexis");
+
+  return (
+    <div className="evidence-panel-body">
+      <div className="chart-tabs" role="tablist" aria-label="Chart source">
+        <button
+          type="button"
+          role="tab"
+          id="datanexis-chart-tab"
+          aria-selected={activeChartTab === "datanexis"}
+          aria-controls="datanexis-chart-panel"
+          className={activeChartTab === "datanexis" ? "active" : ""}
+          onClick={() => setActiveChartTab("datanexis")}
+        >
+          Datanexis chart
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tradingview-chart-tab"
+          aria-selected={activeChartTab === "tradingview"}
+          aria-controls="tradingview-chart-panel"
+          className={activeChartTab === "tradingview" ? "active" : ""}
+          onClick={() => setActiveChartTab("tradingview")}
+        >
+          Full TradingView chart
+        </button>
+      </div>
+
+      {activeChartTab === "datanexis" && (
+        <div
+          role="tabpanel"
+          id="datanexis-chart-panel"
+          aria-labelledby="datanexis-chart-tab"
+        >
+          <DatanexisChart {...props} />
+        </div>
+      )}
+
+      {activeChartTab === "tradingview" && (
+        <div
+          role="tabpanel"
+          id="tradingview-chart-panel"
+          aria-labelledby="tradingview-chart-tab"
+        >
+          <TradingViewAdvancedChart
+            symbol={props.symbol}
+            timeframe={props.timeframe}
+            canvasTheme={props.canvasTheme}
+            heightPx={props.heightPx}
+          />
+        </div>
       )}
     </div>
   );
