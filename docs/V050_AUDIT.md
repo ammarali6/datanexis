@@ -2,11 +2,12 @@
 
 **Audit scope:** source, docs, local file metadata, tests by inspection, and
 available compute. The initial Step 0 audit was read only. After the owner
-approved Step 2, the Phase 1 daily statistics backend and API contract were
-added; 91 backend tests passed with the guarded final-evaluation file excluded.
-No model was trained and no dataset was downloaded. The new TradingView chart
-tab was reviewed in source; interactive browser inspection was unavailable
-because the browser access host was unavailable.
+approved Step 2, the Phase 1 statistics and Phase 2 key-level backends and API
+contracts were added; 100 backend tests passed with the guarded
+final-evaluation file excluded. No model was trained and no dataset was
+downloaded. The new TradingView chart tab was reviewed in source; interactive
+browser inspection was unavailable because the browser access host was
+unavailable.
 
 ## Feature audit
 
@@ -20,9 +21,9 @@ because the browser access host was unavailable.
 | F3 — daily bias at the day open | PARTIAL | `backend/app/api/routes.py` (`GET /model/predict`, `/model/validation`), `ml/registry.py`, `ml/results/validation_scores_*.json` | A 1h, four-candle direction model exists. It is not a daily-open feature set/target and does not produce the requested daily calibrated bias with daily sample count. |
 | F4 — user-defined Bias Check and invalidation | MISSING | No matching API route or service found; account `notes` is generic JSON storage only. | Define idea time/level, target, invalidation, resolution horizon, adverse excursion and conditional historical comparison; implement and test the service/API. |
 | F5 — historical time, distance, session and volatility statistics | PARTIAL | `backend/app/services/statistics.py`, `backend/app/api/routes.py` (`GET /statistics/daily`), `backend/tests/test_statistics.py`, and the updated `docs/frontend/API_CONTRACT.md` provide closed-1h day/session/time/target summaries, prior-only volatility filters, Wilson intervals and N<30 handling. | Antigravity still needs to render the API; verify the agreed definitions against the owner's product review before release. |
-| F6 — daily P1/P2 pivot zones | PARTIAL | `backend/app/services/features/pivots.py`, `backend/app/services/features/structure.py`, `backend/tests/test_pivots_structure.py` | Confirmed generic five-bar pivots support structure; the approved default is P1 as the first confirmed pivot after UTC day open and P2 as the next confirmed pivot of the opposite type. Sequencing and P1/P2 zones are not implemented. |
-| F7 — 4h/1d volume profile and reaction score | PARTIAL | `backend/app/services/features/levels.py`, evidence schema `backend/app/schemas/evidence.py` | Previous-week high/low/close and pivot zones exist. Deterministic POC/VAH/VAL/volume nodes, configurable ranges, level labels, a reaction definition and trained reaction score are absent. |
-| F8 — Fibonacci evidence levels with checkboxes and labels | PARTIAL | Fibonacci user drawing in `frontend/src/drawings/types.ts`; no corresponding backend fields/API or level selection panel found | A user-authored Fibonacci retracement exists. Evidence-backed 0.5/0.618/0.75 (and optional) levels, visibility selection, and explicit range/source labels remain to be built. |
+| F6 — daily P1/P2 pivot zones | PARTIAL | `backend/app/services/key_levels.py`, `backend/app/api/routes.py` (`GET /levels/key`), `backend/tests/test_key_levels.py` | Confirmed daily P1/P2 and pivot-candle zones now have causal backend payloads. Antigravity display and browser validation remain. |
+| F7 — 4h/1d volume profile and reaction score | PARTIAL | `backend/app/services/volume_profile.py`, `backend/app/schemas/levels.py`, `backend/tests/test_key_levels.py` | Deterministic POC/VAH/VAL, configurable bins/value area, local volume nodes, source coverage and conservation are implemented. A trained reaction score remains a separately gated job; Antigravity display remains. |
+| F8 — Fibonacci evidence levels with checkboxes and labels | PARTIAL | `backend/app/services/key_levels.py`, `backend/app/api/routes.py` (`GET /levels/key`), `backend/tests/test_key_levels.py` | Evidence-based 0.5/0.618/0.75 retracements and optional ratios include confirmed source ranges. Frontend visibility checkboxes/display remain. |
 | F9 — trained explainer with validated fallback | PARTIAL | `backend/app/services/narration/explainer.py`, `backend/tests/test_explainer.py`, `/explain` | Deterministic glossary/templates, numeric validation, advice wording checks and a safe fallback exist. No trained/fine-tuned language model or evidence-based daily bias suggestion exists. |
 | F10 — accounts, saved data, Model Lab, replay, layout, evidence and disclaimer | PARTIAL | `backend/app/schemas/auth.py`, `backend/app/api/routes.py` account routes, `frontend/src/App.tsx`, `frontend/src/features/account/AccountPanel.tsx`, `frontend/src/features/model-lab/ModelLabPanel.tsx`, `frontend/src/components/DisclaimerFooter.tsx` | Login/admin creation and owner-scoped generic JSON categories exist; drawings, layouts, preferences, replay, Model Lab, evidence panels and disclaimer exist. `indicator_sets` is not an accepted category; notes, reading history and watchlist persistence are not fully wired through the UI. |
 | F11 — release versioning and GitHub release workflow | PARTIAL | `.github/workflows/ci.yml`, Git tag `v0.10`, branch `release/v0.50` based on `30625fa` | CI already runs backend pytest and frontend typecheck/build. `VERSION`, `CHANGELOG.md`, release checklist, v0.50 tag, GitHub Release and release PR are absent. |
@@ -54,7 +55,7 @@ because the browser access host was unavailable.
 - Backend tests cover API, ingestion/validation, features, pivots, zones,
   analogs, leakage, model API, explainer, training preparation, splits and auth.
   Frontend tests cover API clients/errors, registries, drawings, mock guards and
-  TradingView symbol/timeframe mappings. During Phase 1, 91 backend tests
+  TradingView symbol/timeframe mappings. During Phase 2, 100 backend tests
   passed with `backend/tests/test_final_evaluation.py` excluded. The guarded
   file was not run or inspected.
 - The active branch is `release/v0.50`, created from `feature/frontend` at

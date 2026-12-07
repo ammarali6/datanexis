@@ -13,14 +13,16 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 |---|---|---|---|---|
 | EXISTS | `GET /health` | No | `GET /health` | `HealthResponse` |
 | EXISTS | `GET /symbols` | No | `GET /symbols` | `SymbolsResponse` with configured symbols/timeframes |
-| EXISTS | `GET /candles` | No | `GET /candles?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2026-11-28T21:00:00Z` | `RowsResponse<Candle>`; 404 if local partition is missing |
+| EXISTS | `GET /candles` | No | `GET /candles?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2025-06-30T12:00:00Z` | `RowsResponse<Candle>`; 404 if local partition is missing |
 | EXISTS | `GET /statistics/daily` | No | `GET /statistics/daily?symbol=BTC%2FUSDT&t=2025-06-30T12:00:00Z&target_atr=1` | `DailyStatisticsResponse`; descriptive closed-1h statistics, capped at the configured validation end |
-| EXISTS | `GET /features` | No | `GET /features?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2026-11-28T21:00:00Z` | `RowsResponse<FeatureRow>`; fixed precomputed feature set, not a selectable registry |
-| EXISTS | `GET /zones` | No | `GET /zones?symbol=BTC%2FUSDT&timeframe=1h&t=2026-11-28T21:00:00Z` | `ZonesResponse` |
-| EXISTS | `GET /analogs` | No | `GET /analogs?symbol=BTC%2FUSDT&timeframe=1h&t=2026-11-28T21:00:00Z` | `AnalogsResponse` |
-| EXISTS | `GET /evidence` | No | `GET /evidence?symbol=BTC%2FUSDT&timeframe=1h&t=2026-11-28T21:00:00Z` | `EvidenceResponse` |
-| EXISTS | `GET /explain` | No | `GET /explain?symbol=BTC%2FUSDT&timeframe=1h&t=2026-11-28T21:00:00Z` | `ExplanationResponse`; deterministic backend-generated sections/glossary |
-| EXISTS | `GET /model/predict` | No | `GET /model/predict?symbol=BTC%2FUSDT&timeframe=1h&family=gru_ensemble&t=2026-11-28T21:00:00Z` | `ModelPrediction`; supported timeframe is primary `1h`; artifacts must be installed locally |
+| EXISTS | `GET /features` | No | `GET /features?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2025-06-30T12:00:00Z` | `RowsResponse<FeatureRow>`; fixed precomputed feature set, not a selectable registry |
+| EXISTS | `GET /zones` | No | `GET /zones?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `ZonesResponse` |
+| EXISTS | `GET /levels/key` | No | `GET /levels/key?symbol=BTC%2FUSDT&t=2025-06-30T12:00:00Z&include_optional_fibonacci=true` | `KeyLevelsResponse`; confirmed daily pivots, reference levels, and labelled Fibonacci levels |
+| EXISTS | `GET /levels/profile` | No | `GET /levels/profile?symbol=BTC%2FUSDT&timeframe=4h&t=2025-06-30T12:00:00Z&lookback_days=30` | `VolumeProfileResponse`; deterministic OHLCV range profile with source coverage |
+| EXISTS | `GET /analogs` | No | `GET /analogs?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `AnalogsResponse` |
+| EXISTS | `GET /evidence` | No | `GET /evidence?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `EvidenceResponse` |
+| EXISTS | `GET /explain` | No | `GET /explain?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `ExplanationResponse`; deterministic backend-generated sections/glossary |
+| EXISTS | `GET /model/predict` | No | `GET /model/predict?symbol=BTC%2FUSDT&timeframe=1h&family=gru_ensemble&t=2025-06-30T12:00:00Z` | `ModelPrediction`; supported timeframe is primary `1h`; artifacts must be installed locally |
 | EXISTS | `GET /model/validation` | No | `GET /model/validation?symbol=BTC%2FUSDT` | `ModelValidation`; validation data only |
 | EXISTS | `POST /auth/bootstrap` | No; one time | `POST /auth/bootstrap` with `BootstrapAdminRequest` | `UserResponse`, status 201; 409 after first account; requires configured bootstrap token |
 | EXISTS | `POST /auth/admin/users` | Admin | `POST /auth/admin/users` with `CredentialsRequest` | `UserResponse`, status 201 |
@@ -63,6 +65,34 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
   unsupported target multiplier return 422. The response includes the effective
   closed-candle `as_of`, dataset version, included date range, exclusions,
   educational disclaimer, and filter definitions.
+
+### `GET /levels/key` and `GET /levels/profile` (implemented)
+
+- Both routes use the shared train+validation-only history loader. They clamp
+  `t` at `val_end + 1 day`, read only month partitions through `val_end`, and
+  return the effective closed-candle `as_of` and dataset version.
+- `/levels/key` uses closed 1h bars. It returns the UTC-day P1/P2 sequence
+  (P1 first confirmed pivot; P2 next opposite-type pivot), previous completed
+  UTC week/month high-low-close with source completeness flags, the latest
+  confirmed swing high/low, and Fibonacci levels from the latest confirmed
+  opposite-pivot pair in a gap-free segment. Default ratios are 0.500, 0.618,
+  and 0.750. `include_optional_fibonacci=true` adds 0.236, 0.382, and 0.786.
+- A P1/P2 zone is the full high-low range of its source pivot candle; the
+  payload retains the pivot time and time its confirmation became available.
+- Each reference level has an ID, type, display label, price, UTC source range,
+  source label, completeness flag, and availability time. The frontend can
+  toggle reference `level_type` groups, P1/P2, and individual Fibonacci ratios;
+  it must not calculate levels.
+- `/levels/profile` accepts only `timeframe=4h` or `1d`. Defaults: trailing 30
+  days, 48 bins, and 70% value area. Valid bounds are 7–365 days, 12–200 bins,
+  and value-area fraction 0.5–0.9. Candle volume is allocated proportionally
+  over each OHLC high-low range; response includes every bin, POC/VAH/VAL, up to
+  three local high/low volume nodes, source-volume conservation and expected,
+  missing, and actual candle counts with a completeness flag. This is an OHLCV
+  approximation, not trade-level volume.
+- Missing timeframe partitions return 404. Unsupported profile timeframes,
+  invalid bounds, and future `t` return 422. Partial period coverage is reported
+  rather than silently filled.
 
 ### Auth and saved-data details
 
@@ -108,7 +138,7 @@ Request example:
   "symbol": "BTC/USDT",
   "timeframe": "1h",
   "limit": 500,
-  "end": "2026-11-28T21:00:00Z",
+  "end": "2024-06-30T12:00:00Z",
   "indicators": [
     { "id": "ema", "instance_id": "ema-fast", "params": { "period": 20 } },
     { "id": "rsi", "instance_id": "rsi-main", "params": { "period": 14 } }
@@ -122,14 +152,14 @@ Response example:
 {
   "symbol": "BTC/USDT",
   "timeframe": "1h",
-  "as_of": "2026-11-28T21:00:00Z",
-  "dataset_version": "2026-11-28",
+  "as_of": "2024-06-30T12:00:00Z",
+  "dataset_version": "example-dataset",
   "series": [
     {
       "indicator_id": "ema",
       "instance_id": "ema-fast",
       "outputs": [
-        { "output_id": "value", "points": [{ "timestamp": "2026-11-28T20:00:00Z", "value": 59312.02 }] }
+        { "output_id": "value", "points": [{ "timestamp": "2024-06-30T11:00:00Z", "value": 100.0 }] }
       ]
     }
   ]
@@ -146,7 +176,7 @@ Request example:
 {
   "symbol": "BTC/USDT",
   "timeframe": "1h",
-  "as_of": "2026-11-28T21:00:00Z",
+  "as_of": "2024-06-30T12:00:00Z",
   "indicators": [{ "id": "rsi", "instance_id": "rsi-main", "params": { "period": 14 } }]
 }
 ```
@@ -157,7 +187,7 @@ Response example:
 {
   "symbol": "BTC/USDT",
   "timeframe": "1h",
-  "as_of": "2026-11-28T21:00:00Z",
+  "as_of": "2024-06-30T12:00:00Z",
   "sections": [{ "indicator_id": "rsi", "text": "..." }],
   "disclaimer": "For educational use only. This dashboard presents historical calculations and is not financial advice."
 }
@@ -255,6 +285,102 @@ export type SessionStatistic = {
   end_hour_utc: number;
   daily_high: RateStatistic;
   daily_low: RateStatistic;
+};
+export type DailyPivotPoint = {
+  label: "P1" | "P2";
+  pivot_type: "high" | "low";
+  price: number;
+  zone_lower: number;
+  zone_upper: number;
+  zone_definition: "pivot_candle_high_low";
+  pivot_time: string;
+  confirmed_at: string;
+};
+export type ReferenceLevel = {
+  level_id: string;
+  level_type: string;
+  label: string;
+  price: number;
+  source_timeframe: "1h";
+  source_range_start: string;
+  source_range_end: string;
+  source_range_label: string;
+  source_complete: boolean;
+  known_at: string;
+};
+export type FibonacciLevel = { ratio: number; label: string; price: number };
+export type KeyLevelsResponse = {
+  symbol: string;
+  source_timeframe: "1h";
+  as_of: string;
+  dataset_version: string;
+  utc_day: string;
+  daily_pivot_status: "complete" | "partial" | "no_pivots";
+  daily_pivots: DailyPivotPoint[];
+  reference_levels: ReferenceLevel[];
+  fibonacci: {
+    status: "available" | "unavailable";
+    direction: "up" | "down" | null;
+    source_range_label: string | null;
+    first_anchor: {
+      pivot_type: "high" | "low";
+      price: number;
+      pivot_time: string;
+      confirmed_at: string;
+    } | null;
+    second_anchor: {
+      pivot_type: "high" | "low";
+      price: number;
+      pivot_time: string;
+      confirmed_at: string;
+    } | null;
+    levels: FibonacciLevel[];
+    includes_optional_levels: boolean;
+  };
+  disclaimer: string;
+};
+export type VolumeProfileBin = {
+  index: number;
+  price_low: number;
+  price_high: number;
+  allocated_volume: number;
+  volume_share: number;
+};
+export type VolumeProfileLevel = {
+  label: string;
+  price: number;
+  bin_low: number;
+  bin_high: number;
+  allocated_volume: number;
+  volume_share: number;
+};
+export type VolumeProfileResponse = {
+  symbol: string;
+  timeframe: "4h" | "1d";
+  as_of: string;
+  dataset_version: string;
+  requested_range_start: string;
+  source_range_start: string;
+  source_range_end: string;
+  source_range_label: string;
+  source_candle_count: number;
+  expected_candle_count: number;
+  missing_candle_count: number;
+  source_complete: boolean;
+  source_volume: number;
+  allocated_volume: number;
+  volume_conservation_error: number;
+  value_area_fraction: number;
+  bin_count: number;
+  price_low: number;
+  price_high: number;
+  poc: VolumeProfileLevel;
+  vah: VolumeProfileLevel;
+  val: VolumeProfileLevel;
+  high_volume_nodes: VolumeProfileLevel[];
+  low_volume_nodes: VolumeProfileLevel[];
+  bins: VolumeProfileBin[];
+  disclaimer: string;
 };
 export type DailyStatisticsResponse = {
   symbol: string;

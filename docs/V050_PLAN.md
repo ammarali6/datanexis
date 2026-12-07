@@ -1,8 +1,8 @@
 # DATANEXIS v0.50 plan
 
-**Status:** owner approved the plan with `continue`; Phase 1 is complete. This
-approval authorizes the v0.50 phase workflow, but data downloads and model
-training still require their separate gates. The audit is in
+**Status:** owner approved the plan with `continue`; backend Phases 1 and 2 are
+complete. The Antigravity UI work and any model training remain separately
+gated. Data downloads still require the owner's selected option. The audit is in
 [`V050_AUDIT.md`](V050_AUDIT.md); candidate training work is in
 [`TRAINING_PLAN.md`](TRAINING_PLAN.md).
 
@@ -48,6 +48,19 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   run or inspected. No model training or data download occurred.
 - The Phase 1 change scope is isolated from existing unrelated working-tree
   files, which remain unstaged.
+
+## Phase 2 checkpoint
+
+- Implemented `GET /levels/key` and `GET /levels/profile`: P1/P2 zones, previous
+  week/month and confirmed swing references, gap-safe Fibonacci retracements,
+  and deterministic 4h/1d volume profiles with POC/VAH/VAL, local volume nodes,
+  source completeness, and volume conservation reporting. Protocol version 0.6
+  records the definitions; the frontend API contract now includes typed shapes.
+- Verification: 100 backend tests passed with
+  `backend/tests/test_final_evaluation.py` excluded. That guarded file was not
+  run or inspected. No model training or data download occurred.
+- Frontend rendering remains for the Antigravity specification phase. A trained
+  level-reaction score remains pending a separately approved training job.
 
 ## Data expansion estimates and gate
 

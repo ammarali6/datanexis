@@ -36,6 +36,7 @@ from app.schemas.auth import (
 from app.schemas.model import ModelPredictionPayload, ModelValidationPayload
 from app.schemas.ohlcv import timeframe_to_timedelta
 from app.schemas.statistics import DailyStatisticsPayload
+from app.schemas.levels import KeyLevelsPayload, VolumeProfilePayload
 from app.services.analogs.retrieval import find_analogs
 from app.services.analogs.uncertainty import summarize
 from app.services.evidence_service import (
@@ -46,6 +47,8 @@ from app.services.evidence_service import (
     validate_market,
 )
 from app.services.statistics import build_daily_statistics
+from app.services.key_levels import build_key_levels
+from app.services.volume_profile import build_volume_profile
 from app.services.narration.explainer import explain_evidence
 from app.services.features.zones import zones_at
 from app.services.authentication import (
@@ -439,6 +442,58 @@ def get_zones(
         as_of=as_of.to_pydatetime(),
         zones=[ZonePayload.model_validate(zone) for zone in zones],
     )
+
+
+@router.get("/levels/key", response_model=KeyLevelsPayload)
+def get_key_levels(
+    request: Request,
+    symbol: str,
+    t: datetime | None = None,
+    include_optional_fibonacci: bool = False,
+) -> KeyLevelsPayload:
+    settings = _settings(request)
+    if symbol not in settings.symbols:
+        raise HTTPException(status_code=404, detail=f"Unknown symbol: {symbol}")
+    try:
+        return build_key_levels(
+            symbol,
+            t,
+            include_optional_fibonacci=include_optional_fibonacci,
+            settings=settings,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/levels/profile", response_model=VolumeProfilePayload)
+def get_volume_profile(
+    request: Request,
+    symbol: str,
+    timeframe: str,
+    t: datetime | None = None,
+    lookback_days: int = Query(default=30, ge=7, le=365),
+    bin_count: int = Query(default=48, ge=12, le=200),
+    value_area_fraction: float = Query(default=0.70, ge=0.5, le=0.9),
+) -> VolumeProfilePayload:
+    settings = _settings(request)
+    if symbol not in settings.symbols:
+        raise HTTPException(status_code=404, detail=f"Unknown symbol: {symbol}")
+    try:
+        return build_volume_profile(
+            symbol,
+            timeframe,
+            t,
+            lookback_days=lookback_days,
+            bin_count=bin_count,
+            value_area_fraction=value_area_fraction,
+            settings=settings,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.get("/analogs", response_model=AnalogsResponsePayload)

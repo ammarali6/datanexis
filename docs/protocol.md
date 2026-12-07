@@ -1,6 +1,6 @@
 # Datanexis Protocol
 
-**Version:** 0.5 (v0.50 historical daily statistics)
+**Version:** 0.6 (v0.50 daily statistics and evidence levels)
 **Status:** Definitions below are fixed BEFORE any model is trained. Items marked `[DECISION]` must be confirmed, then this file is frozen and any later change is logged in the Change Log at the bottom.
 
 Principle: Python calculates every number. Text (template or optional local LLM) only explains a validated payload.
@@ -255,6 +255,41 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
   the status is `insufficient_evidence`; counts remain visible. Breakdowns are
   descriptive, and multiple-comparison warnings are shown.
 
+## 12b. Key levels and volume profile
+
+- Daily P1/P2 use 1h pivots only after their confirmation candle has closed.
+  P1 is the first pivot confirmed during the UTC day; P2 is the next confirmed
+  pivot of the opposite type. When confirmation times tie, sort by pivot time,
+  then high before low. A pivot may have formed before the day opened if its
+  confirmation occurs during that day. The displayed zone is the full
+  high-low range of the source pivot candle, with that candle and confirmation
+  time included in the payload.
+- Confirmed swing and Fibonacci calculations reset at a missing 1h interval.
+  Fibonacci uses the latest confirmed pivot and its nearest earlier confirmed
+  pivot of the opposite type in the same uninterrupted segment. Retracement
+  ratios shown by default are 0.500, 0.618, and 0.750. Optional ratios are
+  0.236, 0.382, and 0.786. Levels are labelled with both confirmed source
+  pivots and their times.
+- Previous UTC week/month high, low, and close use the last completed period.
+  Each level reports its source range and whether every expected 1h candle was
+  present; incomplete ranges are explicitly marked.
+- Volume profiles use closed 4h or 1d candles. The default range is the prior
+  30 days ending at effective `as_of`, configurable from 7 to 365 days; the
+  default is 48 equal-price bins, configurable from 12 to 200. Candle volume is
+  distributed uniformly across its high-low range in proportion to price-bin
+  overlap. A zero-range candle assigns all its volume to the bin containing its
+  close. This is an OHLCV approximation, not exchange trade-level volume.
+- POC is the bin with the greatest allocated volume; ties use the lower-price
+  bin. The 70% default value area starts at POC and expands toward the adjacent
+  bin with more volume until its target is reached; ties expand lower first.
+  VAH is the upper edge of the final included bin and VAL is the lower edge.
+  High/low volume nodes are local bin maxima/minima, ranked by allocated volume;
+  at most three of each are returned. The response includes bins and a volume
+  conservation check. Missing candles are never filled and source coverage is
+  reported.
+- Newly added historical level/profile endpoints use the same train+validation
+  cutoff as Section 12a and may not open monthly partitions after `val_end`.
+
 ---
 
 ## 13. Limitations and disclaimer
@@ -277,3 +312,4 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
 | 2026-11-29 | 0.3 | Added Section 9c scale-free ML feature set and analog spacing rule | Prevent raw price levels and clustered analog examples from biasing ML inputs/results |
 | 2026-12-01 | 0.4 | Added 5m history from 2023-01-01, retained 1h-only model inputs, and defined equivalent zone expiry across timeframes | Extend multi-timeframe data/features without changing the model's primary timeframe |
 | 2026-12-07 | 0.5 | Defined complete-day statistics, prior-only volatility/target measures, UTC sessions, sample thresholds, and a train+validation-only data cap | Make v0.50 descriptive statistics reproducible and prevent access to the spent locked holdout |
+| 2026-12-07 | 0.6 | Defined daily P1/P2 confirmation, gap-safe Fibonacci anchors, previous period source coverage, and deterministic 4h/1d volume profiles | Make evidence levels reproducible and preserve missing-data/volume approximation labels |

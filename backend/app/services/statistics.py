@@ -1,4 +1,3 @@
-import json
 from datetime import date, datetime
 from typing import Any
 
@@ -7,7 +6,6 @@ import pandas as pd
 
 from app.core.config import Settings, get_settings
 from app.schemas.evidence import EDUCATIONAL_DISCLAIMER
-from app.schemas.ohlcv import timeframe_to_timedelta
 from app.schemas.statistics import (
     DailyStatisticsPayload,
     DistanceStatistic,
@@ -18,6 +16,7 @@ from app.schemas.statistics import (
     TargetDirectionStatistic,
     TargetTimeStatistic,
 )
+from app.services.history import dataset_version, load_analysis_candles
 
 
 MIN_STATISTICAL_SAMPLE = 30
@@ -37,70 +36,6 @@ MULTIPLE_COMPARISON_WARNING = (
     "comparisons. Treat isolated high rates as descriptive, not as evidence of "
     "a reliable trading edge."
 )
-
-
-def _utc_timestamp(value: datetime | str | pd.Timestamp) -> pd.Timestamp:
-    timestamp = pd.Timestamp(value)
-    if timestamp.tzinfo is None:
-        return timestamp.tz_localize("UTC")
-    return timestamp.tz_convert("UTC")
-
-
-def _load_candles_before(
-    symbol: str,
-    cutoff: pd.Timestamp,
-    settings: Settings,
-) -> pd.DataFrame:
-    partition = settings.paths.cleaned / symbol.replace("/", "") / "1h"
-    if not partition.is_dir():
-        raise FileNotFoundError(f"No 1h data found for {symbol} in {partition}.")
-
-    # Monthly partition selection prevents any file after the requested month
-    # (and, in particular, the locked test period) from being opened.
-    last_allowed_month = (cutoff - pd.Timedelta(nanoseconds=1)).strftime("%Y-%m")
-    paths = [
-        path
-        for path in sorted(partition.glob("*.parquet"))
-        if path.stem <= last_allowed_month
-    ]
-    if not paths:
-        raise FileNotFoundError(
-            f"No 1h data found for {symbol} before {cutoff.isoformat()}."
-        )
-
-    frames: list[pd.DataFrame] = []
-    for path in paths:
-        frame = pd.read_parquet(
-            path,
-            filters=[("timestamp", "<", cutoff.to_pydatetime())],
-        )
-        if not frame.empty:
-            frames.append(frame)
-    if not frames:
-        raise FileNotFoundError(
-            f"No 1h candles found for {symbol} before {cutoff.isoformat()}."
-        )
-
-    result = pd.concat(frames, ignore_index=True)
-    result["timestamp"] = pd.to_datetime(result["timestamp"], utc=True)
-    return (
-        result.loc[result["timestamp"].lt(cutoff)]
-        .sort_values("timestamp")
-        .drop_duplicates("timestamp", keep="last")
-        .reset_index(drop=True)
-    )
-
-
-def _dataset_version(settings: Settings) -> str:
-    manifest_path = settings.paths.cleaned / "manifest.json"
-    if not manifest_path.is_file():
-        raise FileNotFoundError(f"Dataset manifest not found: {manifest_path}")
-    with manifest_path.open(encoding="utf-8") as manifest_file:
-        manifest = json.load(manifest_file)
-    version = manifest.get("dataset_version")
-    if not isinstance(version, str) or not version:
-        raise ValueError(f"Dataset manifest has no dataset_version: {manifest_path}")
-    return version
 
 
 def _rate(events: int, n: int, z: float) -> RateStatistic:
@@ -381,26 +316,11 @@ def build_daily_statistics(
     if not np.isfinite(target_atr) or target_atr <= 0 or target_atr > 5:
         raise ValueError("target_atr must be greater than 0 and at most 5.")
 
-    now = pd.Timestamp.now(tz="UTC")
-    requested_as_of = now if as_of is None else _utc_timestamp(as_of)
-    if requested_as_of > now:
-        raise ValueError("The requested time is in the future.")
-
-    # Statistics use only the declared train+validation period. Never open a
-    # partition in the locked test interval, even when the request is later.
-    validation_end = pd.Timestamp(settings.val_end, tz="UTC") + pd.Timedelta(days=1)
-    cutoff = min(requested_as_of, validation_end)
-    candles = _load_candles_before(symbol, cutoff, settings)
-    close_times = pd.to_datetime(candles["timestamp"], utc=True) + pd.Timedelta(
-        timeframe_to_timedelta("1h")
-    )
-    candles = candles.loc[close_times.le(cutoff)].copy()
-    if candles.empty:
-        raise FileNotFoundError("No closed 1h candles are available at the requested time.")
-
-    response_as_of = (
-        pd.Timestamp(candles.iloc[-1]["timestamp"])
-        + pd.Timedelta(timeframe_to_timedelta("1h"))
+    candles, response_as_of, cutoff = load_analysis_candles(
+        symbol,
+        "1h",
+        as_of,
+        settings,
     )
     daily, hourly_by_day, partial_days, incomplete_days = _daily_candles(
         candles,
@@ -479,7 +399,7 @@ def build_daily_statistics(
     return DailyStatisticsPayload(
         symbol=symbol,
         as_of=response_as_of.to_pydatetime(),
-        dataset_version=_dataset_version(settings),
+        dataset_version=dataset_version(settings),
         data_start=data_start,
         data_end=data_end,
         sample_count=sample_count,
