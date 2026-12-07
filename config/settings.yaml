@@ -49,6 +49,8 @@ analog_min_samples: 30
 analog_recent_exclusion_candles: 24
 analog_candidate_multiplier: 10
 analog_min_spacing_candles: 24
+fractal_window_candles: 48
+fractal_horizon_candles: 24
 zone_distance_cap_atr: 10
 analog_scaler_path: ml/results/analog_scaler_capped.json
 ml_log_return_periods:

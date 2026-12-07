@@ -1,6 +1,6 @@
 # Datanexis Protocol
 
-**Version:** 0.8 (v0.50 Colab daily-bias experiment protocol)
+**Version:** 0.9 (v0.50 Fractal Finder baseline protocol)
 **Status:** Definitions below are fixed BEFORE any model is trained. Items marked `[DECISION]` must be confirmed, then this file is frozen and any later change is logged in the Change Log at the bottom.
 
 Principle: Python calculates every number. Text (template or optional local LLM) only explains a validated payload.
@@ -135,6 +135,40 @@ Using confirmed pivots only:
 - **Spacing:** request up to `analog_candidate_multiplier × k` nearest candidates, then greedily keep nearest-to-farthest candidates at least `analog_min_spacing_candles` apart. Return fewer than `k` if spacing leaves fewer candidates; `n` is the number kept.
 - **Output per analog:** timestamp, distance, forward return over horizon H.
 - **Uncertainty:** show sample count `n`, share of up outcomes, and a 95% Wilson confidence interval. If `n < 30` after exclusions, show "insufficient evidence" instead of a percentage.
+
+## 8b. Fractal Finder historical path estimates
+
+- **Scope:** the initial v0.50 Fractal Finder is a deterministic historical
+  analog baseline. It is separate from the Section 8 indicator-vector analogs
+  and the Section 9 four-candle direction label.
+- **Window and horizon:** use the recommended 48 closed 1h closes ending at the
+  query candle and a 24-candle forward path. These are the current
+  implementation defaults; confirm or revise Question 4 in `V050_PLAN.md`
+  before any learned-model evaluation.
+- **Shape distance:** z-normalize each 48-close window independently using the
+  population standard deviation, then rank by root-mean-square Euclidean
+  distance. A flat window maps to zeros.
+- **Candidate eligibility:** require a complete, gap-free lookback and future
+  path. The candidate's full future path must end strictly before the query
+  window begins, so a historical example cannot overlap the query. Keep selected
+  examples at least `window + horizon` candles apart; return fewer than 50 when
+  this spacing or missing data requires it.
+- **Path scaling:** for each candidate and step `j` from 0 through 24, store
+  `(candidate_close[j] - candidate_start_close) / candidate_start_ATR`. The
+  backend maps each selected path to the query close and query ATR for chart
+  coordinates. Report per-outcome q25, median and q75 paths, plus each selected
+  analog's path and distance.
+- **Outcome groups:** label a path `up` when its endpoint close is greater than
+  its start close; otherwise label it `down` (including ties). Group summaries
+  carry their own `n` and `status`. A group below 30 examples is marked
+  `insufficient_evidence`; any values shown remain descriptive sample
+  summaries.
+- **Disclosure:** every path display says historical analog estimates describe
+  prior observations and are not forecasts. These paths are not trade signals.
+- **Not yet validated:** no DTW sensitivity comparison or learned path model is
+  included in this baseline endpoint. Any validation-based method selection or
+  model training needs a separately approved, train/validation-only job and a
+  purged horizon.
 
 ---
 
@@ -377,3 +411,4 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
 | 2026-12-07 | 0.6 | Defined daily P1/P2 confirmation, gap-safe Fibonacci anchors, previous period source coverage, and deterministic 4h/1d volume profiles | Make evidence levels reproducible and preserve missing-data/volume approximation labels |
 | 2026-12-07 | 0.7 | Defined causal daily bias features/baselines, daily label, ATR-based Bias Check outcomes, ambiguity/gap handling, and same-session comparison | Keep bias inputs causal, outcomes reproducible, and the locked test period out of analysis |
 | 2026-12-07 | 0.8 | Defined the Colab daily-bias train/calibration/evaluation split and paired Brier/ECE retention rule | Prevent calibration leakage and require measurable validation improvement before keeping a model |
+| 2026-12-08 | 0.9 | Defined the deterministic Fractal Finder window, horizon, non-overlap, ATR path scaling, outcome groups, and disclosure | Keep historical path summaries causal, reproducible, and explicitly descriptive |

@@ -15,13 +15,14 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 | EXISTS | `GET /symbols` | No | `GET /symbols` | `SymbolsResponse` with configured symbols/timeframes |
 | EXISTS | `GET /candles` | No | `GET /candles?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2025-06-30T12:00:00Z` | `RowsResponse<Candle>`; 404 if local partition is missing |
 | EXISTS | `GET /statistics/daily` | No | `GET /statistics/daily?symbol=BTC%2FUSDT&t=2025-06-30T12:00:00Z&target_atr=1` | `DailyStatisticsResponse`; descriptive closed-1h statistics, capped at the configured validation end |
-| EXISTS | `GET /bias/daily` | No | `GET /bias/daily?symbol=BTC%2FUSDT&t=2025-06-30T00:00:00Z` | `DailyBiasResponse`; validation baselines and explicit pending-model state; no fabricated prediction |
+| EXISTS | `GET /bias/daily` | No | `GET /bias/daily?symbol=BTC%2FUSDT&t=2025-06-30T00:00:00Z` | `DailyBiasResponse`; validation baselines and explicit no-retained-model state; no fabricated prediction |
 | EXISTS | `GET /bias/check` | No | `GET /bias/check?symbol=BTC%2FUSDT&direction=long&entered_at=2024-06-30T12:00:00Z&entry_price=60000` | `BiasCheckResponse`; entered idea path, ATR target/invalidation outcome, and prior same-session comparison |
 | EXISTS | `GET /features` | No | `GET /features?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2025-06-30T12:00:00Z` | `RowsResponse<FeatureRow>`; fixed precomputed feature set, not a selectable registry |
 | EXISTS | `GET /zones` | No | `GET /zones?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `ZonesResponse` |
 | EXISTS | `GET /levels/key` | No | `GET /levels/key?symbol=BTC%2FUSDT&t=2025-06-30T12:00:00Z&include_optional_fibonacci=true` | `KeyLevelsResponse`; confirmed daily pivots, reference levels, and labelled Fibonacci levels |
 | EXISTS | `GET /levels/profile` | No | `GET /levels/profile?symbol=BTC%2FUSDT&timeframe=4h&t=2025-06-30T12:00:00Z&lookback_days=30` | `VolumeProfileResponse`; deterministic OHLCV range profile with source coverage |
 | EXISTS | `GET /analogs` | No | `GET /analogs?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `AnalogsResponse` |
+| EXISTS | `GET /fractals` | No | `GET /fractals?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `FractalsResponse`; validation-capped, ATR-scaled historical paths with outcome groups |
 | EXISTS | `GET /evidence` | No | `GET /evidence?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `EvidenceResponse` |
 | EXISTS | `GET /explain` | No | `GET /explain?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `ExplanationResponse`; deterministic backend-generated sections/glossary |
 | EXISTS | `GET /model/predict` | No | `GET /model/predict?symbol=BTC%2FUSDT&timeframe=1h&family=gru_ensemble&t=2025-06-30T12:00:00Z` | `ModelPrediction`; supported timeframe is primary `1h`; artifacts must be installed locally |
@@ -41,6 +42,28 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 | TO BUILD | `POST /indicators/series` | No | `POST /indicators/series` with `IndicatorSeriesRequest` | `IndicatorSeriesResponse`; backend-computed series for requested IDs/configs |
 | TO BUILD | `POST /explain/indicators` | No | `POST /explain/indicators` with `IndicatorExplanationRequest` | `IndicatorExplanationResponse`; deterministic backend-only explanatory text |
 | TO BUILD | Account data category `indicator_sets` | Bearer | `GET/PUT/DELETE /account/data/indicator_sets/{item_id}` | Reuse the generic account-data shapes; server must allow/validate the new category |
+
+### `GET /fractals` (implemented)
+
+- The endpoint is limited to the configured primary timeframe (currently 1h) and
+  uses `load_analysis_features`, which caps the cutoff at `val_end + 1 day` and
+  selects only derived monthly partitions through validation. It does not open
+  a post-validation or locked-test partition.
+- The current defaults use the last 48 closed 1h closes and a 24-candle
+  historical path. Query and candidate windows must be complete and gap-free;
+  each candidate's full 24-candle path must end before the query window begins.
+  Selected candidate segments are at least 72 candles apart.
+- Similarity is the root-mean-square Euclidean distance between independently
+  z-normalized close windows. Each outcome group returns its count and status,
+  plus q25, median and q75 paths. Groups below 30 analogs are marked
+  `insufficient_evidence`.
+- Each analog path is normalized by ATR(14) at its historical start; returned
+  `price` coordinates are already mapped by the backend to the query close and
+  ATR. The response label says these are historical analog estimates, not
+  forecasts. The frontend renders the values and does not calculate paths.
+- No learned path model or DTW comparison is included in this baseline route.
+  A validation-based method comparison or training job remains separately
+  gated.
 
 ### `GET /statistics/daily` (implemented)
 
@@ -115,9 +138,11 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
   split chronologically: the first half is
   reserved for model calibration and the later half is the untouched evaluation
   interval. The API's baseline accuracy metrics use that later evaluation
-  interval. At least 60 validation dates are required for this split. The daily
-  classifier has not been trained: `model_status` is `not_trained`, and
-  `prediction_probability_bullish` is `null`.
+  interval. At least 60 validation dates are required for this split. No
+  daily-bias model met the predeclared retention rule in the Colab validation
+  experiment. `model_status` remains `not_trained`, and
+  `prediction_probability_bullish` is `null` because no qualifying artifact was
+  retained or integrated.
   The UI must show this as unavailable, never as a zero-probability prediction.
 - `/bias/check` requires `direction`, an exact UTC 1h candle-open timestamp
   `entered_at`, and positive `entry_price`. Defaults are a 1 ATR favorable
@@ -317,6 +342,46 @@ export type AnalogsResponse = {
     nearest_analog_timestamps: string[];
   };
   analogs: Analog[];
+};
+export type FractalPathPoint = {
+  step: number;
+  timestamp: string;
+  atr_multiple: number;
+  price: number;
+};
+export type FractalDistributionPoint = {
+  step: number;
+  timestamp: string;
+  median_atr_multiple: number;
+  q25_atr_multiple: number;
+  q75_atr_multiple: number;
+  median_price: number;
+  q25_price: number;
+  q75_price: number;
+};
+export type FractalAnalog = Analog & { path: FractalPathPoint[] };
+export type FractalOutcomeGroup = {
+  outcome: "up" | "down";
+  n: number;
+  status: "ok" | "insufficient_evidence";
+  path: FractalDistributionPoint[];
+};
+export type FractalsResponse = {
+  schema_version: string;
+  dataset_version: string;
+  symbol: string;
+  timeframe: Timeframe;
+  as_of: string;
+  method: "z_normalized_close_window_euclidean";
+  window_candles: number;
+  horizon_candles: number;
+  status: "ok" | "insufficient_evidence";
+  summary: AnalogsResponse["summary"];
+  analogs: FractalAnalog[];
+  outcome_groups: FractalOutcomeGroup[];
+  label: string;
+  disclaimer: string;
+  unavailable_reason: string | null;
 };
 export type RateStatistic = {
   n: number;

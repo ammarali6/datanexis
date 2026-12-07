@@ -152,3 +152,55 @@ class AnalogsResponsePayload(BaseModel):
     as_of: datetime
     summary: AnalogsPayload
     analogs: list[AnalogRecordPayload]
+
+
+class FractalAnalogPathPointPayload(BaseModel):
+    step: int
+    timestamp: datetime
+    atr_multiple: float
+    price: float
+
+
+class FractalDistributionPointPayload(BaseModel):
+    step: int
+    timestamp: datetime
+    median_atr_multiple: float
+    q25_atr_multiple: float
+    q75_atr_multiple: float
+    median_price: float
+    q25_price: float
+    q75_price: float
+
+
+class FractalAnalogRecordPayload(BaseModel):
+    timestamp: datetime
+    distance: float
+    forward_return: float
+    outcome: str
+    is_up: bool
+    path: list[FractalAnalogPathPointPayload]
+
+
+class FractalPathGroupPayload(BaseModel):
+    outcome: str
+    n: int
+    status: str
+    path: list[FractalDistributionPointPayload]
+
+
+class FractalsResponsePayload(BaseModel):
+    schema_version: str
+    dataset_version: str
+    symbol: str
+    timeframe: str
+    as_of: datetime
+    method: str
+    window_candles: int
+    horizon_candles: int
+    status: str
+    summary: AnalogsPayload
+    analogs: list[FractalAnalogRecordPayload]
+    outcome_groups: list[FractalPathGroupPayload]
+    label: str
+    disclaimer: str = EDUCATIONAL_DISCLAIMER
+    unavailable_reason: str | None = None

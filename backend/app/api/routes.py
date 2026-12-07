@@ -13,6 +13,10 @@ from app.schemas.evidence import (
     AnalogsResponsePayload,
     AnalogRecordPayload,
     EvidencePayload,
+    FractalAnalogPathPointPayload,
+    FractalAnalogRecordPayload,
+    FractalPathGroupPayload,
+    FractalsResponsePayload,
     HealthPayload,
     RowsPayload,
     SymbolsPayload,
@@ -40,6 +44,12 @@ from app.schemas.levels import KeyLevelsPayload, VolumeProfilePayload
 from app.schemas.bias import BiasCheckPayload, DailyBiasPayload
 from app.services.analogs.retrieval import find_analogs
 from app.services.analogs.uncertainty import summarize
+from app.services.fractals import (
+    FRACTAL_LABEL,
+    FRACTAL_METHOD,
+    find_fractals_in_data,
+    summarize_fractal_paths,
+)
 from app.services.evidence_service import (
     build_evidence,
     closed_rows,
@@ -51,6 +61,7 @@ from app.services.statistics import build_daily_statistics
 from app.services.bias import build_bias_check, build_daily_bias
 from app.services.key_levels import build_key_levels
 from app.services.volume_profile import build_volume_profile
+from app.services.history import dataset_version, load_analysis_features
 from app.services.narration.explainer import explain_evidence
 from app.services.features.zones import zones_at
 from app.services.authentication import (
@@ -602,6 +613,104 @@ def get_analogs(
         as_of=as_of.to_pydatetime(),
         summary=analog_summary,
         analogs=records,
+    )
+
+
+@router.get("/fractals", response_model=FractalsResponsePayload)
+def get_fractals(
+    request: Request,
+    symbol: str,
+    timeframe: str,
+    t: datetime | None = None,
+) -> FractalsResponsePayload:
+    settings = _settings(request)
+    _validate_pair(settings, symbol, timeframe)
+    if timeframe != settings.primary_timeframe:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Fractal paths are available only on {settings.primary_timeframe}.",
+        )
+    try:
+        frame, _, _ = load_analysis_features(
+            symbol, timeframe, _cutoff(t), settings
+        )
+        row = frame.iloc[-1]
+        result = find_fractals_in_data(
+            frame,
+            row["timestamp"],
+            settings=settings,
+        )
+        selected_dataset_version = dataset_version(settings)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    summary = summarize(result.analogs, settings)
+    interval = summary["confidence_interval"]
+    summary_payload = AnalogsPayload(
+        n=summary["n"],
+        up_share=summary["up_share"],
+        ci_low=None if interval is None else interval[0],
+        ci_high=None if interval is None else interval[1],
+        median_forward_return=summary["median_forward_return"],
+        status=summary["status"],
+        nearest_analog_timestamps=[
+            pd.Timestamp(value).to_pydatetime()
+            for value in result.analogs["timestamp"].head(
+                settings.dashboard_nearest_analog_count
+            ).tolist()
+        ],
+    )
+    if not result.analogs.empty:
+        assert result.query_close is not None
+        assert result.query_atr is not None
+    analog_records: list[FractalAnalogRecordPayload] = []
+    for record in result.analogs.to_dict(orient="records"):
+        atr_path = record["path_atr"]
+        path = [
+            FractalAnalogPathPointPayload(
+                step=step,
+                timestamp=(
+                    result.as_of + step * pd.Timedelta(result.duration)
+                ).to_pydatetime(),
+                atr_multiple=float(atr_multiple),
+                price=float(
+                    result.query_close + atr_multiple * result.query_atr
+                ),
+            )
+            for step, atr_multiple in enumerate(atr_path)
+        ]
+        analog_records.append(
+            FractalAnalogRecordPayload(
+                timestamp=pd.Timestamp(record["timestamp"]).to_pydatetime(),
+                distance=float(record["distance"]),
+                forward_return=float(record["forward_return"]),
+                outcome=str(record["outcome"]),
+                is_up=bool(record["is_up"]),
+                path=path,
+            )
+        )
+
+    outcome_groups = [
+        FractalPathGroupPayload(**group)
+        for group in summarize_fractal_paths(result, settings)
+    ]
+    return FractalsResponsePayload(
+        schema_version=settings.evidence_schema_version,
+        dataset_version=selected_dataset_version,
+        symbol=symbol,
+        timeframe=timeframe,
+        as_of=result.as_of.to_pydatetime(),
+        method=FRACTAL_METHOD,
+        window_candles=result.window_candles,
+        horizon_candles=result.horizon_candles,
+        status=summary["status"],
+        summary=summary_payload,
+        analogs=analog_records,
+        outcome_groups=outcome_groups,
+        label=FRACTAL_LABEL,
+        unavailable_reason=result.unavailable_reason,
     )
 
 

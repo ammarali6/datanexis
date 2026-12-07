@@ -58,6 +58,8 @@ class Settings(BaseModel):
     analog_recent_exclusion_candles: int
     analog_candidate_multiplier: int
     analog_min_spacing_candles: int
+    fractal_window_candles: int
+    fractal_horizon_candles: int
     zone_distance_cap_atr: float
     analog_scaler_path: Path
     ml_log_return_periods: list[int]

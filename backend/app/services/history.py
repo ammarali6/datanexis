@@ -100,3 +100,81 @@ def load_analysis_candles(
         timeframe_to_timedelta(timeframe)
     )
     return candles, effective_as_of, cutoff
+
+
+def load_analysis_features(
+    symbol: str,
+    timeframe: str,
+    as_of: datetime | str | pd.Timestamp | None,
+    settings: Settings,
+) -> tuple[pd.DataFrame, pd.Timestamp, pd.Timestamp]:
+    """Load derived feature rows without opening post-validation partitions."""
+    if symbol not in settings.symbols:
+        raise ValueError(f"Unknown symbol: {symbol}")
+    if timeframe not in settings.timeframes:
+        raise ValueError(f"Unknown timeframe: {timeframe}")
+
+    now = pd.Timestamp.now(tz="UTC")
+    requested = now if as_of is None else pd.Timestamp(as_of)
+    requested = (
+        requested.tz_localize("UTC")
+        if requested.tzinfo is None
+        else requested.tz_convert("UTC")
+    )
+    if requested > now:
+        raise ValueError("The requested time is in the future.")
+
+    validation_end = pd.Timestamp(settings.val_end, tz="UTC") + pd.Timedelta(days=1)
+    cutoff = min(requested, validation_end)
+    partition = settings.paths.derived / symbol.replace("/", "") / timeframe
+    if not partition.is_dir():
+        raise FileNotFoundError(
+            f"No {timeframe} feature data found for {symbol} in {partition}."
+        )
+
+    last_allowed_month = (cutoff - pd.Timedelta(nanoseconds=1)).strftime("%Y-%m")
+    paths = [
+        path
+        for path in sorted(partition.glob("*.parquet"))
+        if path.stem <= last_allowed_month
+    ]
+    if not paths:
+        raise FileNotFoundError(
+            f"No {timeframe} feature data found for {symbol} before {cutoff.isoformat()}."
+        )
+
+    frames: list[pd.DataFrame] = []
+    for path in paths:
+        frame = pd.read_parquet(
+            path,
+            filters=[("timestamp", "<", cutoff.to_pydatetime())],
+        )
+        if not frame.empty:
+            frames.append(frame)
+    if not frames:
+        raise FileNotFoundError(
+            f"No {timeframe} features found for {symbol} before {cutoff.isoformat()}."
+        )
+
+    features = pd.concat(frames, ignore_index=True)
+    features["timestamp"] = pd.to_datetime(features["timestamp"], utc=True)
+    candle_close_times = features["timestamp"] + pd.Timedelta(
+        timeframe_to_timedelta(timeframe)
+    )
+    features = (
+        features.loc[
+            features["timestamp"].lt(cutoff) & candle_close_times.le(cutoff)
+        ]
+        .sort_values("timestamp")
+        .drop_duplicates("timestamp", keep="last")
+        .reset_index(drop=True)
+    )
+    if features.empty:
+        raise FileNotFoundError(
+            "No closed feature rows are available at the requested time."
+        )
+
+    effective_as_of = pd.Timestamp(features.iloc[-1]["timestamp"]) + pd.Timedelta(
+        timeframe_to_timedelta(timeframe)
+    )
+    return features, effective_as_of, cutoff

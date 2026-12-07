@@ -75,10 +75,11 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   that work remains in Phase 6.
 - Focused bias/Colab/statistics tests passed (22 tests). The full backend suite
   passed 115 tests with `backend/tests/test_final_evaluation.py` excluded; the guarded
-  file was not run or inspected. The classifier, model calibration, and
-  calibrated-model evaluation remain outstanding. The predeclared model
-  bootstrap evaluator is packaged but unrun. Baseline accuracy has Wilson and
-  bootstrap intervals. At this API checkpoint, no training or data download had occurred.
+  file was not run or inspected. The later separately approved Colab run
+  evaluated a calibrated classifier, but it failed the retention rule and no
+  artifact was kept. The API therefore continues to report the model as
+  unavailable; baseline accuracy has Wilson and bootstrap intervals. At this
+  API checkpoint, no training or data download had occurred.
 
 ## Daily-bias Colab experiment checkpoint
 
@@ -117,6 +118,27 @@ phase work is committed in small commits and pushed to `release/v0.50`.
 - Verification: 22 focused tests and 115 backend tests passed; the guarded
   `backend/tests/test_final_evaluation.py` was excluded. AST, notebook JSON and
   `git diff --check` validations passed.
+
+## Phase 4 checkpoint (deterministic baseline API)
+
+- Added `GET /fractals` with the recommended 48-candle query window and
+  24-candle historical path. It ranks independently z-normalized close windows
+  by Euclidean RMS distance, excludes paths that overlap the query window or
+  contain gaps/warm-up rows, and spaces selected examples by the full
+  window-plus-horizon length.
+- The response includes each analog's ATR-normalized path mapped to backend
+  price coordinates, up/down q25/median/q75 paths, per-group sample counts and
+  insufficient-evidence status, dataset version, and the label that these are
+  historical analog estimates rather than forecasts.
+- Added a derived-feature loader that caps queries at `val_end + 1 day` and
+  selects no post-validation partition, updated the frontend API contract, and
+  bumped protocol to 0.9 with the path definitions. No actual holdout data was
+  read or used; the focused loader test uses synthetic partitions.
+- Focused verification: 17 tests passed across `test_fractals.py`,
+  `test_analogs.py`, and `test_api.py`. One existing Starlette/httpx
+  deprecation warning was emitted. No actual holdout rows were opened or used.
+  DTW sensitivity validation, learned-path comparison/training, and Antigravity
+  chart rendering remain. No model training or Colab job is part of this slice.
 
 ## Data expansion estimates and gate
 
