@@ -67,7 +67,7 @@ npm run build
 Run backend tests from the project root:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q --ignore=backend/tests/test_final_evaluation.py
 ```
 
 For developer extension guidance, see [docs/EXTENDING.md](docs/EXTENDING.md). For common setup and runtime errors, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).

@@ -19,7 +19,7 @@ choose thresholds, features or model variants.
 4. Document its definition and availability in `docs/protocol.md` and
    `docs/feature_manifest.md`.
 5. Add unit tests, including a truncated-series check where applicable, then
-   run `.\.venv\Scripts\python.exe -m pytest -q`.
+   run `.\.venv\Scripts\python.exe -m pytest -q --ignore=backend/tests/test_final_evaluation.py`.
 
 ## Add a dashboard panel
 
@@ -84,7 +84,7 @@ accepted evidence, unsupported numbers, and the safe fallback.
 From the repository root, run backend tests:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q --ignore=backend/tests/test_final_evaluation.py
 ```
 
 From `frontend`, run:

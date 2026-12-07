@@ -4,8 +4,9 @@
 complete, and the Phase 3 baseline/Bias Check, Phase 4 Fractal Finder baseline,
 Phase 5 deterministic Explainer, and Phase 6 generic indicator-set persistence
 slices are implemented; Phase 7's Antigravity specification package is updated.
-Daily classifier training, idea-history persistence, Antigravity UI work, and
-data downloads remain separately gated. The audit is in
+Phase 8 packaging is prepared in development-only form; v0.50 is not release
+ready. Daily classifier training, idea-history persistence, Antigravity UI
+work, and data downloads remain separately gated. The audit is in
 [`V050_AUDIT.md`](V050_AUDIT.md); candidate training work is in
 [`TRAINING_PLAN.md`](TRAINING_PLAN.md).
 
@@ -186,6 +187,20 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   any later implementation remains geometry-only. TradingView's current widget
   terms review remains a final-release gate. No frontend source was changed and
   no browser claim is made in this documentation-only phase.
+
+## Phase 8 checkpoint (development release packaging)
+
+- Added `VERSION` as `0.50.0-dev`, an Unreleased `CHANGELOG.md`, and
+  `docs/V050_RELEASE_CHECKLIST.md`. The checklist marks v0.50 HOLD and names the
+  remaining validation, frontend, terms-review and owner-approval gates.
+- Updated CI, `README.md`, and `AGENTS.md` so the default backend pytest command
+  explicitly ignores `backend/tests/test_final_evaluation.py`. The locked file
+  was not opened or run. No local full-suite or frontend build was launched for
+  this documentation/package phase.
+- v0.50 is not release-ready: Fractal Finder comparison, the required daily-bias
+  model (the approved Colab run failed retention), frontend/browser integration,
+  and TradingView terms review remain. No v0.50 tag, GitHub Release or PR was
+  created; those actions remain behind owner review and approval.
 
 ## Data expansion estimates and gate
 

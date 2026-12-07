@@ -36,7 +36,7 @@ DATANEXIS is a local-first research and educational dashboard for BTC/USDT and E
 From the repository root:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q --ignore=backend/tests/test_final_evaluation.py
 ```
 
 From the `frontend` folder:
