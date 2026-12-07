@@ -109,8 +109,9 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
   known UTC weekday/month. Feature windows reset at a missing/incomplete day.
 - The daily endpoint reports the training bullish rate and validation accuracy
   for a majority-class baseline fitted from training labels, plus validation
-  accuracy for a previous-day direction persistence baseline. Metrics include
-  N and a 95% Wilson interval when N >= 30. The daily
+  accuracy for a previous-day direction persistence baseline. Baseline metrics
+  include N, a 95% Wilson interval, and a deterministic 95% bootstrap interval
+  when N >= 30. The daily
   classifier has not been trained: `model_status` is
   `training_not_authorized`, and `prediction_probability_bullish` is `null`.
   The UI must show this as unavailable, never as a zero-probability prediction.
@@ -126,12 +127,15 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
   `data_gap`; a fully observed horizon without either touch is `unresolved`,
   while a shorter available path is `in_progress`. Missing ATR history returns
   `insufficient_history`. No intrabar ordering is inferred.
-- The comparison uses prior fully observed hourly ideas in the same fixed UTC
-  session (Asia 00:00-08:00, London 08:00-13:00, New York 13:00-21:00,
-  remainder 21:00-24:00), with the same direction and ATR multipliers. Only
+- The comparison uses prior fully observed hourly examples, entered at each
+  candle's open price, in the same fixed UTC session (Asia 00:00-08:00, London
+  08:00-13:00, New York 13:00-21:00, remainder 21:00-24:00), with the same
+  direction, ATR multipliers, and resolution horizon. Only
   target/invalidation-resolved examples form its target-rate denominator;
-  ambiguous, unresolved and gap cases are reported separately. It is a
-  descriptive session baseline, not a personalized recommendation. Ideas are
+  ambiguous, unresolved and gap cases are reported separately. The target rate
+  includes Wilson and deterministic 1,000-replicate bootstrap intervals when
+  the resolved sample count reaches 30. It is a descriptive session baseline,
+  not a personalized recommendation. Ideas are
   not persisted by these endpoints; owner-scoped idea history belongs to the
   later persistence phase.
 - `entered_at` must be within the approved train/validation range and aligned
@@ -494,6 +498,7 @@ export type DailyBiasResponse = {
     name: "training_base_rate" | "previous_day_persistence";
     training_bullish_rate: number | null;
     validation_accuracy: RateStatistic;
+    validation_accuracy_bootstrap_95: { low: number | null; high: number | null };
   }>;
   prediction_probability_bullish: null;
   model_status: "training_not_authorized" | "artifact_unavailable";
@@ -534,6 +539,7 @@ export type BiasCheckResponse = {
     unresolved: number;
     data_gaps: number;
     target_rate: RateStatistic;
+    target_rate_bootstrap_95: { low: number | null; high: number | null };
     median_bars_to_resolution: number | null;
     median_adverse_excursion_atr: number | null;
     definition: string;

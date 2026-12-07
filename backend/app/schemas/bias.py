@@ -7,10 +7,16 @@ from app.schemas.evidence import EDUCATIONAL_DISCLAIMER
 from app.schemas.statistics import RateStatistic
 
 
+class BootstrapInterval(BaseModel):
+    low: float | None
+    high: float | None
+
+
 class DailyBiasBaseline(BaseModel):
     name: Literal["training_base_rate", "previous_day_persistence"]
     training_bullish_rate: float | None = Field(default=None, ge=0.0, le=1.0)
     validation_accuracy: RateStatistic
+    validation_accuracy_bootstrap_95: BootstrapInterval
 
 
 class DailyBiasPayload(BaseModel):
@@ -43,6 +49,7 @@ class BiasCheckComparison(BaseModel):
     unresolved: int
     data_gaps: int
     target_rate: RateStatistic
+    target_rate_bootstrap_95: BootstrapInterval
     median_bars_to_resolution: float | None
     median_adverse_excursion_atr: float | None
     definition: str

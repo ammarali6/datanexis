@@ -305,8 +305,9 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
 - The validation baselines report the training bullish rate, a majority
   direction fitted only on training labels, and a persistence direction equal
   to the previous complete day's direction. Validation metrics report correct
-  predictions, N and 95% Wilson
-  intervals; rates are withheld when N < 30. These baselines are descriptive.
+  predictions, N, 95% Wilson intervals, and deterministic 1,000-replicate
+  percentile bootstrap intervals; accuracy intervals and rates are withheld
+  when N < 30. These baselines are descriptive.
   The daily classifier remains unavailable until its separate lab-PC training
   approval and validation are complete. An unavailable model must not emit a
   probability or bias label.
@@ -326,9 +327,12 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
   entry ATR, over observed bars.
 - The conditional baseline uses only candidate paths whose full horizon ends
   before the requested idea time, in the same UTC session and for the same
-  direction and ATR multipliers. Target rate uses only unambiguous target or
-  invalidation outcomes; ambiguous, unresolved and gap examples are counted
-  separately. This is a historical comparison, not a forecast or advice.
+  direction, ATR multipliers, and resolution horizon. A historical candidate
+  enters at that 1h candle's open price. Target rate uses only unambiguous
+  target or invalidation outcomes; ambiguous, unresolved and gap examples are
+  counted separately. Target rate includes Wilson and deterministic 1,000-replicate
+  percentile bootstrap intervals when N >= 30. This is a historical
+  comparison, not a forecast or advice.
 - Bias APIs may read training and validation partitions only. They must reject
   idea times in the locked test period, must not persist user ideas, and must
   return an explicit missing-model state instead of inventing predictions.

@@ -8,6 +8,7 @@ from app.core.config import Settings, get_settings
 from app.schemas.bias import (
     BiasCheckComparison,
     BiasCheckPayload,
+    BootstrapInterval,
     DailyBiasBaseline,
     DailyBiasPayload,
 )
@@ -61,6 +62,15 @@ def _rate(events: int, n: int, z: float) -> RateStatistic:
     )
 
 
+def _bootstrap_rate(events: int, n: int, seed: int) -> BootstrapInterval:
+    if n < MIN_STATISTICAL_SAMPLE:
+        return BootstrapInterval(low=None, high=None)
+    generator = np.random.default_rng(seed)
+    rates = generator.binomial(n, events / n, size=1000) / n
+    low, high = np.percentile(rates, [2.5, 97.5])
+    return BootstrapInterval(low=float(low), high=float(high))
+
+
 def build_daily_bias_rows(candles: pd.DataFrame, cutoff: pd.Timestamp) -> pd.DataFrame:
     """Build day-open features and next-close labels without using same-day OHLC."""
     daily, _, _, _ = _daily_candles(candles, cutoff)
@@ -98,6 +108,7 @@ def _validation_baseline(
     train: pd.DataFrame,
     validation: pd.DataFrame,
     z: float,
+    seed: int,
 ) -> DailyBiasBaseline:
     if validation.empty or train.empty:
         return DailyBiasBaseline(
@@ -106,11 +117,13 @@ def _validation_baseline(
                 float(train["target_bullish"].mean()) if not train.empty and name == "training_base_rate" else None
             ),
             validation_accuracy=_rate(0, 0, z),
+            validation_accuracy_bootstrap_95=BootstrapInterval(low=None, high=None),
         )
     if name == "training_base_rate":
         labels = validation["target_bullish"].to_numpy(dtype="int8")
         training_bullish_rate = float(train["target_bullish"].mean())
         majority = int(training_bullish_rate >= 0.5)
+        predictions = np.full(len(labels), majority, dtype="int8")
         correct = int(np.count_nonzero(labels == majority))
     else:
         training_bullish_rate = None
@@ -118,10 +131,19 @@ def _validation_baseline(
         labels = selected["target_bullish"].to_numpy(dtype="int8")
         predictions = selected["prior_day_direction"].to_numpy(dtype="int8")
         correct = int(np.count_nonzero(labels == predictions))
+    if len(labels) < MIN_STATISTICAL_SAMPLE:
+        bootstrap = BootstrapInterval(low=None, high=None)
+    else:
+        rng = np.random.default_rng(seed)
+        samples = rng.integers(0, len(labels), size=(1000, len(labels)))
+        accuracy = np.mean(labels[samples] == predictions[samples], axis=1)
+        low, high = np.percentile(accuracy, [2.5, 97.5])
+        bootstrap = BootstrapInterval(low=float(low), high=float(high))
     return DailyBiasBaseline(
         name=name,
         training_bullish_rate=training_bullish_rate,
         validation_accuracy=_rate(correct, len(labels), z),
+        validation_accuracy_bootstrap_95=bootstrap,
     )
 
 
@@ -155,8 +177,20 @@ def build_daily_bias(
         train_sample_count=len(train),
         validation_sample_count=len(validation),
         baselines=[
-            _validation_baseline("training_base_rate", train, validation, settings.wilson_z),
-            _validation_baseline("previous_day_persistence", train, validation, settings.wilson_z),
+            _validation_baseline(
+                "training_base_rate",
+                train,
+                validation,
+                settings.wilson_z,
+                settings.random_seed,
+            ),
+            _validation_baseline(
+                "previous_day_persistence",
+                train,
+                validation,
+                settings.wilson_z,
+                settings.random_seed + 1,
+            ),
         ],
         model_status="training_not_authorized",
         label_definition=DAILY_LABEL_DEFINITION,
@@ -369,6 +403,9 @@ def _comparison(
         unresolved=unresolved_count,
         data_gaps=data_gap_count,
         target_rate=_rate(target_count, resolved_count, settings.wilson_z),
+        target_rate_bootstrap_95=_bootstrap_rate(
+            target_count, resolved_count, settings.random_seed
+        ),
         median_bars_to_resolution=(float(np.median(resolved_bars)) if resolved_count else None),
         median_adverse_excursion_atr=(float(np.median(resolved_adverse)) if resolved_count else None),
         definition=BIAS_CHECK_DEFINITION,
@@ -442,6 +479,7 @@ def build_bias_check(
     ) if atr is not None else BiasCheckComparison(
         session=_session(timestamp.hour), n=0, target_hits=0, invalidations=0,
         ambiguous=0, unresolved=0, data_gaps=0, target_rate=_rate(0, 0, settings.wilson_z),
+        target_rate_bootstrap_95=BootstrapInterval(low=None, high=None),
         median_bars_to_resolution=None, median_adverse_excursion_atr=None,
         definition=BIAS_CHECK_DEFINITION,
     )

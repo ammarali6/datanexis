@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
 from app.main import create_app
-from app.services.bias import _atr_before, _resolve_path, build_daily_bias_rows
+from app.services.bias import _atr_before, _bootstrap_rate, _resolve_path, build_daily_bias_rows
 
 
 def _settings_and_rows(tmp_path, *, days=180):
@@ -82,6 +82,10 @@ def test_daily_bias_api_reports_validation_baselines_and_pending_model(tmp_path)
     assert 0.0 <= payload["baselines"][0]["training_bullish_rate"] <= 1.0
     assert payload["baselines"][1]["training_bullish_rate"] is None
     assert all(item["validation_accuracy"]["status"] == "ok" for item in payload["baselines"])
+    assert all(
+        item["validation_accuracy_bootstrap_95"]["low"] is not None
+        for item in payload["baselines"]
+    )
     assert payload["validation_end"] == "2024-06-28"
     assert payload["as_of"] == "2024-06-29T00:00:00Z"
 
@@ -160,6 +164,7 @@ def test_bias_check_endpoint_resolves_target_and_returns_session_comparison(tmp_
     assert payload["atr_at_entry"] == 2.0
     assert payload["comparison"]["session"] == "london"
     assert payload["comparison"]["n"] > 0
+    assert payload["comparison"]["target_rate_bootstrap_95"]["low"] is None
     assert payload["comparison"]["target_rate"]["n"] == (
         payload["comparison"]["target_hits"] + payload["comparison"]["invalidations"]
     )
@@ -230,3 +235,13 @@ def test_bias_check_atr_is_unavailable_when_pre_entry_window_has_a_gap():
     )
 
     assert _atr_before(frame, 25) is None
+
+
+def test_bias_check_bootstrap_interval_is_deterministic_and_withholds_small_samples():
+    first = _bootstrap_rate(60, 100, 42)
+    second = _bootstrap_rate(60, 100, 42)
+    small = _bootstrap_rate(6, 10, 42)
+
+    assert first == second
+    assert first.low is not None and first.low < 0.6 < first.high
+    assert small.low is None and small.high is None

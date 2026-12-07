@@ -73,10 +73,11 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   and 24-bar defaults; reports resolution time, excursions, ambiguous bars,
   data gaps, and a same-session historical comparison. User ideas are not saved;
   that work remains in Phase 6.
-- Focused bias/statistics tests passed (14 tests). The full backend suite passed
-  107 tests with `backend/tests/test_final_evaluation.py` excluded; the guarded
-  file was not run or inspected. The classifier, validation calibration, and
-  bootstrap intervals remain outstanding. No training or data download occurred.
+- Focused bias/statistics tests passed (15 tests). The full backend suite passed
+  108 tests with `backend/tests/test_final_evaluation.py` excluded; the guarded
+  file was not run or inspected. The classifier, model calibration, and
+  model-specific bootstrap evaluation remain outstanding. Baseline accuracy
+  has Wilson and bootstrap intervals. No training or data download occurred.
 
 ## Data expansion estimates and gate
 
