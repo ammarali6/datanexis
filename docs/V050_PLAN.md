@@ -78,9 +78,9 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   file was not run or inspected. The classifier, model calibration, and
   calibrated-model evaluation remain outstanding. The predeclared model
   bootstrap evaluator is packaged but unrun. Baseline accuracy has Wilson and
-  bootstrap intervals. No training or data download occurred.
+  bootstrap intervals. At this API checkpoint, no training or data download had occurred.
 
-## Colab preparation checkpoint
+## Daily-bias Colab experiment checkpoint
 
 - Recorded the owner's Google AI Pro report of 200 Colab compute units and
   approval to use Colab as an alternative to the lab PC. The laptop remains
@@ -92,17 +92,31 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   and a runner that refuses execution outside Colab or without the explicit
   job flag. The test-date guard uses synthetic input only.
 - A private train/validation export was generated outside Git: 1,168 training
-  rows and 365 validation rows for each symbol. The notebook code was uploaded
-  to Colab Drive; the CSV and sidecar remain local. No runtime, training job or
-  compute-unit use has occurred yet.
+  rows and 365 validation rows for each symbol. The notebook, engineered CSV,
+  metadata sidecar and runner were uploaded to Colab; no raw candles were sent.
+- The separately approved job ran once on a standard CPU, with no GPU/TPU. The
+  training cell took 37 seconds. It used train data through 2024-06-30, the
+  first half of validation for calibration (N=182), and the second half for
+  evaluation (N=183 through 2025-06-30). The locked test was not accessed.
+- The model failed the predeclared retention rule for both symbols. BTC Brier
+  was 0.253528 versus 0.250516 for the training base rate and 0.252010 for
+  persistence; the paired 95% upper bounds for model-minus-baseline Brier were
+  +0.012602 and +0.011718. ETH Brier was 0.253241 versus 0.250279 and 0.248281;
+  upper bounds were +0.011769 and +0.012488. ECE passed 0.10 for both, but the
+  paired Brier criterion did not. No model artifact was retained. The result
+  JSON is in the ignored local path
+  `ml/results/daily_bias_20261207T192232Z-fe234890.json`.
+- The pinned install emitted dependency-conflict warnings (Colab's bundled
+  pandas versus project pandas, and numba's NumPy constraint). The job still
+  completed; review compatible Colab pins before any later run.
+- Colab displayed 200 units before and 199.98 afterward at about 0.08 units per
+  hour while connected; the balance display is rounded to two decimals. After
+  the saved notebook gate was restored to `False`, the runtime was deleted
+  with owner confirmation. Colab now shows 199.98 units, 0 active sessions and
+  0 units/hour. No further job is approved.
 - Verification: 22 focused tests and 115 backend tests passed; the guarded
   `backend/tests/test_final_evaluation.py` was excluded. AST, notebook JSON and
   `git diff --check` validations passed.
-- The owner approved Colab as an alternative to the lab PC. A CPU-only daily
-  bias notebook and a train/validation-only feature exporter are prepared, but
-  no local export, upload, runtime, or training has occurred. Review the
-  notebook, the runtime's displayed unit estimate, and give separate run
-  approval before the job begins.
 
 ## Data expansion estimates and gate
 

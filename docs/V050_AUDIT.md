@@ -3,11 +3,13 @@
 **Audit scope:** source, docs, local file metadata, tests by inspection, and
 available compute. The initial Step 0 audit was read only. After the owner
 approved implementation, the Phase 1 statistics, Phase 2 key-level APIs, and
-the Phase 3 daily-bias baseline/Bias Check APIs were added. The guarded
-final-evaluation file remains excluded from all test runs. No model was trained
-and no dataset was downloaded. The new TradingView chart tab was reviewed in source; interactive
-browser inspection was unavailable because the browser access host was
-unavailable.
+the Phase 3 daily-bias baseline/Bias Check APIs were added. One approved
+daily-bias classifier experiment completed on Colab CPU; it failed the
+predeclared retention rule, so no model artifact was kept. No expanded dataset
+was downloaded and the locked holdout was not accessed. The guarded
+final-evaluation file remains excluded from all test runs. The new TradingView
+chart tab was reviewed in source; interactive browser inspection was
+unavailable because the browser access host was unavailable.
 
 ## Feature audit
 
@@ -18,7 +20,7 @@ unavailable.
 | F1a — selectable backend indicators and theme presets | PARTIAL | `frontend/src/features/indicators/IndicatorsDialog.tsx`, `frontend/src/themes/registry.ts`, `docs/frontend/BACKEND_REQUESTS.md` BR-1–BR-4 | Four canvas themes and four candle presets exist. Configurable server registry, parameterized series, indicator explanations, and persistent indicator sets are still proposals, not implemented APIs. |
 | F1b — free TradingView Advanced Chart option | DONE | `frontend/src/chart/TradingViewAdvancedChart.tsx`, `frontend/src/chart/tradingview.ts`, `frontend/src/widgets/price-chart.tsx`, commit `30625fa`, tag `v0.10` | Source maps both symbols, all five intervals and light/dark theme, leaves the side toolbar visible, keeps attribution, displays the requested label and has a script error/timeout fallback. Browser rendering and offline behavior were not visually verified. |
 | F2 — Fractal Finder with top matches and outcomes | PARTIAL | `backend/app/api/routes.py` (`GET /analogs`), `backend/app/services/analogs/`, `ml/results/analog_scaler_capped.json`, `backend/tests/test_analogs.py` | A scaled k-nearest-neighbour historical analog baseline returns matches and forward returns with a Wilson interval. There is no learned similarity/path comparator, bullish/bearish path grouping, or median/percentile path projection on the chart. |
-| F3 — daily bias at the day open | PARTIAL | `backend/app/services/bias.py` (`build_daily_bias_rows`, `build_daily_bias`), `backend/app/api/routes.py` (`GET /bias/daily`), `backend/tests/test_bias.py` | Causal day-open features and train-fitted base-rate/previous-day persistence baselines with Wilson/bootstrap intervals are implemented. The API reserves the first half of validation for calibration and the later half for baseline evaluation. The classifier is untrained; one CPU Colab job is approved but not started. Fitted calibration, model validation and artifact integration remain. |
+| F3 — daily bias at the day open | PARTIAL | `backend/app/services/bias.py` (`build_daily_bias_rows`, `build_daily_bias`), `backend/app/api/routes.py` (`GET /bias/daily`), `backend/tests/test_bias.py`, ignored run metrics `ml/results/daily_bias_20261207T192232Z-fe234890.json` | Causal day-open features and train-fitted base-rate/previous-day persistence baselines with Wilson/bootstrap intervals are implemented. One calibrated logistic-regression experiment used the first half of validation for calibration and the later half for evaluation, but failed the paired Brier retention rule against both baselines for both symbols. No model artifact was retained or integrated, so the API continues to serve its baseline output. |
 | F4 — user-defined Bias Check and invalidation | PARTIAL | `backend/app/services/bias.py` (`build_bias_check`, `_resolve_path`), `backend/app/api/routes.py` (`GET /bias/check`), `backend/tests/test_bias.py` | User-entered 1h ideas get ATR targets/invalidation, resolution time, excursions, ambiguous/gap/unresolved states and a same-session historical comparison. Persistence is deferred to Phase 6; validation and UI integration remain. |
 | F5 — historical time, distance, session and volatility statistics | PARTIAL | `backend/app/services/statistics.py`, `backend/app/api/routes.py` (`GET /statistics/daily`), `backend/tests/test_statistics.py`, and the updated `docs/frontend/API_CONTRACT.md` provide closed-1h day/session/time/target summaries, prior-only volatility filters, Wilson intervals and N<30 handling. | Antigravity still needs to render the API; verify the agreed definitions against the owner's product review before release. |
 | F6 — daily P1/P2 pivot zones | PARTIAL | `backend/app/services/key_levels.py`, `backend/app/api/routes.py` (`GET /levels/key`), `backend/tests/test_key_levels.py` | Confirmed daily P1/P2 and pivot-candle zones now have causal backend payloads. Antigravity display and browser validation remain. |
@@ -36,8 +38,9 @@ unavailable.
   `ml/gru.py`, `ml/registry.py`, and `ml/final_evaluation.py`.
 - Local ignored artifacts include BTCUSDT and ETHUSDT logistic-regression and
   LightGBM models, five GRU seed checkpoints per symbol, validation score JSONs,
-  and analog scaler JSONs. Only the analog scaler JSONs are Git-tracked; model
-  weights and validation reports are ignored local files.
+  analog scaler JSONs, and the daily-bias Colab run metrics JSON. Only the analog
+  scaler JSONs are Git-tracked; model weights and validation reports are ignored
+  local files. The daily-bias run retained no model artifact.
 - Local data inventory: raw 24.59 MiB, cleaned 24.68 MiB, derived 69.01 MiB.
   `data/cleaned/manifest.json` reports dataset version `2026-11-28`. The cleaned
   monthly partition names show coverage through 2026-11. 5m is configured but
@@ -51,9 +54,12 @@ unavailable.
 
 - `nvidia-smi` is not installed or discoverable on this machine. Local PyTorch
   is `2.15.0+cpu`; `torch.cuda.is_available()` is false and device count is 0.
-  The lab PC GPU remains unverified. On 2026-12-08, the signed-in Colab account
-  displayed 200 compute units, a CPU usage rate of approximately 0 units/hour,
-  zero active sessions, and no connected runtime.
+  The lab PC GPU remains unverified. On 2026-12-08, one CPU-only daily-bias
+  training cell ran for 37 seconds on Colab. Its UI displayed 200 units before
+  and 199.98 after at about 0.08 units/hour while connected; the two-decimal
+  balance is rounded, not a precise charge log. The runtime was then deleted;
+  Colab displays 199.98 units remaining, 0 active sessions, 0 units/hour and
+  no connected runtime. No GPU/TPU was used.
 - Backend tests cover API, ingestion/validation, features, pivots, zones,
   analogs, leakage, model API, explainer, training preparation, splits and auth.
   New bias/Colab tests cover label-day feature isolation, validation splits and
