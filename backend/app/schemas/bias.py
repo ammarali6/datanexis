@@ -32,9 +32,15 @@ class DailyBiasPayload(BaseModel):
     validation_end: date | None
     train_sample_count: int
     validation_sample_count: int
+    calibration_start: date | None
+    calibration_end: date | None
+    calibration_sample_count: int
+    evaluation_start: date | None
+    evaluation_end: date | None
+    evaluation_sample_count: int
     baselines: list[DailyBiasBaseline]
     prediction_probability_bullish: None = None
-    model_status: Literal["training_not_authorized", "artifact_unavailable"]
+    model_status: Literal["not_trained", "artifact_unavailable"]
     label_definition: str
     feature_definition: str
     disclaimer: str = EDUCATIONAL_DISCLAIMER

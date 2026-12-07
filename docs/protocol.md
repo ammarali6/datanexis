@@ -1,6 +1,6 @@
 # Datanexis Protocol
 
-**Version:** 0.7 (v0.50 daily bias and Bias Check definitions)
+**Version:** 0.8 (v0.50 Colab daily-bias experiment protocol)
 **Status:** Definitions below are fixed BEFORE any model is trained. Items marked `[DECISION]` must be confirmed, then this file is frozen and any later change is logged in the Change Log at the bottom.
 
 Principle: Python calculates every number. Text (template or optional local LLM) only explains a validated payload.
@@ -306,10 +306,25 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
   direction fitted only on training labels, and a persistence direction equal
   to the previous complete day's direction. Validation metrics report correct
   predictions, N, 95% Wilson intervals, and deterministic 1,000-replicate
-  percentile bootstrap intervals; accuracy intervals and rates are withheld
-  when N < 30. These baselines are descriptive.
-  The daily classifier remains unavailable until its separate lab-PC training
-  approval and validation are complete. An unavailable model must not emit a
+  seven-observation moving-block bootstrap intervals; accuracy intervals and
+  rates are withheld when N < 30. These baselines are descriptive.
+- For the daily classifier experiment, fit preprocessing and model weights on
+  training rows only. Sort the unique complete dates in validation; the first
+  half is the calibration period and the second half is the untouched
+  evaluation period. Fit sigmoid/Platt calibration on model scores from the
+  calibration period. Report classifier and baseline metrics on the same later
+  evaluation dates only. A minimum of 60 validation dates is needed to form
+  the two periods; the evaluation sample must still meet the N >= 30 threshold.
+- Retain the calibrated daily-bias candidate only when the upper bound of the
+  paired 95% seven-observation moving-block bootstrap interval for its Brier
+  score difference (candidate minus baseline) is below zero against both the
+  training base-rate and training-fitted previous-day persistence probability
+  baselines, and its evaluation expected calibration error is no greater than
+  0.10. Use 2,000 paired bootstrap resamples for these Brier differences.
+  Otherwise, keep the descriptive baselines and omit the classifier artifact.
+  Do not tune another model against the same evaluation period.
+- The daily classifier remains unavailable until its Colab job is separately
+  approved, reviewed, and validated. An unavailable model must not emit a
   probability or bias label.
 - Bias Check accepts a user-entered long/short idea at an exact UTC 1h candle
   open and a positive entry price. Its default favorable target and adverse
@@ -361,3 +376,4 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
 | 2026-12-07 | 0.5 | Defined complete-day statistics, prior-only volatility/target measures, UTC sessions, sample thresholds, and a train+validation-only data cap | Make v0.50 descriptive statistics reproducible and prevent access to the spent locked holdout |
 | 2026-12-07 | 0.6 | Defined daily P1/P2 confirmation, gap-safe Fibonacci anchors, previous period source coverage, and deterministic 4h/1d volume profiles | Make evidence levels reproducible and preserve missing-data/volume approximation labels |
 | 2026-12-07 | 0.7 | Defined causal daily bias features/baselines, daily label, ATR-based Bias Check outcomes, ambiguity/gap handling, and same-session comparison | Keep bias inputs causal, outcomes reproducible, and the locked test period out of analysis |
+| 2026-12-07 | 0.8 | Defined the Colab daily-bias train/calibration/evaluation split and paired Brier/ECE retention rule | Prevent calibration leakage and require measurable validation improvement before keeping a model |

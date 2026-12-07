@@ -35,6 +35,8 @@ BIAS_CHECK_DEFINITION = (
 MIN_STATISTICAL_SAMPLE = 30
 ATR_PERIOD = 14
 HOUR_NANOSECONDS = int(pd.Timedelta(hours=1).value)
+MIN_VALIDATION_DAYS = 60
+BASELINE_BOOTSTRAP_BLOCK_LENGTH = 7
 
 
 def _rate(events: int, n: int, z: float) -> RateStatistic:
@@ -60,6 +62,15 @@ def _rate(events: int, n: int, z: float) -> RateStatistic:
         ci_high=min(1.0, float(center + margin)),
         status="ok",
     )
+
+
+def _moving_block_indices(n: int, seed: int, replicates: int = 1000) -> np.ndarray:
+    block_length = min(BASELINE_BOOTSTRAP_BLOCK_LENGTH, n)
+    generator = np.random.default_rng(seed)
+    blocks = int(np.ceil(n / block_length))
+    starts = generator.integers(0, n - block_length + 1, size=(replicates, blocks))
+    offsets = np.arange(block_length)
+    return (starts[:, :, None] + offsets[None, None, :]).reshape(replicates, -1)[:, :n]
 
 
 def _bootstrap_rate(events: int, n: int, seed: int) -> BootstrapInterval:
@@ -106,11 +117,11 @@ def build_daily_bias_rows(candles: pd.DataFrame, cutoff: pd.Timestamp) -> pd.Dat
 def _validation_baseline(
     name: Literal["training_base_rate", "previous_day_persistence"],
     train: pd.DataFrame,
-    validation: pd.DataFrame,
+    evaluation: pd.DataFrame,
     z: float,
     seed: int,
 ) -> DailyBiasBaseline:
-    if validation.empty or train.empty:
+    if evaluation.empty or train.empty:
         return DailyBiasBaseline(
             name=name,
             training_bullish_rate=(
@@ -120,22 +131,21 @@ def _validation_baseline(
             validation_accuracy_bootstrap_95=BootstrapInterval(low=None, high=None),
         )
     if name == "training_base_rate":
-        labels = validation["target_bullish"].to_numpy(dtype="int8")
+        labels = evaluation["target_bullish"].to_numpy(dtype="int8")
         training_bullish_rate = float(train["target_bullish"].mean())
         majority = int(training_bullish_rate >= 0.5)
         predictions = np.full(len(labels), majority, dtype="int8")
         correct = int(np.count_nonzero(labels == majority))
     else:
         training_bullish_rate = None
-        selected = validation.loc[validation["prior_day_direction"].notna()]
+        selected = evaluation.loc[evaluation["prior_day_direction"].notna()]
         labels = selected["target_bullish"].to_numpy(dtype="int8")
         predictions = selected["prior_day_direction"].to_numpy(dtype="int8")
         correct = int(np.count_nonzero(labels == predictions))
     if len(labels) < MIN_STATISTICAL_SAMPLE:
         bootstrap = BootstrapInterval(low=None, high=None)
     else:
-        rng = np.random.default_rng(seed)
-        samples = rng.integers(0, len(labels), size=(1000, len(labels)))
+        samples = _moving_block_indices(len(labels), seed)
         accuracy = np.mean(labels[samples] == predictions[samples], axis=1)
         low, high = np.percentile(accuracy, [2.5, 97.5])
         bootstrap = BootstrapInterval(low=float(low), high=float(high))
@@ -164,7 +174,19 @@ def build_daily_bias(
     val_end = pd.Timestamp(settings.val_end, tz="UTC") + pd.Timedelta(days=1)
     train = rows.loc[rows["day"].le(train_end)]
     validation = rows.loc[rows["day"].gt(train_end) & rows["day"].lt(val_end)]
-    status = "model_pending" if len(train) and len(validation) else "insufficient_history"
+    validation_days = sorted(validation["day"].drop_duplicates().tolist())
+    if len(validation_days) >= MIN_VALIDATION_DAYS:
+        evaluation_start = validation_days[len(validation_days) // 2]
+        calibration = validation.loc[validation["day"].lt(evaluation_start)]
+        evaluation = validation.loc[validation["day"].ge(evaluation_start)]
+    else:
+        calibration = validation.iloc[0:0]
+        evaluation = validation.iloc[0:0]
+    status = (
+        "model_pending"
+        if len(train) and len(validation_days) >= MIN_VALIDATION_DAYS
+        else "insufficient_history"
+    )
     return DailyBiasPayload(
         symbol=symbol,
         as_of=response_as_of.to_pydatetime(),
@@ -176,23 +198,29 @@ def build_daily_bias(
         validation_end=(validation["day"].max().date() if not validation.empty else None),
         train_sample_count=len(train),
         validation_sample_count=len(validation),
+        calibration_start=(calibration["day"].min().date() if not calibration.empty else None),
+        calibration_end=(calibration["day"].max().date() if not calibration.empty else None),
+        calibration_sample_count=len(calibration),
+        evaluation_start=(evaluation["day"].min().date() if not evaluation.empty else None),
+        evaluation_end=(evaluation["day"].max().date() if not evaluation.empty else None),
+        evaluation_sample_count=len(evaluation),
         baselines=[
             _validation_baseline(
                 "training_base_rate",
                 train,
-                validation,
+                evaluation,
                 settings.wilson_z,
                 settings.random_seed,
             ),
             _validation_baseline(
                 "previous_day_persistence",
                 train,
-                validation,
+                evaluation,
                 settings.wilson_z,
                 settings.random_seed + 1,
             ),
         ],
-        model_status="training_not_authorized",
+        model_status="not_trained",
         label_definition=DAILY_LABEL_DEFINITION,
         feature_definition=DAILY_FEATURE_DEFINITION,
     )

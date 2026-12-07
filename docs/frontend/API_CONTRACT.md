@@ -110,16 +110,21 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 - The daily endpoint reports the training bullish rate and validation accuracy
   for a majority-class baseline fitted from training labels, plus validation
   accuracy for a previous-day direction persistence baseline. Baseline metrics
-  include N, a 95% Wilson interval, and a deterministic 95% bootstrap interval
-  when N >= 30. The daily
-  classifier has not been trained: `model_status` is
-  `training_not_authorized`, and `prediction_probability_bullish` is `null`.
+  include N, a 95% Wilson interval, and a deterministic seven-observation
+  moving-block 95% bootstrap interval when N >= 30. The unique validation dates
+  split chronologically: the first half is
+  reserved for model calibration and the later half is the untouched evaluation
+  interval. The API's baseline accuracy metrics use that later evaluation
+  interval. At least 60 validation dates are required for this split. The daily
+  classifier has not been trained: `model_status` is `not_trained`, and
+  `prediction_probability_bullish` is `null`.
   The UI must show this as unavailable, never as a zero-probability prediction.
 - `/bias/check` requires `direction`, an exact UTC 1h candle-open timestamp
   `entered_at`, and positive `entry_price`. Defaults are a 1 ATR favorable
   target, 1 ATR adverse invalidation, and 24 hourly bars. ATR is the mean true
   range of the preceding 14 closed 1h candles and requires a gap-free sequence
-  through the entry candle; the candle at `entered_at` begins the observed path. The API reports first target or
+  through the entry candle; the candle at `entered_at` begins the observed
+  path. The API reports first target or
   invalidation touch, close time, bars observed, and favorable/adverse
   excursions in ATR units.
 - If one hourly candle touches both target and invalidation, the outcome is
@@ -494,6 +499,12 @@ export type DailyBiasResponse = {
   validation_end: string | null;
   train_sample_count: number;
   validation_sample_count: number;
+  calibration_start: string | null;
+  calibration_end: string | null;
+  calibration_sample_count: number;
+  evaluation_start: string | null;
+  evaluation_end: string | null;
+  evaluation_sample_count: number;
   baselines: Array<{
     name: "training_base_rate" | "previous_day_persistence";
     training_bullish_rate: number | null;
@@ -501,7 +512,7 @@ export type DailyBiasResponse = {
     validation_accuracy_bootstrap_95: { low: number | null; high: number | null };
   }>;
   prediction_probability_bullish: null;
-  model_status: "training_not_authorized" | "artifact_unavailable";
+  model_status: "not_trained" | "artifact_unavailable";
   label_definition: string;
   feature_definition: string;
   disclaimer: string;

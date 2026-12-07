@@ -68,16 +68,39 @@ phase work is committed in small commits and pushed to `release/v0.50`.
 - Added `GET /bias/daily` with a causal daily feature builder and validation
   accuracy for the train-fitted majority and previous-day persistence
   baselines. The response marks the daily classifier unavailable and returns
-  no probability because model training has not been separately authorized.
+  no probability because no validated model artifact exists yet.
 - Added `GET /bias/check` with the approved 1h, 1 ATR target, 1 ATR invalidation,
   and 24-bar defaults; reports resolution time, excursions, ambiguous bars,
   data gaps, and a same-session historical comparison. User ideas are not saved;
   that work remains in Phase 6.
-- Focused bias/statistics tests passed (15 tests). The full backend suite passed
-  108 tests with `backend/tests/test_final_evaluation.py` excluded; the guarded
+- Focused bias/Colab/statistics tests passed (22 tests). The full backend suite
+  passed 115 tests with `backend/tests/test_final_evaluation.py` excluded; the guarded
   file was not run or inspected. The classifier, model calibration, and
-  model-specific bootstrap evaluation remain outstanding. Baseline accuracy
-  has Wilson and bootstrap intervals. No training or data download occurred.
+  calibrated-model evaluation remain outstanding. The predeclared model
+  bootstrap evaluator is packaged but unrun. Baseline accuracy has Wilson and
+  bootstrap intervals. No training or data download occurred.
+
+## Colab preparation checkpoint
+
+- Recorded the owner's Google AI Pro report of 200 Colab compute units and
+  approval to use Colab as an alternative to the lab PC. The laptop remains
+  training-prohibited; the daily-bias experiment is CPU-only and plans zero
+  units pending the runtime's estimate.
+- Added a train/validation-only engineered-feature exporter with a SHA-256
+  metadata sidecar, a Colab CPU notebook with a false-by-default approval gate,
+  and a runner that refuses execution outside Colab or without the explicit
+  job flag. The test-date guard uses synthetic input only.
+- No real export was generated or uploaded; no Colab runtime, training job or
+  compute-unit use has occurred. This specific job still needs owner review and
+  approval before runtime start.
+- Verification: 22 focused tests and 115 backend tests passed; the guarded
+  `backend/tests/test_final_evaluation.py` was excluded. AST, notebook JSON and
+  `git diff --check` validations passed.
+- The owner approved Colab as an alternative to the lab PC. A CPU-only daily
+  bias notebook and a train/validation-only feature exporter are prepared, but
+  no local export, upload, runtime, or training has occurred. Review the
+  notebook, the runtime's displayed unit estimate, and give separate run
+  approval before the job begins.
 
 ## Data expansion estimates and gate
 
@@ -125,10 +148,10 @@ do not claim an unsupported fixed universe size.
 
 ## Risks and postponed work
 
-- **No verified GPU on the laptop:** `nvidia-smi` was unavailable and local
-  PyTorch is CPU-only. Ask the lab to verify GPU readiness before scheduling a
-  training job. Colab runtime type/units are dynamic; no job begins without a
-  separate owner approval.
+- **Compute:** the owner reports 200 Colab compute units through Google AI Pro
+  and approved Colab as an alternative to the lab PC on 2026-12-07. The local
+  laptop remains training-prohibited. Colab hardware and unit costs vary, so
+  check the runtime estimate and get separate approval before each job starts.
 - **Locked holdout:** `docs/PLAN_60.md` records the one-time evaluation was
   already completed historically. Treat the final test as spent and do not
   inspect or rerun it for v0.50; use validation only.

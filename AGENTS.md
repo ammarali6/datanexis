@@ -25,7 +25,7 @@ DATANEXIS is a local-first research and educational dashboard for BTC/USDT and E
 
 ## Safety and project constraints
 
-- Never train or tune models on this laptop. Training is restricted to the lab PC after confirming dataset availability and GPU readiness.
+- Never train or tune models on this project laptop. By owner direction on 2026-12-07, the owner's 200 Colab compute units available through Google AI Pro may be used instead of the lab PC for individually approved jobs. Verify the train/validation-only data package and actual runtime/unit estimate, prepare and review the notebook, and get explicit approval before starting each job. Never access the locked final test.
 - Do not run or inspect the locked final test unless the project owner explicitly authorizes it using the procedure in `docs/PLAN_60.md`.
 - Keep `.env`, credentials, account databases, real datasets, model artifacts and reports private and out of Git.
 - Preserve existing user changes; do not reset, discard, amend commits, or force-push.

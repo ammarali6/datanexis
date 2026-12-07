@@ -18,7 +18,7 @@ unavailable.
 | F1a — selectable backend indicators and theme presets | PARTIAL | `frontend/src/features/indicators/IndicatorsDialog.tsx`, `frontend/src/themes/registry.ts`, `docs/frontend/BACKEND_REQUESTS.md` BR-1–BR-4 | Four canvas themes and four candle presets exist. Configurable server registry, parameterized series, indicator explanations, and persistent indicator sets are still proposals, not implemented APIs. |
 | F1b — free TradingView Advanced Chart option | DONE | `frontend/src/chart/TradingViewAdvancedChart.tsx`, `frontend/src/chart/tradingview.ts`, `frontend/src/widgets/price-chart.tsx`, commit `30625fa`, tag `v0.10` | Source maps both symbols, all five intervals and light/dark theme, leaves the side toolbar visible, keeps attribution, displays the requested label and has a script error/timeout fallback. Browser rendering and offline behavior were not visually verified. |
 | F2 — Fractal Finder with top matches and outcomes | PARTIAL | `backend/app/api/routes.py` (`GET /analogs`), `backend/app/services/analogs/`, `ml/results/analog_scaler_capped.json`, `backend/tests/test_analogs.py` | A scaled k-nearest-neighbour historical analog baseline returns matches and forward returns with a Wilson interval. There is no learned similarity/path comparator, bullish/bearish path grouping, or median/percentile path projection on the chart. |
-| F3 — daily bias at the day open | PARTIAL | `backend/app/services/bias.py` (`build_daily_bias_rows`, `build_daily_bias`), `backend/app/api/routes.py` (`GET /bias/daily`), `backend/tests/test_bias.py` | Causal day-open features and train-fitted base-rate/previous-day persistence validation baselines with Wilson/bootstrap intervals are implemented. The response states that the daily classifier has not been trained and returns no prediction; lab-PC readiness, separate training approval, classifier calibration and model validation remain. |
+| F3 — daily bias at the day open | PARTIAL | `backend/app/services/bias.py` (`build_daily_bias_rows`, `build_daily_bias`), `backend/app/api/routes.py` (`GET /bias/daily`), `backend/tests/test_bias.py` | Causal day-open features and train-fitted base-rate/previous-day persistence baselines with Wilson/bootstrap intervals are implemented. The API reserves the first half of validation for calibration and the later half for baseline evaluation. The classifier is untrained; the Colab job review, fitted calibration, model validation and artifact integration remain. |
 | F4 — user-defined Bias Check and invalidation | PARTIAL | `backend/app/services/bias.py` (`build_bias_check`, `_resolve_path`), `backend/app/api/routes.py` (`GET /bias/check`), `backend/tests/test_bias.py` | User-entered 1h ideas get ATR targets/invalidation, resolution time, excursions, ambiguous/gap/unresolved states and a same-session historical comparison. Persistence is deferred to Phase 6; validation and UI integration remain. |
 | F5 — historical time, distance, session and volatility statistics | PARTIAL | `backend/app/services/statistics.py`, `backend/app/api/routes.py` (`GET /statistics/daily`), `backend/tests/test_statistics.py`, and the updated `docs/frontend/API_CONTRACT.md` provide closed-1h day/session/time/target summaries, prior-only volatility filters, Wilson intervals and N<30 handling. | Antigravity still needs to render the API; verify the agreed definitions against the owner's product review before release. |
 | F6 — daily P1/P2 pivot zones | PARTIAL | `backend/app/services/key_levels.py`, `backend/app/api/routes.py` (`GET /levels/key`), `backend/tests/test_key_levels.py` | Confirmed daily P1/P2 and pivot-candle zones now have causal backend payloads. Antigravity display and browser validation remain. |
@@ -54,10 +54,11 @@ unavailable.
   The lab PC GPU and available Colab hardware were not verifiable here.
 - Backend tests cover API, ingestion/validation, features, pivots, zones,
   analogs, leakage, model API, explainer, training preparation, splits and auth.
-  New bias tests cover label-day feature isolation, validation baselines,
-  as-of truncation, outcome ties, gaps, and locked-date rejection. Frontend tests
-  cover API clients/errors, registries, drawings, mock guards and TradingView
-  symbol/timeframe mappings. The Phase 3 broad run passed 108 backend tests
+  New bias/Colab tests cover label-day feature isolation, validation splits and
+  baselines, export hashing/split guards, as-of truncation, outcome ties, gaps,
+  and locked-date rejection. Frontend tests cover API clients/errors,
+  registries, drawings, mock guards and TradingView symbol/timeframe mappings.
+  The Phase 3/Colab-preparation broad run passed 115 backend tests
   with `backend/tests/test_final_evaluation.py` excluded. The guarded file was
   not run or inspected.
 - The active branch is `release/v0.50`, created from `feature/frontend` at

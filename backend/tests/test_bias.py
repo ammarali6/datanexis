@@ -5,6 +5,7 @@ import pandas as pd
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
+from app.export_daily_bias_dataset import EXPORT_COLUMNS, export_daily_bias_dataset
 from app.main import create_app
 from app.services.bias import _atr_before, _bootstrap_rate, _resolve_path, build_daily_bias_rows
 
@@ -71,10 +72,12 @@ def test_daily_bias_api_reports_validation_baselines_and_pending_model(tmp_path)
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "model_pending"
-    assert payload["model_status"] == "training_not_authorized"
+    assert payload["model_status"] == "not_trained"
     assert payload["prediction_probability_bullish"] is None
     assert payload["train_sample_count"] > 30
     assert payload["validation_sample_count"] > 30
+    assert payload["calibration_sample_count"] + payload["evaluation_sample_count"] == payload["validation_sample_count"]
+    assert payload["calibration_end"] < payload["evaluation_start"]
     assert [item["name"] for item in payload["baselines"]] == [
         "training_base_rate",
         "previous_day_persistence",
@@ -82,6 +85,10 @@ def test_daily_bias_api_reports_validation_baselines_and_pending_model(tmp_path)
     assert 0.0 <= payload["baselines"][0]["training_bullish_rate"] <= 1.0
     assert payload["baselines"][1]["training_bullish_rate"] is None
     assert all(item["validation_accuracy"]["status"] == "ok" for item in payload["baselines"])
+    assert all(
+        item["validation_accuracy"]["n"] == payload["evaluation_sample_count"]
+        for item in payload["baselines"]
+    )
     assert all(
         item["validation_accuracy_bootstrap_95"]["low"] is not None
         for item in payload["baselines"]
@@ -245,3 +252,37 @@ def test_bias_check_bootstrap_interval_is_deterministic_and_withholds_small_samp
     assert first == second
     assert first.low is not None and first.low < 0.6 < first.high
     assert small.low is None and small.high is None
+
+
+def test_daily_bias_export_is_engineered_train_validation_only(tmp_path):
+    settings, _ = _settings_and_rows(tmp_path)
+    settings = settings.model_copy(update={"symbols": ["BTC/USDT"]})
+    sentinel = settings.paths.cleaned / "BTCUSDT" / "1h" / "2024-07.parquet"
+    sentinel.write_bytes(b"post-validation sentinel; must not be read")
+    output_path = tmp_path / "private" / "daily_bias_train_validation.csv"
+
+    csv_path, metadata_path = export_daily_bias_dataset(output_path, settings)
+
+    export = pd.read_csv(csv_path)
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    assert export.columns.tolist() == EXPORT_COLUMNS
+    assert set(export["split"]) == {"train", "validation"}
+    assert export["day"].max() <= settings.val_end
+    assert metadata["locked_test_start"] == settings.test_start
+    assert metadata["csv_sha256"]
+    assert metadata["rows_by_symbol_and_split"]["BTC/USDT"]["train"] > 0
+    assert metadata["rows_by_symbol_and_split"]["BTC/USDT"]["validation"] > 0
+
+
+def test_daily_bias_export_refuses_to_overwrite_existing_files(tmp_path):
+    settings, _ = _settings_and_rows(tmp_path)
+    settings = settings.model_copy(update={"symbols": ["BTC/USDT"]})
+    output_path = tmp_path / "daily_bias_train_validation.csv"
+    export_daily_bias_dataset(output_path, settings)
+
+    try:
+        export_daily_bias_dataset(output_path, settings)
+    except FileExistsError:
+        pass
+    else:
+        raise AssertionError("An existing export must never be overwritten.")
