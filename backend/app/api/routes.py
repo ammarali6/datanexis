@@ -35,6 +35,7 @@ from app.schemas.auth import (
 )
 from app.schemas.model import ModelPredictionPayload, ModelValidationPayload
 from app.schemas.ohlcv import timeframe_to_timedelta
+from app.schemas.statistics import DailyStatisticsPayload
 from app.services.analogs.retrieval import find_analogs
 from app.services.analogs.uncertainty import summarize
 from app.services.evidence_service import (
@@ -44,6 +45,7 @@ from app.services.evidence_service import (
     load_closed_features,
     validate_market,
 )
+from app.services.statistics import build_daily_statistics
 from app.services.narration.explainer import explain_evidence
 from app.services.features.zones import zones_at
 from app.services.authentication import (
@@ -348,6 +350,33 @@ def candles(
         as_of=as_of.to_pydatetime(),
         rows=_row_dicts(frame),
     )
+
+
+@router.get("/statistics/daily", response_model=DailyStatisticsPayload)
+def daily_statistics(
+    request: Request,
+    symbol: str,
+    t: datetime | None = None,
+    min_volatility_pct: float | None = Query(default=None, ge=0),
+    max_volatility_pct: float | None = Query(default=None, ge=0),
+    target_atr: float = Query(default=1.0, gt=0, le=5),
+) -> DailyStatisticsPayload:
+    settings = _settings(request)
+    if symbol not in settings.symbols:
+        raise HTTPException(status_code=404, detail=f"Unknown symbol: {symbol}")
+    try:
+        return build_daily_statistics(
+            symbol,
+            t,
+            min_volatility_pct=min_volatility_pct,
+            max_volatility_pct=max_volatility_pct,
+            target_atr=target_atr,
+            settings=settings,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.get("/features", response_model=RowsPayload)

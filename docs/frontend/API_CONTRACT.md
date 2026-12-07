@@ -14,6 +14,7 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 | EXISTS | `GET /health` | No | `GET /health` | `HealthResponse` |
 | EXISTS | `GET /symbols` | No | `GET /symbols` | `SymbolsResponse` with configured symbols/timeframes |
 | EXISTS | `GET /candles` | No | `GET /candles?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2026-11-28T21:00:00Z` | `RowsResponse<Candle>`; 404 if local partition is missing |
+| EXISTS | `GET /statistics/daily` | No | `GET /statistics/daily?symbol=BTC%2FUSDT&t=2025-06-30T12:00:00Z&target_atr=1` | `DailyStatisticsResponse`; descriptive closed-1h statistics, capped at the configured validation end |
 | EXISTS | `GET /features` | No | `GET /features?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2026-11-28T21:00:00Z` | `RowsResponse<FeatureRow>`; fixed precomputed feature set, not a selectable registry |
 | EXISTS | `GET /zones` | No | `GET /zones?symbol=BTC%2FUSDT&timeframe=1h&t=2026-11-28T21:00:00Z` | `ZonesResponse` |
 | EXISTS | `GET /analogs` | No | `GET /analogs?symbol=BTC%2FUSDT&timeframe=1h&t=2026-11-28T21:00:00Z` | `AnalogsResponse` |
@@ -36,6 +37,32 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 | TO BUILD | `POST /indicators/series` | No | `POST /indicators/series` with `IndicatorSeriesRequest` | `IndicatorSeriesResponse`; backend-computed series for requested IDs/configs |
 | TO BUILD | `POST /explain/indicators` | No | `POST /explain/indicators` with `IndicatorExplanationRequest` | `IndicatorExplanationResponse`; deterministic backend-only explanatory text |
 | TO BUILD | Account data category `indicator_sets` | Bearer | `GET/PUT/DELETE /account/data/indicator_sets/{item_id}` | Reuse the generic account-data shapes; server must allow/validate the new category |
+
+### `GET /statistics/daily` (implemented)
+
+- Query: required `symbol`; optional `t` (UTC as-of cutoff),
+  `min_volatility_pct`, `max_volatility_pct`, and `target_atr` (default `1.0`,
+  greater than zero and at most `5`). The minimum and maximum filters are
+  inclusive and must be nonnegative and ordered.
+- Source timeframe is fixed to 1h. Only complete UTC days with 24 expected
+  closed hourly candles are counted. Partial days and days with missing hours
+  are excluded; no candles are synthesized.
+- The service clamps `t` to `val_end + 1 day` and selects monthly files only
+  through `val_end`. It does not open a partition from the locked test period.
+- Volatility filters use the mean true range of the previous 14 consecutive
+  complete daily candles divided by the prior close, in percent. Open-to-range
+  distances and target levels use that same prior-only average true range.
+- `target_atr` is the multiplier from the daily open. A target is timestamped
+  at the close of the first 1h candle that crosses it; intrabar order is not
+  inferred. Session boundaries are Asia 00:00–08:00, London 08:00–13:00, New
+  York 13:00–21:00, and remainder 21:00–24:00 UTC.
+- Every event-rate object reports `n` and `events`. When `n < 30`, `rate` and
+  Wilson interval fields are null and `status` is `insufficient_evidence`.
+  Breakdowns are descriptive and include a multiple-comparison warning.
+- Missing local partitions return 404; invalid filter bounds, future `t`, or an
+  unsupported target multiplier return 422. The response includes the effective
+  closed-candle `as_of`, dataset version, included date range, exclusions,
+  educational disclaimer, and filter definitions.
 
 ### Auth and saved-data details
 
@@ -207,6 +234,78 @@ export type AnalogsResponse = {
     nearest_analog_timestamps: string[];
   };
   analogs: Analog[];
+};
+export type RateStatistic = {
+  n: number;
+  events: number;
+  rate: number | null;
+  ci_low: number | null;
+  ci_high: number | null;
+  status: "ok" | "insufficient_evidence";
+};
+export type PeriodStatistic = {
+  period: string;
+  n: number;
+  bullish_close: RateStatistic;
+};
+export type HourStatistic = { hour_utc: number; occurrence: RateStatistic };
+export type SessionStatistic = {
+  session: string;
+  start_hour_utc: number;
+  end_hour_utc: number;
+  daily_high: RateStatistic;
+  daily_low: RateStatistic;
+};
+export type DailyStatisticsResponse = {
+  symbol: string;
+  source_timeframe: "1h";
+  timezone: "UTC";
+  as_of: string;
+  dataset_version: string;
+  data_start: string | null;
+  data_end: string | null;
+  sample_count: number;
+  status: "ok" | "insufficient_evidence";
+  bullish_close: RateStatistic;
+  bearish_or_flat_close: RateStatistic;
+  flat_days: number;
+  weekday: PeriodStatistic[];
+  month: PeriodStatistic[];
+  time_of_high_utc: HourStatistic[];
+  time_of_low_utc: HourStatistic[];
+  open_range_distance: {
+    n: number;
+    high_atr_median: number | null;
+    high_atr_p25: number | null;
+    high_atr_p75: number | null;
+    low_atr_median: number | null;
+    low_atr_p25: number | null;
+    low_atr_p75: number | null;
+    status: "ok" | "insufficient_evidence";
+  };
+  target_time: {
+    target_atr: number;
+    upper: {
+      hit_rate: RateStatistic;
+      median_hours_to_target: number | null;
+      hit_time_sample_count: number;
+    };
+    lower: {
+      hit_rate: RateStatistic;
+      median_hours_to_target: number | null;
+      hit_time_sample_count: number;
+    };
+  };
+  sessions: SessionStatistic[];
+  eligible_days_before_volatility_filter: number;
+  excluded_partial_days: number;
+  excluded_incomplete_days: number;
+  excluded_atr_warmup_days: number;
+  min_volatility_pct: number | null;
+  max_volatility_pct: number | null;
+  volatility_definition: string;
+  multiple_comparison_warning: string;
+  disclaimer: string;
 };
 export type EvidenceResponse = {
   schema_version: string;

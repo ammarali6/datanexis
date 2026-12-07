@@ -1,6 +1,6 @@
 # Datanexis Protocol
 
-**Version:** 0.4 (draft: 5m data and multi-timeframe feature support)
+**Version:** 0.5 (v0.50 historical daily statistics)
 **Status:** Definitions below are fixed BEFORE any model is trained. Items marked `[DECISION]` must be confirmed, then this file is frozen and any later change is logged in the Change Log at the bottom.
 
 Principle: Python calculates every number. Text (template or optional local LLM) only explains a validated payload.
@@ -222,6 +222,39 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
 - Every report states: dataset version, code commit hash, settings file used.
 - Every dashboard reading is written to the audit log (timestamp, data version, parameters, payload, narration).
 
+## 12a. Historical daily statistics
+
+- Source: closed 1h candles grouped by UTC calendar day. A day is included only
+  when all 24 hourly candles are present with the expected UTC timestamps.
+  Partial current days and days with missing or duplicate hourly intervals are
+  excluded; candles are never filled or interpolated.
+- Statistics are capped at `val_end` (train plus validation). The API must not
+  open or read any monthly partition after the validation end, even if a caller
+  requests a later `as_of` time. The response states its effective `as_of`,
+  dataset version, and included date range.
+- Daily direction is bullish when the UTC daily close is above the open;
+  otherwise it is bearish-or-flat. Flat days are also counted separately.
+- Time of daily high/low is the UTC hour of the first hourly candle containing
+  that extreme. Ties resolve to the earliest hourly candle.
+- Open-to-high and open-to-low distances are divided by the average true range
+  of the prior 14 consecutive complete UTC days. True range includes the prior
+  daily close gap. The measured day is never part of its own ATR.
+- The default target is `1.0` times that prior ATR from the daily open. The API
+  accepts a target multiplier greater than zero and at most 5. A hit is first
+  reported at the close of the first 1h candle whose high/low crosses the level;
+  time is reported in whole hours after UTC midnight. If both sides are crossed
+  in one candle, both are recorded and no intrabar ordering is inferred.
+- Volatility is the same prior 14-day average true range divided by the prior
+  close, expressed as a percentage. Optional minimum/maximum filters apply to
+  that value before daily summaries are computed.
+- UTC sessions are Asia 00:00–08:00, London 08:00–13:00, New York 13:00–21:00,
+  and remainder 21:00–24:00. A daily high/low is assigned to the session of its
+  first hourly candle.
+- Every reported event rate includes its sample size and 95% Wilson interval
+  when `N >= 30`. For smaller samples, the rate and interval are withheld and
+  the status is `insufficient_evidence`; counts remain visible. Breakdowns are
+  descriptive, and multiple-comparison warnings are shown.
+
 ---
 
 ## 13. Limitations and disclaimer
@@ -243,3 +276,4 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
 | 2026-11-29 | 0.2 | Added Section 9b (GRU, LSTM, optional Transformer, tuning, seeds, calibration, ablation) | Deep learning made a core part of the project, declared before any training |
 | 2026-11-29 | 0.3 | Added Section 9c scale-free ML feature set and analog spacing rule | Prevent raw price levels and clustered analog examples from biasing ML inputs/results |
 | 2026-12-01 | 0.4 | Added 5m history from 2023-01-01, retained 1h-only model inputs, and defined equivalent zone expiry across timeframes | Extend multi-timeframe data/features without changing the model's primary timeframe |
+| 2026-12-07 | 0.5 | Defined complete-day statistics, prior-only volatility/target measures, UTC sessions, sample thresholds, and a train+validation-only data cap | Make v0.50 descriptive statistics reproducible and prevent access to the spent locked holdout |

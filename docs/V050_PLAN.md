@@ -1,0 +1,135 @@
+# DATANEXIS v0.50 plan
+
+**Status:** owner approved the plan with `continue`; Phase 1 is complete. This
+approval authorizes the v0.50 phase workflow, but data downloads and model
+training still require their separate gates. The audit is in
+[`V050_AUDIT.md`](V050_AUDIT.md); candidate training work is in
+[`TRAINING_PLAN.md`](TRAINING_PLAN.md).
+
+## Proposed release roadmap
+
+| Version | Proposed name | Scope |
+| --- | --- | --- |
+| v0.50 | Evidence Foundations | Complete the approved two-symbol statistics, bias/Bias Check, P1/P2, labelled profile/Fibonacci levels, fractal baseline-vs-learned comparison, validated explainer, scoped persistence, and Antigravity API/spec package. This is the current requested milestone. |
+| v0.75 | Expanded Research Coverage | Add approved symbol/history coverage, evaluate robustness by volatility/session and symbol, improve data availability reporting, and incorporate only models that beat validation baselines. |
+| v0.90 | Release Candidate | Freeze API/protocol decisions, complete frontend integration and browser/accessibility QA, audit third-party terms/licences, harden install/recovery docs, and verify reproducible release artifacts. |
+| v1.00 | Stable Educational Dashboard | Publish the approved, tested feature set with stable versioned contracts, documented data scope/limitations, clean user storage/export, and release/rollback procedures. |
+
+Please confirm these names/scopes in Question 10. v0.50 definition-of-done
+remains the one from the request; the roadmap does not downgrade it.
+
+## Ordered implementation phases after approval
+
+Effort estimates are engineering effort for one developer, excluding waiting on
+owner decisions, browser-agent access, large downloads, and GPU queue/runtime
+availability. Each phase will get a fresh estimate in the progress report before
+work starts, then a checkpoint after focused tests. Per the request, successful
+phase work is committed in small commits and pushed to `release/v0.50`.
+
+| Phase | Deliverables and owner boundary | Acceptance checks | Rough effort / risks |
+| --- | --- | --- | --- |
+| 1. Data contracts and statistics engine | Backend: add causal daily direction, weekday/month, time-of-high/low, open-to-range distance, target-time and session statistics; volatility filters; typed response schemas. Reuse local two-symbol data first. Frontend: define only in API contract/mock spec. | Synthetic edge cases; truncation-at-as-of leakage tests; counts/date ranges and Wilson interval on every rate; `N < 30` returns insufficient evidence; changing filters never changes underlying split; explicit multiple-comparison warning. | 4–7 days. Main risk: precise session/target/regime definitions and current missing 5m/15m-derived data. |
+| 2. Pivot zones, volume profile and Fibonacci | Backend: P1/P2 per confirmed definition; deterministic lower-timeframe volume distribution across candle price ranges; POC/VAH/VAL/high-low volume nodes and previous week/month, swing and Fibonacci levels; 70% default configurable value area/range; explicit source/range labels; selectable level types. Default Fib set is 0.5/0.618/0.75; 0.236/0.382/0.786 are optional. Add a reaction score only after its label is approved. | Unit tests compare profile conservation (allocated volume equals source volume within stated precision), bin edges, VAH/VAL, no future pivots, and level labels. Protocol documents that range-distributed candle volume is an approximation. | 4–7 days. Main risk: approximate profiles and non-causal P1/P2/reaction interpretations. |
+| 3. Daily bias and Bias Check | Backend: compare daily base-rate/persistence baselines with a calibrated classifier using only features known at UTC day open; add user-entered idea history, hit/resolution time, adverse excursion and current-path/invalidation assessment. Persist bias notes only after owner-scoped API design. | As-of truncation tests; no current-day high/low/close leakage; validation-only calibration; bootstrap intervals, sample N and insufficient-evidence handling; synthetic target/invalidation outcomes cover ties/gaps/unresolved cases. | 4–6 days. Main risk: ambiguous entry, target, invalidation and daily-label defaults. |
+| 4. Fractal Finder | Backend: implement z-normalized window retrieval (DTW sensitivity comparison), a small learned path model if approved, grouped bullish/bearish historical paths, top analog resolution and median/quantile path payloads. The chart draws backend path data only. | Train/validation-only chronological comparison; purge path horizon; compare predeclared normalized path error and interval coverage; keep whichever validation method wins, including baseline; confidence/analog counts and label say estimates describe historical analogs, not forecasts. | 5–9 days. Main risk: small/overlapping effective sample count and horizon choice. GPU job remains separately gated. |
+| 5. Explainer | Backend: extend deterministic templates/glossary over validated statistics/levels/bias payloads, preserving the numeric validator and fallback. Optionally evaluate a small LoRA model only if Question 9 approves. | Test that every numeric claim exists in the payload, unsupported/incomplete outputs fall back, advice wording is rejected, and no model computes evidence. If the learned narrator fails to improve clarity without reducing safety, keep templates. | 2–4 days without LoRA; extra GPU/training time is in `TRAINING_PLAN.md`. |
+| 6. Per-user persistence | Backend: add only approved storage categories/migrations (indicator sets, selected levels, bias notes/history as needed) with payload limits and owner scoping. Frontend contract documents API; do not build frontend UI here. | Two-user isolation tests, CRUD/export tests, malformed/oversize payload rejection, migration-upgrade test, deletion/export semantics, mock mode visibly never implies a server save. | 3–5 days. Main risk: storage schema churn while features are still being defined. |
+| 7. API and Antigravity specification package | Update `docs/frontend/FRONTEND_SPEC.md`, `API_CONTRACT.md` with typed shapes and explicit mock fixtures, `BACKEND_REQUESTS.md`, `.agent/rules/datanexis-frontend.md`, `.agent/workflows/verify-ui.md`, and `ANTIGRAVITY_PROMPT.md`. Include F1–F10, current-vs-proposed endpoints, source/UTC/as-of/version/N states and the TradingView display-only boundary. Print the final prompt in chat. | Cross-check every endpoint against FastAPI schemas; mock data is opt-in and labelled; acceptance checklist maps to response fields; TradingView spec retains its branding, exact evidence label, symbol/timeframe/theme only, no Datanexis payload, and current widget-terms review reminder. | 3–5 days. Main risk: old frontend documents explicitly prohibit TradingView and must be reconciled with the newer approved request. |
+| 8. Release packaging and review | Create `VERSION`, `CHANGELOG.md`, release checklist, small commits on `release/v0.50`, update CI as needed (pytest already exists), open the requested PR, and publish a GitHub v0.50 release/tag only after acceptance gates pass. | CI runs backend pytest plus frontend typecheck/build; release checklist complete; exact tag points to reviewed commit; no secrets/data/models committed; docs and code match. Never move/overwrite the existing `v0.10` tag. | 1–3 days plus review time. Main risk: release is not ready until definitions, validation evidence and terms review are done. |
+
+## Phase 1 checkpoint
+
+- Implemented the backend `GET /statistics/daily` contract and service, added
+  synthetic tests, recorded the definitions in protocol version 0.5, and added
+  the frontend API contract. The statistics remain API-only; Antigravity UI is
+  still required.
+- Verification: 91 backend tests passed with
+  `backend/tests/test_final_evaluation.py` excluded. That guarded file was not
+  run or inspected. No model training or data download occurred.
+- The Phase 1 change scope is isolated from existing unrelated working-tree
+  files, which remain unstaged.
+
+## Data expansion estimates and gate
+
+The current raw/cleaned/derived data totals about 118.3 MiB. These estimates
+cover additional **1h, 4h and 1d** raw, cleaned and derived partitions only,
+extrapolated from current BTC/ETH Parquet sizes and coverage; actual symbols,
+volatility, retention and compression will vary.
+
+| Option | Scope | Extra disk estimate | Download + validation/feature-build estimate |
+| --- | --- | ---: | ---: |
+| A — two current symbols | Extend BTC/ETH from 2021-01 back toward each Binance spot listing date | About 40–60 MiB | About 15–45 minutes |
+| B — 10 total symbols (recommended first expansion) | BTC/ETH plus 8 owner-approved liquid USDT spot symbols, each from its listing date | About 0.3–0.5 GiB | About 2–5 hours |
+| C — 20 total symbols | BTC/ETH plus 18 owner-approved liquid USDT spot symbols, each from its listing date | About 0.65–1.0 GiB | About 4–10 hours |
+
+The current fetcher pages at 1,000 candles and enables CCXT rate limiting. For
+an early-listed pair, 1h/4h/1d from roughly 2017 to 2026 is on the order of 100
+requests per symbol; the time ranges above include validation and feature
+rebuild, not model training. They are planning estimates, not a quote. No data
+will be downloaded until you approve an option and its symbol list. New history
+must remain inside training/validation; the historic locked test boundary stays
+fixed.
+
+For symbol selection, I recommend 10 total first. Select additional symbols by
+a frozen rule such as the highest median 90-day Binance spot USDT quote volume
+on the approved selection date, excluding stablecoin/stablecoin and leveraged
+tokens. Record the selected list and selection date in the dataset manifest;
+do not claim an unsupported fixed universe size.
+
+## Backend and frontend responsibilities
+
+- **Backend owns evidence:** all OHLCV-derived statistics, calibration,
+  confidence intervals, level coordinates/labels, profile bins, analog matches,
+  model paths and explanatory numeric content. Proposed route names/contracts
+  will be documented as proposals until implemented, for example
+  `/statistics/*`, `/levels/*`, `/bias/daily`, `/bias/check`, and `/fractals`.
+- **Causality:** only closed bars; as-of cutoff everywhere; training-only fit
+  state; chronological validation; purge at each outcome horizon. Add synthetic
+  leakage tests for each new feature. A forming live bar is visibly display-only.
+- **Frontend:** Google Antigravity receives the API/spec package and mock
+  fixtures; Codex does not build UI for this milestone. Existing React UI is
+  audited as evidence, and any mismatch is listed in the specification.
+- **Libraries:** KLineCharts in the installed package reports Apache-2.0. Keep
+  it and the TradingView widget attribution in `THIRD_PARTY_NOTICES.md`; review
+  current TradingView widget terms before release.
+
+## Risks and postponed work
+
+- **No verified GPU on the laptop:** `nvidia-smi` was unavailable and local
+  PyTorch is CPU-only. Ask the lab to verify GPU readiness before scheduling a
+  training job. Colab runtime type/units are dynamic; no job begins without a
+  separate owner approval.
+- **Locked holdout:** `docs/PLAN_60.md` records the one-time evaluation was
+  already completed historically. Treat the final test as spent and do not
+  inspect or rerun it for v0.50; use validation only.
+- **Data coverage:** local 5m is absent, 15m derived features are absent, and
+  extra symbols/history are a separate owner-approved download option. Begin
+  with available BTC/ETH 1h/4h/1d data and show missing-data states honestly.
+- **Definitions:** P1/P2, session windows, Bias Check resolution and F7
+  reaction must be frozen in `docs/protocol.md` with a version bump and Change
+  Log row before their implementation/training.
+- **LLM explainer:** postpone LoRA unless it improves on the numeric-validated
+  template baseline; model-generated figures are never accepted as evidence.
+- **Release gates:** the prior frontend rule/spec says no TradingView embed,
+  while the newer request explicitly permits the free widget under strict
+  isolation. Reconcile the spec/rules. The user must check current widget terms
+  before final release.
+
+## Questions for owner (10 maximum)
+
+Please answer these and then write `continue` when you approve the plan. Defaults
+are recommendations, not decisions already implemented.
+
+1. **P1/P2 definition:** Confirm per UTC day: P1 is the first confirmed pivot high or low after the day opens; P2 is the next confirmed pivot of the opposite type. If a day has no confirmed pivot, show no P1/P2.
+2. **Daily bias label:** Use bullish if UTC daily close is above that day's open and bearish otherwise; compute inputs from candles closed by the UTC day open, with model horizon one calendar day. Agree?
+3. **Bias Check rules:** Default to the user's idea timestamp/price on 1h, 1 ATR favorable target, 1 ATR adverse invalidation, and a 24-bar resolution horizon; report unresolved cases separately. What target/invalidation/horizon do you prefer?
+4. **Fractal shape/horizon:** Default to the last 48 closed 1h bars and a 24-bar forward path, normalized by ATR; compare learned quantile path model against z-normalized nearest-neighbour and DTW. Confirm or specify another horizon.
+5. **Session windows:** Use fixed, non-overlapping UTC windows Asia 00:00–08:00, London 08:00–13:00, New York 13:00–21:00, and remainder 21:00–24:00; make them configurable. Agree?
+6. **Level reaction label:** Default positive if, after first touch, price moves at least 0.5 ATR away before a 0.25 ATR close-through within 24 closed 1h candles; use ATR at touch and keep unresolved events separate. Confirm or define another rule.
+7. **History/symbol option:** Default to option B: 10 total Binance spot USDT symbols, selected by frozen 90-day median quote volume, with 1h/4h/1d data to listing date. Which option (A/B/C) and symbol-selection rule do you want? No download begins until you approve it.
+8. **Time priority across F2–F9:** Recommended order is F5 statistics → F7/F8 levels → F3/F4 bias → F2 fractals → F9 explainer. Which features matter most if v0.50 time is short?
+9. **F9 language model:** Default to the existing deterministic template + validator for v0.50 and treat Qwen3-1.7B LoRA as an optional validation experiment, not a release dependency. Must v0.50 include a trained/fine-tuned model even if templates perform better?
+10. **Version roadmap:** Confirm the proposed names/scopes for v0.50, v0.75, v0.90 and v1.00 above, or tell me what to change.
+
+**Gate:** stop here. Do not implement production code or create `release/v0.50`
+until the owner approves this plan with `continue`.
