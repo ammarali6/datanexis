@@ -431,6 +431,7 @@ class AuthenticationService:
                         "watchlists",
                         "notes",
                         "reading_history",
+                        "indicator_sets",
                     )
                 },
             }

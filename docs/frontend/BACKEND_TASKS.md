@@ -34,10 +34,9 @@ The current React UI opens Binance live kline streams in the browser. There is n
 
 ### B4. Per-user indicator-set persistence
 
-- Add `indicator_sets` to the account data schema or provide an equivalent typed user-scoped API.
-- Preserve existing owner isolation, 256 KiB item limit, JSON validation and preference/layout semantics.
-- Store active indicator configs per user and symbol/timeframe; validate configs against the registry when read/write.
-- Existing generic account storage already handles `preferences`, `drawings`, `layouts`, `watchlists`, `notes` and `reading_history`; do not duplicate it without a need.
+- Implemented: `indicator_sets` uses existing generic owner-scoped account storage, the existing 256 KiB item limit and JSON validation, and is included in account export/deletion semantics.
+- The generic category stores JSON without semantic validation against indicator definitions. Add registry-backed validation only after the indicator registry API is implemented and its config shape is agreed.
+- Frontend work must use authenticated server storage and show save failures; do not claim mock data was persisted.
 
 ### B5. Data availability and live-data boundary
 

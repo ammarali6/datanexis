@@ -35,10 +35,10 @@ All account data endpoints require a bearer access token and scope reads, writes
 - `GET /account/data/{category}` lists that user's items.
 - `PUT /account/data/{category}/{item_id}` creates or replaces one item.
 - `DELETE /account/data/{category}/{item_id}` removes one of that user's items.
-- Categories: `preferences`, `drawings`, `layouts`, `watchlists`, `notes`, `reading_history`.
+- Categories: `preferences`, `drawings`, `layouts`, `watchlists`, `notes`, `reading_history`, `indicator_sets`.
 - `GET /account/export` returns the current user's preferences and saved items as JSON.
 
-An item payload is a JSON object and is limited to 256 KiB. Preference data uses the single item id `default`.
+An item payload is a JSON object and is limited to 256 KiB. Preference data uses the single item id `default`. `indicator_sets` uses generic JSON persistence; validation against a server indicator registry remains pending that registry's implementation.
 
 ## Backup and restore
 

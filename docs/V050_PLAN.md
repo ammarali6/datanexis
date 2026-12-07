@@ -2,9 +2,9 @@
 
 **Status:** owner approved the plan with `continue`; backend Phases 1 and 2 are
 complete, and the Phase 3 baseline/Bias Check, Phase 4 Fractal Finder baseline,
-and Phase 5 deterministic Explainer slices are implemented. Daily classifier
-training, idea persistence, Antigravity UI work, and data downloads remain
-separately gated. The audit is in
+Phase 5 deterministic Explainer, and Phase 6 generic indicator-set persistence
+slices are implemented. Daily classifier training, idea-history persistence,
+Antigravity UI work, and data downloads remain separately gated. The audit is in
 [`V050_AUDIT.md`](V050_AUDIT.md); candidate training work is in
 [`TRAINING_PLAN.md`](TRAINING_PLAN.md).
 
@@ -154,6 +154,21 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   Focused verification passed: 8 explainer tests cover grounded numbers,
   mismatch fallback, endpoint composition, and the context opt-out. One existing
   Starlette/httpx deprecation warning was emitted. No locked-test data was read.
+
+## Phase 6 checkpoint (per-user indicator-set persistence)
+
+- Added `indicator_sets` to the authenticated generic account-data category and
+  included it in JSON export. It reuses existing owner-scoped create/list/replace/
+  delete behavior, item-ID validation, 256 KiB JSON limit, and account-deletion
+  cascade. The current `user_data` table already stores arbitrary categories, so
+  no database schema migration was needed.
+- Focused verification passed: all 8 `backend/tests/test_auth_api.py` tests,
+  including same-ID isolation across two users, update/list/export/delete,
+  malformed JSON, and oversized payload rejection. One existing
+  Starlette/httpx deprecation warning was emitted. No locked-test data was read.
+- Updated the account/API contracts and Antigravity handoff. Payloads remain
+  generic JSON until the indicator registry and its validation contract exist;
+  frontend integration remains part of the Antigravity specification phase.
 
 ## Data expansion estimates and gate
 

@@ -171,6 +171,63 @@ def test_user_data_isolated_and_exported_per_account(auth_client):
     user_tokens = _login(client, "reader", "reader-password-long-enough")
     user_header = {"Authorization": f"Bearer {user_tokens['access_token']}"}
 
+    admin_indicator_set = {
+        "symbol": "BTC/USDT",
+        "timeframe": "1h",
+        "indicators": [{"id": "ema", "instance_id": "ema-fast", "period": 20}],
+    }
+    reader_indicator_set = {
+        "symbol": "BTC/USDT",
+        "timeframe": "1h",
+        "indicators": [{"id": "ema", "instance_id": "ema-fast", "period": 50}],
+    }
+    for header, indicator_set in (
+        (admin_header, admin_indicator_set),
+        (user_header, reader_indicator_set),
+    ):
+        response = client.put(
+            "/account/data/indicator_sets/BTCUSDT-1h",
+            headers=header,
+            json={"data": indicator_set},
+        )
+        assert response.status_code == 200
+
+    assert client.get(
+        "/account/data/indicator_sets", headers=admin_header
+    ).json()["items"] == [
+        {"item_id": "BTCUSDT-1h", "data": admin_indicator_set}
+    ]
+    assert client.get(
+        "/account/data/indicator_sets", headers=user_header
+    ).json()["items"] == [
+        {"item_id": "BTCUSDT-1h", "data": reader_indicator_set}
+    ]
+    updated_reader_set = {
+        **reader_indicator_set,
+        "indicators": [{"id": "ema", "instance_id": "ema-fast", "period": 75}],
+    }
+    assert client.put(
+        "/account/data/indicator_sets/BTCUSDT-1h",
+        headers=user_header,
+        json={"data": updated_reader_set},
+    ).status_code == 200
+    export = client.get("/account/export", headers=user_header)
+    assert export.status_code == 200
+    assert export.json()["data"]["indicator_sets"] == [
+        {"id": "BTCUSDT-1h", "data": updated_reader_set}
+    ]
+    assert client.delete(
+        "/account/data/indicator_sets/BTCUSDT-1h",
+        headers=user_header,
+    ).status_code == 204
+    assert client.delete(
+        "/account/data/indicator_sets/BTCUSDT-1h",
+        headers=user_header,
+    ).status_code == 404
+    assert client.get(
+        "/account/data/indicator_sets", headers=admin_header
+    ).json()["items"][0]["data"] == admin_indicator_set
+
     saved = client.put(
         "/account/data/notes/personal",
         headers=user_header,
@@ -192,6 +249,31 @@ def test_user_data_isolated_and_exported_per_account(auth_client):
         "/account/data/notes/personal",
         headers=user_header,
     ).status_code == 204
+
+
+def test_indicator_sets_reject_malformed_and_oversized_payloads(auth_client):
+    client, _ = auth_client
+    _bootstrap(client)
+    tokens = _login(
+        client,
+        ADMIN_CREDENTIALS["username"],
+        ADMIN_CREDENTIALS["password"],
+    )
+    header = {"Authorization": f"Bearer {tokens['access_token']}"}
+
+    malformed = client.put(
+        "/account/data/indicator_sets/BTCUSDT-1h",
+        headers={**header, "Content-Type": "application/json"},
+        content=b'{"data":',
+    )
+    oversized = client.put(
+        "/account/data/indicator_sets/ETHUSDT-1h",
+        headers=header,
+        json={"data": {"padding": "x" * (256 * 1024)}},
+    )
+
+    assert malformed.status_code == 422
+    assert oversized.status_code == 422
 
 
 def test_login_rate_limit_and_bootstrap_guard(auth_client):

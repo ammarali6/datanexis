@@ -41,7 +41,7 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 | TO BUILD | `GET /indicators` | No | `GET /indicators` | `IndicatorRegistryResponse`; definitions, parameters and output metadata |
 | TO BUILD | `POST /indicators/series` | No | `POST /indicators/series` with `IndicatorSeriesRequest` | `IndicatorSeriesResponse`; backend-computed series for requested IDs/configs |
 | TO BUILD | `POST /explain/indicators` | No | `POST /explain/indicators` with `IndicatorExplanationRequest` | `IndicatorExplanationResponse`; deterministic backend-only explanatory text |
-| TO BUILD | Account data category `indicator_sets` | Bearer | `GET/PUT/DELETE /account/data/indicator_sets/{item_id}` | Reuse the generic account-data shapes; server must allow/validate the new category |
+| EXISTS | Account data category `indicator_sets` | Bearer | `GET/PUT/DELETE /account/data/indicator_sets/{item_id}` | Reuses owner-scoped generic account-data shapes; payload maximum 256 KiB; included in account export |
 
 ### `GET /fractals` (implemented)
 
@@ -191,9 +191,10 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 
 - Credential constraints currently are username 3–32 chars `[A-Za-z0-9._-]+`, password 12–128 chars. Bootstrap token is 32–512 chars.
 - Login returns short-lived access and rotating refresh tokens. On an authenticated 401, attempt one refresh, then clear the session and show sign-in.
-- Account-data categories currently accepted are `preferences`, `drawings`, `layouts`, `watchlists`, `notes`, and `reading_history`. `indicator_sets` is not currently accepted.
+- Account-data categories currently accepted are `preferences`, `drawings`, `layouts`, `watchlists`, `notes`, `reading_history`, and `indicator_sets`.
 - `preferences` supports the single item ID `default`; all account data is private to the authenticated user. Never persist one user's data into another user's mock or browser state.
-- `GET /account/export` currently returns `{ username, role, preferences, data }`; `data` contains arrays keyed by `drawings`, `layouts`, `watchlists`, `notes`, and `reading_history`.
+- `GET /account/export` currently returns `{ username, role, preferences, data }`; `data` contains arrays keyed by `drawings`, `layouts`, `watchlists`, `notes`, `reading_history`, and `indicator_sets`.
+- `indicator_sets` uses generic JSON storage. Its item ID and size limits and owner scoping match other saved categories; semantic validation against an indicator registry awaits that registry API.
 
 ## Proposed indicator endpoints
 
@@ -702,7 +703,7 @@ export type ModelValidation = {
   }>;
 };
 export type AccountDataCategory =
-  | "preferences" | "drawings" | "layouts" | "watchlists" | "notes" | "reading_history";
+  | "preferences" | "drawings" | "layouts" | "watchlists" | "notes" | "reading_history" | "indicator_sets";
 export type AccountDataItem<T = Record<string, unknown>> = { item_id: string; data: T };
 export type AccountDataList = { category: AccountDataCategory; items: AccountDataItem[] };
 export type AccountDataWrite<T = Record<string, unknown>> = { data: T };

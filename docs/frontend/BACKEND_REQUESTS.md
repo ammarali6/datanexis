@@ -99,17 +99,23 @@ The frontend must not author analytical claims or interpret indicator readings c
 
 ---
 
-## BR-4: Per-User `indicator_sets` Account Storage Category
+## BR-4: Per-User `indicator_sets` Account Storage Category (implemented)
+
+**Status:** Implemented in the v0.50 persistence phase using the existing
+generic account-data routes and storage table. No database migration was needed.
+Focused account API tests pass for owner isolation, CRUD/export, malformed JSON,
+and the 256 KiB limit.
 
 ### Requirement
 Allow authenticated users to save, list, and delete named indicator configurations via `/account/data/indicator_sets/{item_id}` (and include `indicator_sets` in `GET /account/export`).
 
-### Proposed Contract
-- Extend `DataCategory` in `backend/app/schemas/auth.py` to include `"indicator_sets"`.
-- Enforce existing owner isolation, `item_id` validation (`^[A-Za-z0-9._:-]+$`), and 256 KiB JSON payload limit.
+### Contract
+- `DataCategory` includes `"indicator_sets"` in `backend/app/schemas/auth.py`.
+- Existing generic routes enforce owner isolation, `item_id` validation (`^[A-Za-z0-9._:-]+$`), and the 256 KiB JSON payload limit.
+- `GET /account/export` includes the category in its `data` object; account deletion continues to cascade its rows.
 
-### Rationale
-`backend/app/schemas/auth.py` currently accepts only `preferences`, `drawings`, `layouts`, `watchlists`, `notes`, and `reading_history`. Sending `indicator_sets` today returns HTTP `422`.
+### Implementation notes
+The category accepts generic JSON payloads. Semantic validation of indicator IDs and parameters is deferred until the indicator registry API is implemented; clients must not assume the stored payload has been validated against a registry.
 
 ### Acceptance Tests
 1. `PUT /account/data/indicator_sets/BTCUSDT-1h` saves per-user indicator configs and returns `200`.
