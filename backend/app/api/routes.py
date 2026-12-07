@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -37,6 +37,7 @@ from app.schemas.model import ModelPredictionPayload, ModelValidationPayload
 from app.schemas.ohlcv import timeframe_to_timedelta
 from app.schemas.statistics import DailyStatisticsPayload
 from app.schemas.levels import KeyLevelsPayload, VolumeProfilePayload
+from app.schemas.bias import BiasCheckPayload, DailyBiasPayload
 from app.services.analogs.retrieval import find_analogs
 from app.services.analogs.uncertainty import summarize
 from app.services.evidence_service import (
@@ -47,6 +48,7 @@ from app.services.evidence_service import (
     validate_market,
 )
 from app.services.statistics import build_daily_statistics
+from app.services.bias import build_bias_check, build_daily_bias
 from app.services.key_levels import build_key_levels
 from app.services.volume_profile import build_volume_profile
 from app.services.narration.explainer import explain_evidence
@@ -374,6 +376,54 @@ def daily_statistics(
             min_volatility_pct=min_volatility_pct,
             max_volatility_pct=max_volatility_pct,
             target_atr=target_atr,
+            settings=settings,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/bias/daily", response_model=DailyBiasPayload)
+def daily_bias(
+    request: Request,
+    symbol: str,
+    t: datetime | None = None,
+) -> DailyBiasPayload:
+    settings = _settings(request)
+    if symbol not in settings.symbols:
+        raise HTTPException(status_code=404, detail=f"Unknown symbol: {symbol}")
+    try:
+        return build_daily_bias(symbol, t, settings=settings)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/bias/check", response_model=BiasCheckPayload)
+def bias_check(
+    request: Request,
+    symbol: str,
+    direction: Literal["long", "short"],
+    entered_at: datetime,
+    entry_price: float = Query(gt=0),
+    target_atr: float = Query(default=1.0, gt=0, le=5),
+    invalidation_atr: float = Query(default=1.0, gt=0, le=5),
+    horizon: int = Query(default=24, ge=1, le=168),
+) -> BiasCheckPayload:
+    settings = _settings(request)
+    if symbol not in settings.symbols:
+        raise HTTPException(status_code=404, detail=f"Unknown symbol: {symbol}")
+    try:
+        return build_bias_check(
+            symbol,
+            direction,
+            entered_at,
+            entry_price,
+            target_atr=target_atr,
+            invalidation_atr=invalidation_atr,
+            horizon=horizon,
             settings=settings,
         )
     except ValueError as exc:

@@ -1,6 +1,6 @@
 # Datanexis Protocol
 
-**Version:** 0.6 (v0.50 daily statistics and evidence levels)
+**Version:** 0.7 (v0.50 daily bias and Bias Check definitions)
 **Status:** Definitions below are fixed BEFORE any model is trained. Items marked `[DECISION]` must be confirmed, then this file is frozen and any later change is logged in the Change Log at the bottom.
 
 Principle: Python calculates every number. Text (template or optional local LLM) only explains a validated payload.
@@ -290,6 +290,49 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
 - Newly added historical level/profile endpoints use the same train+validation
   cutoff as Section 12a and may not open monthly partitions after `val_end`.
 
+## 12c. Daily bias and Bias Check
+
+- Daily bias uses the complete-day and train/validation boundaries in Section
+  12a. The label is bullish when a UTC day's close is above its open and bearish
+  otherwise, including an exactly flat close. The horizon is one calendar day.
+- Features for day `d` are drawn only from complete daily candles closed before
+  `d`: close-based returns ending on the prior day over 1, 3, and 7 days;
+  prior 14-consecutive-day average true range divided by the prior close;
+  prior-day high-low range divided by the prior close; prior-day direction;
+  and UTC weekday/month. No same-day high, low, or close is a feature. Lag
+  windows reset after an incomplete or missing UTC day. Rows without a complete
+  feature window are excluded.
+- The validation baselines report the training bullish rate, a majority
+  direction fitted only on training labels, and a persistence direction equal
+  to the previous complete day's direction. Validation metrics report correct
+  predictions, N and 95% Wilson
+  intervals; rates are withheld when N < 30. These baselines are descriptive.
+  The daily classifier remains unavailable until its separate lab-PC training
+  approval and validation are complete. An unavailable model must not emit a
+  probability or bias label.
+- Bias Check accepts a user-entered long/short idea at an exact UTC 1h candle
+  open and a positive entry price. Its default favorable target and adverse
+  invalidation are each 1.0 times ATR at entry; the default resolution horizon
+  is 24 hourly bars. ATR is the arithmetic mean of the preceding 14 true ranges
+  and is available only when those bars, their prior closes, and the entry
+  candle form one consecutive hourly sequence.
+- The outcome path begins with the hourly candle timestamped at the entered
+  time and proceeds over closed candles. A candle may establish a target hit or
+  invalidation hit, but if it crosses both levels the result is
+  `ambiguous_same_bar`; no intrabar order is inferred. A full horizon without
+  either event is unresolved. A missing hourly timestamp ends inference with a
+  data-gap status; a shorter available suffix is in progress. Excursion values
+  are maximum favorable/adverse high-low distances from entry, divided by the
+  entry ATR, over observed bars.
+- The conditional baseline uses only candidate paths whose full horizon ends
+  before the requested idea time, in the same UTC session and for the same
+  direction and ATR multipliers. Target rate uses only unambiguous target or
+  invalidation outcomes; ambiguous, unresolved and gap examples are counted
+  separately. This is a historical comparison, not a forecast or advice.
+- Bias APIs may read training and validation partitions only. They must reject
+  idea times in the locked test period, must not persist user ideas, and must
+  return an explicit missing-model state instead of inventing predictions.
+
 ---
 
 ## 13. Limitations and disclaimer
@@ -313,3 +356,4 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
 | 2026-12-01 | 0.4 | Added 5m history from 2023-01-01, retained 1h-only model inputs, and defined equivalent zone expiry across timeframes | Extend multi-timeframe data/features without changing the model's primary timeframe |
 | 2026-12-07 | 0.5 | Defined complete-day statistics, prior-only volatility/target measures, UTC sessions, sample thresholds, and a train+validation-only data cap | Make v0.50 descriptive statistics reproducible and prevent access to the spent locked holdout |
 | 2026-12-07 | 0.6 | Defined daily P1/P2 confirmation, gap-safe Fibonacci anchors, previous period source coverage, and deterministic 4h/1d volume profiles | Make evidence levels reproducible and preserve missing-data/volume approximation labels |
+| 2026-12-07 | 0.7 | Defined causal daily bias features/baselines, daily label, ATR-based Bias Check outcomes, ambiguity/gap handling, and same-session comparison | Keep bias inputs causal, outcomes reproducible, and the locked test period out of analysis |

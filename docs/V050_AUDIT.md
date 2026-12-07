@@ -2,10 +2,10 @@
 
 **Audit scope:** source, docs, local file metadata, tests by inspection, and
 available compute. The initial Step 0 audit was read only. After the owner
-approved Step 2, the Phase 1 statistics and Phase 2 key-level backends and API
-contracts were added; 100 backend tests passed with the guarded
-final-evaluation file excluded. No model was trained and no dataset was
-downloaded. The new TradingView chart tab was reviewed in source; interactive
+approved implementation, the Phase 1 statistics, Phase 2 key-level APIs, and
+the Phase 3 daily-bias baseline/Bias Check APIs were added. The guarded
+final-evaluation file remains excluded from all test runs. No model was trained
+and no dataset was downloaded. The new TradingView chart tab was reviewed in source; interactive
 browser inspection was unavailable because the browser access host was
 unavailable.
 
@@ -18,8 +18,8 @@ unavailable.
 | F1a — selectable backend indicators and theme presets | PARTIAL | `frontend/src/features/indicators/IndicatorsDialog.tsx`, `frontend/src/themes/registry.ts`, `docs/frontend/BACKEND_REQUESTS.md` BR-1–BR-4 | Four canvas themes and four candle presets exist. Configurable server registry, parameterized series, indicator explanations, and persistent indicator sets are still proposals, not implemented APIs. |
 | F1b — free TradingView Advanced Chart option | DONE | `frontend/src/chart/TradingViewAdvancedChart.tsx`, `frontend/src/chart/tradingview.ts`, `frontend/src/widgets/price-chart.tsx`, commit `30625fa`, tag `v0.10` | Source maps both symbols, all five intervals and light/dark theme, leaves the side toolbar visible, keeps attribution, displays the requested label and has a script error/timeout fallback. Browser rendering and offline behavior were not visually verified. |
 | F2 — Fractal Finder with top matches and outcomes | PARTIAL | `backend/app/api/routes.py` (`GET /analogs`), `backend/app/services/analogs/`, `ml/results/analog_scaler_capped.json`, `backend/tests/test_analogs.py` | A scaled k-nearest-neighbour historical analog baseline returns matches and forward returns with a Wilson interval. There is no learned similarity/path comparator, bullish/bearish path grouping, or median/percentile path projection on the chart. |
-| F3 — daily bias at the day open | PARTIAL | `backend/app/api/routes.py` (`GET /model/predict`, `/model/validation`), `ml/registry.py`, `ml/results/validation_scores_*.json` | A 1h, four-candle direction model exists. It is not a daily-open feature set/target and does not produce the requested daily calibrated bias with daily sample count. |
-| F4 — user-defined Bias Check and invalidation | MISSING | No matching API route or service found; account `notes` is generic JSON storage only. | Define idea time/level, target, invalidation, resolution horizon, adverse excursion and conditional historical comparison; implement and test the service/API. |
+| F3 — daily bias at the day open | PARTIAL | `backend/app/services/bias.py` (`build_daily_bias_rows`, `build_daily_bias`), `backend/app/api/routes.py` (`GET /bias/daily`), `backend/tests/test_bias.py` | Causal day-open features and train-fitted base-rate/previous-day persistence validation baselines are implemented. The response states that the daily classifier has not been trained and returns no prediction; lab-PC readiness, separate training approval, calibration, bootstrap intervals and model validation remain. |
+| F4 — user-defined Bias Check and invalidation | PARTIAL | `backend/app/services/bias.py` (`build_bias_check`, `_resolve_path`), `backend/app/api/routes.py` (`GET /bias/check`), `backend/tests/test_bias.py` | User-entered 1h ideas get ATR targets/invalidation, resolution time, excursions, ambiguous/gap/unresolved states and a same-session historical comparison. Persistence is deferred to Phase 6; validation and UI integration remain. |
 | F5 — historical time, distance, session and volatility statistics | PARTIAL | `backend/app/services/statistics.py`, `backend/app/api/routes.py` (`GET /statistics/daily`), `backend/tests/test_statistics.py`, and the updated `docs/frontend/API_CONTRACT.md` provide closed-1h day/session/time/target summaries, prior-only volatility filters, Wilson intervals and N<30 handling. | Antigravity still needs to render the API; verify the agreed definitions against the owner's product review before release. |
 | F6 — daily P1/P2 pivot zones | PARTIAL | `backend/app/services/key_levels.py`, `backend/app/api/routes.py` (`GET /levels/key`), `backend/tests/test_key_levels.py` | Confirmed daily P1/P2 and pivot-candle zones now have causal backend payloads. Antigravity display and browser validation remain. |
 | F7 — 4h/1d volume profile and reaction score | PARTIAL | `backend/app/services/volume_profile.py`, `backend/app/schemas/levels.py`, `backend/tests/test_key_levels.py` | Deterministic POC/VAH/VAL, configurable bins/value area, local volume nodes, source coverage and conservation are implemented. A trained reaction score remains a separately gated job; Antigravity display remains. |
@@ -54,10 +54,12 @@ unavailable.
   The lab PC GPU and available Colab hardware were not verifiable here.
 - Backend tests cover API, ingestion/validation, features, pivots, zones,
   analogs, leakage, model API, explainer, training preparation, splits and auth.
-  Frontend tests cover API clients/errors, registries, drawings, mock guards and
-  TradingView symbol/timeframe mappings. During Phase 2, 100 backend tests
-  passed with `backend/tests/test_final_evaluation.py` excluded. The guarded
-  file was not run or inspected.
+  New bias tests cover label-day feature isolation, validation baselines,
+  as-of truncation, outcome ties, gaps, and locked-date rejection. Frontend tests
+  cover API clients/errors, registries, drawings, mock guards and TradingView
+  symbol/timeframe mappings. The Phase 3 broad run passed 107 backend tests
+  with `backend/tests/test_final_evaluation.py` excluded. The guarded file was
+  not run or inspected.
 - The active branch is `release/v0.50`, created from `feature/frontend` at
   `30625fa` (`v0.10`). Existing uncommitted user files were preserved. The
   Phase 1 change scope is isolated from those user files.

@@ -1,8 +1,9 @@
 # DATANEXIS v0.50 plan
 
 **Status:** owner approved the plan with `continue`; backend Phases 1 and 2 are
-complete. The Antigravity UI work and any model training remain separately
-gated. Data downloads still require the owner's selected option. The audit is in
+complete, and the Phase 3 baseline/Bias Check API slice is implemented. Daily
+classifier training, idea persistence, Antigravity UI work, and data downloads
+remain separately gated. The audit is in
 [`V050_AUDIT.md`](V050_AUDIT.md); candidate training work is in
 [`TRAINING_PLAN.md`](TRAINING_PLAN.md).
 
@@ -61,6 +62,21 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   run or inspected. No model training or data download occurred.
 - Frontend rendering remains for the Antigravity specification phase. A trained
   level-reaction score remains pending a separately approved training job.
+
+## Phase 3 checkpoint (API baseline slice)
+
+- Added `GET /bias/daily` with a causal daily feature builder and validation
+  accuracy for the train-fitted majority and previous-day persistence
+  baselines. The response marks the daily classifier unavailable and returns
+  no probability because model training has not been separately authorized.
+- Added `GET /bias/check` with the approved 1h, 1 ATR target, 1 ATR invalidation,
+  and 24-bar defaults; reports resolution time, excursions, ambiguous bars,
+  data gaps, and a same-session historical comparison. User ideas are not saved;
+  that work remains in Phase 6.
+- Focused bias/statistics tests passed (14 tests). The full backend suite passed
+  107 tests with `backend/tests/test_final_evaluation.py` excluded; the guarded
+  file was not run or inspected. The classifier, validation calibration, and
+  bootstrap intervals remain outstanding. No training or data download occurred.
 
 ## Data expansion estimates and gate
 
@@ -130,8 +146,10 @@ do not claim an unsupported fixed universe size.
 
 ## Questions for owner (10 maximum)
 
-Please answer these and then write `continue` when you approve the plan. Defaults
-are recommendations, not decisions already implemented.
+The owner approved the plan with `continue` on 2026-12-07, accepting the
+recommended definitions and priorities as implementation defaults. The
+questions below remain a decision log; items requiring training or extra data
+still need their separate gates.
 
 1. **P1/P2 definition:** Confirm per UTC day: P1 is the first confirmed pivot high or low after the day opens; P2 is the next confirmed pivot of the opposite type. If a day has no confirmed pivot, show no P1/P2.
 2. **Daily bias label:** Use bullish if UTC daily close is above that day's open and bearish otherwise; compute inputs from candles closed by the UTC day open, with model horizon one calendar day. Agree?
@@ -144,5 +162,6 @@ are recommendations, not decisions already implemented.
 9. **F9 language model:** Default to the existing deterministic template + validator for v0.50 and treat Qwen3-1.7B LoRA as an optional validation experiment, not a release dependency. Must v0.50 include a trained/fine-tuned model even if templates perform better?
 10. **Version roadmap:** Confirm the proposed names/scopes for v0.50, v0.75, v0.90 and v1.00 above, or tell me what to change.
 
-**Gate:** stop here. Do not implement production code or create `release/v0.50`
-until the owner approves this plan with `continue`.
+**Current gate:** continue backend work in the approved order. Do not train a
+model, start a Colab job, download expanded history, or publish a release until
+the corresponding separate approval and readiness checks are complete.

@@ -15,6 +15,8 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 | EXISTS | `GET /symbols` | No | `GET /symbols` | `SymbolsResponse` with configured symbols/timeframes |
 | EXISTS | `GET /candles` | No | `GET /candles?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2025-06-30T12:00:00Z` | `RowsResponse<Candle>`; 404 if local partition is missing |
 | EXISTS | `GET /statistics/daily` | No | `GET /statistics/daily?symbol=BTC%2FUSDT&t=2025-06-30T12:00:00Z&target_atr=1` | `DailyStatisticsResponse`; descriptive closed-1h statistics, capped at the configured validation end |
+| EXISTS | `GET /bias/daily` | No | `GET /bias/daily?symbol=BTC%2FUSDT&t=2025-06-30T00:00:00Z` | `DailyBiasResponse`; validation baselines and explicit pending-model state; no fabricated prediction |
+| EXISTS | `GET /bias/check` | No | `GET /bias/check?symbol=BTC%2FUSDT&direction=long&entered_at=2024-06-30T12:00:00Z&entry_price=60000` | `BiasCheckResponse`; entered idea path, ATR target/invalidation outcome, and prior same-session comparison |
 | EXISTS | `GET /features` | No | `GET /features?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2025-06-30T12:00:00Z` | `RowsResponse<FeatureRow>`; fixed precomputed feature set, not a selectable registry |
 | EXISTS | `GET /zones` | No | `GET /zones?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `ZonesResponse` |
 | EXISTS | `GET /levels/key` | No | `GET /levels/key?symbol=BTC%2FUSDT&t=2025-06-30T12:00:00Z&include_optional_fibonacci=true` | `KeyLevelsResponse`; confirmed daily pivots, reference levels, and labelled Fibonacci levels |
@@ -93,6 +95,48 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 - Missing timeframe partitions return 404. Unsupported profile timeframes,
   invalid bounds, and future `t` return 422. Partial period coverage is reported
   rather than silently filled.
+
+### `GET /bias/daily` and `GET /bias/check` (implemented)
+
+- Both endpoints load closed 1h candles with the shared train+validation-only
+  loader. The caller's time is capped at `val_end + 1 day`; no partition after
+  `val_end` is opened. The response includes the dataset version and effective
+  closed-candle `as_of`.
+- `/bias/daily` labels a complete UTC day bullish when close is above open and
+  bearish otherwise, including an exactly flat day. Its one-day features use
+  only complete daily candles closed before that day: prior 1/3/7-day returns,
+  prior 14-day ATR percentage, prior-day range percentage and direction, and
+  known UTC weekday/month. Feature windows reset at a missing/incomplete day.
+- The daily endpoint reports the training bullish rate and validation accuracy
+  for a majority-class baseline fitted from training labels, plus validation
+  accuracy for a previous-day direction persistence baseline. Metrics include
+  N and a 95% Wilson interval when N >= 30. The daily
+  classifier has not been trained: `model_status` is
+  `training_not_authorized`, and `prediction_probability_bullish` is `null`.
+  The UI must show this as unavailable, never as a zero-probability prediction.
+- `/bias/check` requires `direction`, an exact UTC 1h candle-open timestamp
+  `entered_at`, and positive `entry_price`. Defaults are a 1 ATR favorable
+  target, 1 ATR adverse invalidation, and 24 hourly bars. ATR is the mean true
+  range of the preceding 14 closed 1h candles and requires a gap-free sequence
+  through the entry candle; the candle at `entered_at` begins the observed path. The API reports first target or
+  invalidation touch, close time, bars observed, and favorable/adverse
+  excursions in ATR units.
+- If one hourly candle touches both target and invalidation, the outcome is
+  `ambiguous_same_bar`. A missing timestamp stops path inference and returns
+  `data_gap`; a fully observed horizon without either touch is `unresolved`,
+  while a shorter available path is `in_progress`. Missing ATR history returns
+  `insufficient_history`. No intrabar ordering is inferred.
+- The comparison uses prior fully observed hourly ideas in the same fixed UTC
+  session (Asia 00:00-08:00, London 08:00-13:00, New York 13:00-21:00,
+  remainder 21:00-24:00), with the same direction and ATR multipliers. Only
+  target/invalidation-resolved examples form its target-rate denominator;
+  ambiguous, unresolved and gap cases are reported separately. It is a
+  descriptive session baseline, not a personalized recommendation. Ideas are
+  not persisted by these endpoints; owner-scoped idea history belongs to the
+  later persistence phase.
+- `entered_at` must be within the approved train/validation range and aligned
+  to an hourly candle open. Unknown symbols return 404; invalid timestamps,
+  values, bounds, or locked test-period requests return 422.
 
 ### Auth and saved-data details
 
@@ -431,6 +475,72 @@ export type DailyStatisticsResponse = {
   max_volatility_pct: number | null;
   volatility_definition: string;
   multiple_comparison_warning: string;
+  disclaimer: string;
+};
+export type DailyBiasResponse = {
+  symbol: string;
+  source_timeframe: "1h";
+  timezone: "UTC";
+  as_of: string;
+  dataset_version: string;
+  status: "model_pending" | "insufficient_history";
+  train_start: string | null;
+  train_end: string | null;
+  validation_start: string | null;
+  validation_end: string | null;
+  train_sample_count: number;
+  validation_sample_count: number;
+  baselines: Array<{
+    name: "training_base_rate" | "previous_day_persistence";
+    training_bullish_rate: number | null;
+    validation_accuracy: RateStatistic;
+  }>;
+  prediction_probability_bullish: null;
+  model_status: "training_not_authorized" | "artifact_unavailable";
+  label_definition: string;
+  feature_definition: string;
+  disclaimer: string;
+};
+export type BiasCheckResponse = {
+  symbol: string;
+  source_timeframe: "1h";
+  direction: "long" | "short";
+  entered_at: string;
+  entry_price: number;
+  atr_at_entry: number | null;
+  target_atr: number;
+  invalidation_atr: number;
+  horizon_bars: number;
+  target_price: number | null;
+  invalidation_price: number | null;
+  status:
+    | "target_hit"
+    | "invalidation_hit"
+    | "ambiguous_same_bar"
+    | "unresolved"
+    | "in_progress"
+    | "data_gap"
+    | "insufficient_history";
+  resolved_at: string | null;
+  bars_observed: number;
+  favorable_excursion_atr: number | null;
+  adverse_excursion_atr: number | null;
+  comparison: {
+    session: string;
+    n: number;
+    target_hits: number;
+    invalidations: number;
+    ambiguous: number;
+    unresolved: number;
+    data_gaps: number;
+    target_rate: RateStatistic;
+    median_bars_to_resolution: number | null;
+    median_adverse_excursion_atr: number | null;
+    definition: string;
+  };
+  dataset_version: string;
+  as_of: string;
+  note: string;
   disclaimer: string;
 };
 export type EvidenceResponse = {
