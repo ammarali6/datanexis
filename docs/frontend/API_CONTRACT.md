@@ -24,7 +24,7 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 | EXISTS | `GET /analogs` | No | `GET /analogs?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `AnalogsResponse` |
 | EXISTS | `GET /fractals` | No | `GET /fractals?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `FractalsResponse`; validation-capped, ATR-scaled historical paths with outcome groups |
 | EXISTS | `GET /evidence` | No | `GET /evidence?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `EvidenceResponse` |
-| EXISTS | `GET /explain` | No | `GET /explain?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `ExplanationResponse`; deterministic backend-generated sections/glossary |
+| EXISTS | `GET /explain` | No | `GET /explain?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z&include_context=true` | `ExplanationResponse`; deterministic sections/glossary; 1h can include validated statistics, key levels, and daily-bias research status |
 | EXISTS | `GET /model/predict` | No | `GET /model/predict?symbol=BTC%2FUSDT&timeframe=1h&family=gru_ensemble&t=2025-06-30T12:00:00Z` | `ModelPrediction`; supported timeframe is primary `1h`; artifacts must be installed locally |
 | EXISTS | `GET /model/validation` | No | `GET /model/validation?symbol=BTC%2FUSDT` | `ModelValidation`; validation data only |
 | EXISTS | `POST /auth/bootstrap` | No; one time | `POST /auth/bootstrap` with `BootstrapAdminRequest` | `UserResponse`, status 201; 409 after first account; requires configured bootstrap token |
@@ -171,6 +171,21 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 - `entered_at` must be within the approved train/validation range and aligned
   to an hourly candle open. Unknown symbols return 404; invalid timestamps,
   values, bounds, or locked test-period requests return 422.
+
+### `GET /explain` (implemented)
+
+- The endpoint builds explanations from the selected closed-candle evidence.
+  For `timeframe=1h`, `include_context=true` (the default) also builds the
+  matching daily statistics, key-level/Fibonacci, and daily-bias payloads at
+  the same symbol and `as_of`. Other timeframes remain evidence-only. Pass
+  `include_context=false` to skip those additional 1h summaries.
+- The templates report validated values from the payloads, with a numeric
+  allow-list check across every section. A malformed or mismatched context
+  returns the safe explanation fallback. Unavailable daily model output is
+  stated as unavailable; the endpoint does not generate a bias probability.
+- Static glossary definitions explain terms such as Wilson intervals,
+  Fibonacci retracements, and validation baselines. A forbidden-advice wording
+  check and the educational disclaimer remain in force.
 
 ### Auth and saved-data details
 

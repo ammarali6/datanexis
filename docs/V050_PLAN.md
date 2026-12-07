@@ -1,9 +1,10 @@
 # DATANEXIS v0.50 plan
 
 **Status:** owner approved the plan with `continue`; backend Phases 1 and 2 are
-complete, and the Phase 3 baseline/Bias Check API slice is implemented. Daily
-classifier training, idea persistence, Antigravity UI work, and data downloads
-remain separately gated. The audit is in
+complete, and the Phase 3 baseline/Bias Check, Phase 4 Fractal Finder baseline,
+and Phase 5 deterministic Explainer slices are implemented. Daily classifier
+training, idea persistence, Antigravity UI work, and data downloads remain
+separately gated. The audit is in
 [`V050_AUDIT.md`](V050_AUDIT.md); candidate training work is in
 [`TRAINING_PLAN.md`](TRAINING_PLAN.md).
 
@@ -139,6 +140,20 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   deprecation warning was emitted. No actual holdout rows were opened or used.
   DTW sensitivity validation, learned-path comparison/training, and Antigravity
   chart rendering remain. No model training or Colab job is part of this slice.
+
+## Phase 5 checkpoint (deterministic Explainer)
+
+- Extended `/explain` to include validated daily statistics, key-level/Fibonacci,
+  and daily-bias research sections for 1h requests. `include_context=false`
+  skips the added summaries; other timeframes remain evidence-only.
+- Every section passes the numeric allow-list check against its source payload;
+  schema-invalid or symbol/as-of-mismatched context uses the existing safe
+  fallback. Advice wording checks, glossary, and educational disclaimer remain.
+  No language model training or new evidence calculation was added.
+- The frontend API contract and glossary now describe the additional sections.
+  Focused verification passed: 8 explainer tests cover grounded numbers,
+  mismatch fallback, endpoint composition, and the context opt-out. One existing
+  Starlette/httpx deprecation warning was emitted. No locked-test data was read.
 
 ## Data expansion estimates and gate
 

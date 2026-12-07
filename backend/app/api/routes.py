@@ -737,12 +737,20 @@ def explain(
     symbol: str,
     timeframe: str,
     t: datetime | None = None,
+    include_context: bool = Query(default=True),
 ) -> EvidenceExplanationPayload:
     settings = _settings(request)
     _validate_pair(settings, symbol, timeframe)
     try:
         payload = build_evidence(symbol, timeframe, t, settings)
-        return explain_evidence(payload)
+        context: dict[str, Any] = {}
+        if include_context and timeframe == "1h":
+            context = {
+                "statistics": build_daily_statistics(symbol, t, settings=settings),
+                "levels": build_key_levels(symbol, t, settings=settings),
+                "bias": build_daily_bias(symbol, t, settings=settings),
+            }
+        return explain_evidence(payload, **context)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError as exc:

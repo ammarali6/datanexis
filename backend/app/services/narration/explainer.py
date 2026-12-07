@@ -6,8 +6,11 @@ from typing import Any
 
 import yaml
 
+from app.schemas.bias import DailyBiasPayload
 from app.schemas.evidence import EvidencePayload
 from app.schemas.explainer import EvidenceExplanationPayload, ExplanationSection
+from app.schemas.levels import KeyLevelsPayload
+from app.schemas.statistics import DailyStatisticsPayload
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
@@ -63,7 +66,7 @@ def _rounded_payload_values(values: set[Decimal]) -> set[Decimal]:
     return rounded
 
 
-def contains_only_payload_numbers(text: str, payload: EvidencePayload) -> bool:
+def contains_only_payload_numbers(text: str, payload: Any) -> bool:
     allowed_numbers = _numeric_values(payload)
     allowed_numbers.update(_rounded_payload_values(allowed_numbers))
     for match in NUMBER_PATTERN.finditer(text):
@@ -229,6 +232,123 @@ def _template_sections(payload: EvidencePayload) -> list[ExplanationSection]:
     return sections
 
 
+def _rate_summary(label: str, rate: Any) -> str:
+    if rate.status != "ok" or rate.rate is None:
+        return f"{label}: insufficient evidence (n={rate.n})."
+    summary = f"{label}: rate {_format_number(rate.rate)} (n={rate.n})"
+    if rate.ci_low is not None and rate.ci_high is not None:
+        summary += (
+            f", Wilson interval {_format_number(rate.ci_low)} to "
+            f"{_format_number(rate.ci_high)}"
+        )
+    return summary + "."
+
+
+def _statistics_section(payload: DailyStatisticsPayload) -> ExplanationSection:
+    details = [
+        f"Selected sample count: {payload.sample_count}.",
+        _rate_summary("Bullish daily closes", payload.bullish_close),
+        _rate_summary("Bearish or flat daily closes", payload.bearish_or_flat_close),
+    ]
+    distance = payload.open_range_distance
+    if distance.status == "ok":
+        details.append(
+            "Median distance from the open to the daily high/low, in ATR units: "
+            f"high {_format_number(distance.high_atr_median)}, "
+            f"low {_format_number(distance.low_atr_median)} (n={distance.n})."
+        )
+    else:
+        details.append(
+            f"Open-to-range distance summary: insufficient evidence (n={distance.n})."
+        )
+    details.append(
+        "The payload flags multiple comparisons among the weekday, month, hour, "
+        "session, and volatility slices."
+    )
+    return ExplanationSection(
+        title="Historical daily statistics",
+        text=" ".join(details),
+    )
+
+
+def _levels_section(payload: KeyLevelsPayload) -> ExplanationSection:
+    details: list[str] = []
+    for pivot in payload.daily_pivots:
+        details.append(
+            f"Daily pivot {pivot.label} is a {pivot.pivot_type} at "
+            f"{_format_number(pivot.price)}."
+        )
+    for level in payload.reference_levels:
+        details.append(
+            f"{level.label} is {_format_number(level.price)}."
+        )
+    fibonacci = payload.fibonacci
+    if fibonacci.status == "available":
+        details.append(
+            f"Fibonacci range direction is {fibonacci.direction}."
+        )
+        details.extend(
+            f"{level.label} (ratio {_format_number(level.ratio)}) is "
+            f"{_format_number(level.price)}."
+            for level in fibonacci.levels
+        )
+    else:
+        details.append("Fibonacci levels are unavailable for this selection.")
+    if not payload.daily_pivots and not payload.reference_levels:
+        details.append(
+            f"No daily pivots are listed (status: {payload.daily_pivot_status})."
+        )
+    return ExplanationSection(
+        title="Key levels and Fibonacci",
+        text=" ".join(details),
+    )
+
+
+def _bias_section(payload: DailyBiasPayload) -> ExplanationSection:
+    details = [
+        f"Daily-bias model status: {payload.model_status}.",
+        "No trained daily-bias probability is supplied; the following values "
+        "describe validation baselines only.",
+    ]
+    if not payload.baselines:
+        details.append("No validation baseline results are available.")
+    for baseline in payload.baselines:
+        label = baseline.name.replace("_", " ")
+        if baseline.training_bullish_rate is not None:
+            details.append(
+                f"{label} training bullish rate: "
+                f"{_format_number(baseline.training_bullish_rate)}."
+            )
+        details.append(
+            _rate_summary(
+                f"{label} validation accuracy",
+                baseline.validation_accuracy,
+            )
+        )
+        interval = baseline.validation_accuracy_bootstrap_95
+        if interval.low is not None and interval.high is not None:
+            details.append(
+                f"{label} bootstrap interval: {_format_number(interval.low)} to "
+                f"{_format_number(interval.high)}."
+            )
+    return ExplanationSection(
+        title="Daily bias research status",
+        text=" ".join(details),
+    )
+
+
+def _fallback_explanation() -> EvidenceExplanationPayload:
+    return EvidenceExplanationPayload(
+        schema_version="1.0",
+        symbol=None,
+        timeframe=None,
+        as_of=None,
+        sections=_fallback_sections(),
+        glossary=load_glossary(),
+        used_fallback=True,
+    )
+
+
 def _fallback_sections() -> list[ExplanationSection]:
     return [
         ExplanationSection(
@@ -243,23 +363,47 @@ def _fallback_sections() -> list[ExplanationSection]:
 
 def explain_evidence(
     evidence: EvidencePayload | dict[str, Any],
+    *,
+    statistics: DailyStatisticsPayload | dict[str, Any] | None = None,
+    levels: KeyLevelsPayload | dict[str, Any] | None = None,
+    bias: DailyBiasPayload | dict[str, Any] | None = None,
 ) -> EvidenceExplanationPayload:
     try:
         payload = EvidencePayload.model_validate(evidence)
-    except (TypeError, ValueError):
-        return EvidenceExplanationPayload(
-            schema_version="1.0",
-            symbol=None,
-            timeframe=None,
-            as_of=None,
-            sections=_fallback_sections(),
-            glossary=load_glossary(),
-            used_fallback=True,
+        statistics_payload = (
+            None
+            if statistics is None
+            else DailyStatisticsPayload.model_validate(statistics)
         )
+        levels_payload = (
+            None if levels is None else KeyLevelsPayload.model_validate(levels)
+        )
+        bias_payload = None if bias is None else DailyBiasPayload.model_validate(bias)
+    except (TypeError, ValueError):
+        return _fallback_explanation()
+
+    context_payloads = [
+        item
+        for item in (statistics_payload, levels_payload, bias_payload)
+        if item is not None
+    ]
+    if any(
+        item.symbol != payload.symbol
+        or item.as_of != payload.as_of
+        or item.dataset_version != payload.dataset_version
+        for item in context_payloads
+    ):
+        return _fallback_explanation()
 
     sections = _template_sections(payload)
+    if statistics_payload is not None:
+        sections.append(_statistics_section(statistics_payload))
+    if levels_payload is not None:
+        sections.append(_levels_section(levels_payload))
+    if bias_payload is not None:
+        sections.append(_bias_section(bias_payload))
     is_safe = all(
-        contains_only_payload_numbers(section.text, payload)
+        contains_only_payload_numbers(section.text, (payload, *context_payloads))
         and not FORBIDDEN_ADVICE_PATTERN.search(section.text)
         for section in sections
     )
