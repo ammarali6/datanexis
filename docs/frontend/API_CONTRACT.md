@@ -43,6 +43,19 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 | TO BUILD | `POST /explain/indicators` | No | `POST /explain/indicators` with `IndicatorExplanationRequest` | `IndicatorExplanationResponse`; deterministic backend-only explanatory text |
 | EXISTS | Account data category `indicator_sets` | Bearer | `GET/PUT/DELETE /account/data/indicator_sets/{item_id}` | Reuses owner-scoped generic account-data shapes; payload maximum 256 KiB; included in account export |
 
+### Full TradingView chart (external widget, not a DATANEXIS API)
+
+The separate **Full TradingView chart** tab embeds the free Advanced Chart
+widget from `https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js`.
+The only values it receives from DATANEXIS are the selected symbol
+(`BINANCE:BTCUSDT` or `BINANCE:ETHUSDT`), the mapped interval
+(`5m/15m/1h/4h/1d` to `5/15/60/240/D`), and light/dark display theme. Keep
+TradingView's attribution, branding and side drawing toolbar visible, and show
+the exact label `TradingView chart for free exploration. Not part of the Datanexis evidence.`
+Send no DATANEXIS data to the widget and read no widget output into DATANEXIS.
+On script failure, show an unavailable state. Review current widget terms before
+final release; see `THIRD_PARTY_NOTICES.md`.
+
 ### `GET /fractals` (implemented)
 
 - The endpoint is limited to the configured primary timeframe (currently 1h) and
@@ -779,3 +792,123 @@ export type ApiError = {
 5. Mock auth must never claim a server account was created; it may simulate navigation only and must be visibly labelled.
 6. Disable mocks in production builds. Never automatically switch to mocks because the backend returned an error.
 7. Browser tests should run once against fixtures and once against the live local API where artifacts/data are present.
+
+### Synthetic research-panel fixture examples
+
+These examples describe internal development fixtures only. Keep the persistent
+**MOCK DATA** badge outside the API payload. `synthetic-demo-v1` and the dates
+below are fictional; never use these values as backend history. TradingView is
+an external widget and does not use DATANEXIS fixtures.
+
+```ts
+const educationalDisclaimer =
+  "For educational use only. This dashboard presents historical calculations and is not financial advice.";
+const insufficientRate: RateStatistic = {
+  n: 12,
+  events: 7,
+  rate: null,
+  ci_low: null,
+  ci_high: null,
+  status: "insufficient_evidence",
+};
+
+export const dailyStatisticsLowN: DailyStatisticsResponse = {
+  symbol: "BTC/USDT",
+  source_timeframe: "1h",
+  timezone: "UTC",
+  as_of: "2000-01-13T00:00:00Z",
+  dataset_version: "synthetic-demo-v1",
+  data_start: "2000-01-01",
+  data_end: "2000-01-12",
+  sample_count: 12,
+  status: "insufficient_evidence",
+  bullish_close: insufficientRate,
+  bearish_or_flat_close: { ...insufficientRate, events: 5 },
+  flat_days: 0,
+  weekday: [],
+  month: [],
+  time_of_high_utc: [],
+  time_of_low_utc: [],
+  open_range_distance: {
+    n: 12,
+    high_atr_median: null,
+    high_atr_p25: null,
+    high_atr_p75: null,
+    low_atr_median: null,
+    low_atr_p25: null,
+    low_atr_p75: null,
+    status: "insufficient_evidence",
+  },
+  target_time: {
+    target_atr: 1,
+    upper: { hit_rate: insufficientRate, median_hours_to_target: null, hit_time_sample_count: 0 },
+    lower: { hit_rate: insufficientRate, median_hours_to_target: null, hit_time_sample_count: 0 },
+  },
+  sessions: [],
+  eligible_days_before_volatility_filter: 12,
+  excluded_partial_days: 0,
+  excluded_incomplete_days: 0,
+  excluded_atr_warmup_days: 0,
+  min_volatility_pct: null,
+  max_volatility_pct: null,
+  volatility_definition: "Synthetic fixture definition.",
+  multiple_comparison_warning: "Synthetic fixture warning.",
+  disclaimer: educationalDisclaimer,
+};
+
+export const dailyBiasUnavailable: DailyBiasResponse = {
+  symbol: "BTC/USDT",
+  source_timeframe: "1h",
+  timezone: "UTC",
+  as_of: "2000-01-13T00:00:00Z",
+  dataset_version: "synthetic-demo-v1",
+  status: "insufficient_history",
+  train_start: null,
+  train_end: null,
+  validation_start: null,
+  validation_end: null,
+  train_sample_count: 0,
+  validation_sample_count: 0,
+  calibration_start: null,
+  calibration_end: null,
+  calibration_sample_count: 0,
+  evaluation_start: null,
+  evaluation_end: null,
+  evaluation_sample_count: 0,
+  baselines: [],
+  prediction_probability_bullish: null,
+  model_status: "not_trained",
+  label_definition: "Synthetic fixture definition.",
+  feature_definition: "Synthetic fixture definition.",
+  disclaimer: educationalDisclaimer,
+};
+
+export const fractalsInsufficient: FractalsResponse = {
+  schema_version: "1.0",
+  dataset_version: "synthetic-demo-v1",
+  symbol: "BTC/USDT",
+  timeframe: "1h",
+  as_of: "2000-01-13T00:00:00Z",
+  method: "z_normalized_close_window_euclidean",
+  window_candles: 48,
+  horizon_candles: 24,
+  status: "insufficient_evidence",
+  summary: {
+    n: 0,
+    up_share: null,
+    ci_low: null,
+    ci_high: null,
+    median_forward_return: null,
+    status: "insufficient_evidence",
+    nearest_analog_timestamps: [],
+  },
+  analogs: [],
+  outcome_groups: [
+    { outcome: "up", n: 0, status: "insufficient_evidence", path: [] },
+    { outcome: "down", n: 0, status: "insufficient_evidence", path: [] },
+  ],
+  label: "Historical analog paths describe prior observations; they are not forecasts.",
+  disclaimer: educationalDisclaimer,
+  unavailable_reason: "Synthetic fixture represents no qualifying history.",
+};
+```

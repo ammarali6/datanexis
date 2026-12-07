@@ -3,8 +3,9 @@
 **Status:** owner approved the plan with `continue`; backend Phases 1 and 2 are
 complete, and the Phase 3 baseline/Bias Check, Phase 4 Fractal Finder baseline,
 Phase 5 deterministic Explainer, and Phase 6 generic indicator-set persistence
-slices are implemented. Daily classifier training, idea-history persistence,
-Antigravity UI work, and data downloads remain separately gated. The audit is in
+slices are implemented; Phase 7's Antigravity specification package is updated.
+Daily classifier training, idea-history persistence, Antigravity UI work, and
+data downloads remain separately gated. The audit is in
 [`V050_AUDIT.md`](V050_AUDIT.md); candidate training work is in
 [`TRAINING_PLAN.md`](TRAINING_PLAN.md).
 
@@ -169,6 +170,22 @@ phase work is committed in small commits and pushed to `release/v0.50`.
 - Updated the account/API contracts and Antigravity handoff. Payloads remain
   generic JSON until the indicator registry and its validation contract exist;
   frontend integration remains part of the Antigravity specification phase.
+
+## Phase 7 checkpoint (API and Antigravity specification package)
+
+- Reconciled `FRONTEND_SPEC.md`, `API_CONTRACT.md`, `BACKEND_REQUESTS.md`,
+  `BACKEND_TASKS.md`, `.agent/rules/datanexis-frontend.md`,
+  `.agent/workflows/verify-ui.md`, and `ANTIGRAVITY_PROMPT.md` with the current
+  backend schemas, release branch, implemented `indicator_sets` storage, and
+  remaining proposed indicator APIs.
+- Added explicitly synthetic typed fixtures for low-sample daily statistics,
+  unavailable daily bias, and insufficient Fractal Finder history. Specified
+  the two chart tabs, exact TradingView symbol/interval/theme boundary, visible
+  branding/attribution/toolbar, exact evidence label, and offline fallback.
+- Recorded the missing Long/Short position drawings as an owner scope question;
+  any later implementation remains geometry-only. TradingView's current widget
+  terms review remains a final-release gate. No frontend source was changed and
+  no browser claim is made in this documentation-only phase.
 
 ## Data expansion estimates and gate
 

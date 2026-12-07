@@ -1,14 +1,14 @@
 # DATANEXIS Frontend Specification
 
-**Status:** Approved defaults for Antigravity planning; implementation has not started
-**Frontend scope:** `frontend/` only
-**Backend constraint:** Do not change backend code. Record required API work in `docs/frontend/BACKEND_REQUESTS.md`.
+**Status:** v0.50 Antigravity handoff. A substantial frontend baseline already exists; inspect and extend the current source rather than rebuilding the scaffold.
+**Frontend scope:** Google Antigravity owns UI implementation in `frontend/`; Codex maintains this specification and API handoff.
+**Backend constraint:** Do not change backend code during Antigravity UI work. Record any new API requirement in `docs/frontend/BACKEND_REQUESTS.md`.
 
 ## Product goal
 
-Build a polished, original, chart-focused frontend for DATANEXIS. It should feel familiar to users of professional charting applications without copying TradingView branding or embedding TradingView. Historical candles and indicator calculations come from the DATANEXIS backend; optional live candles come from the public Binance Spot WebSocket and are display-only.
+Build a polished, original, chart-focused frontend for DATANEXIS. Historical candles and analytical evidence come from the DATANEXIS backend; optional Binance live candles are display-only. The price-chart widget has two tabs: the DATANEXIS chart and a separate free TradingView Advanced Chart for exploration, with TradingView's branding and attribution visible.
 
-The interface is an educational research tool, not a trading terminal. Do not add order entry, trade execution, long/short position tools, or language that presents a model output as advice.
+The interface is an educational research tool, not a trading terminal. Do not add order entry, trade execution, buy/sell commands, position sizing, or language that presents a model output as advice. The audit records Long/Short position drawings as missing; treat them as an explicit scope question and do not add them without owner approval. If approved later, they may calculate drawing geometry only.
 
 ## Decisions and defaults
 
@@ -25,11 +25,13 @@ The interface is an educational research tool, not a trading terminal. Do not ad
 
 Purpose: primary charting and evidence workspace.
 
+The price chart keeps **Datanexis chart** as its default tab and places **Full TradingView chart** next to it.
+
 ```text
 ┌ DATANEXIS ─ Market ▾ ─ Timeframe ▾ ─ Replay time ─ Live status ─ Account ┐
 ├ Drawing tools ─ Indicators ─ Undo ─ Redo ─ Save layout ─ Theme ─ Explain ┤
 │                                                                         │
-│  Chart canvas (resizable)                         Evidence sidebar      │
+│  Chart tabs (resizable): Datanexis | Full TradingView                         Evidence sidebar      │
 │  candles, indicator overlays, drawings            structure / zones     │
 │  and timeline                                      analogs / quality     │
 │                                                                         │
@@ -38,9 +40,18 @@ Purpose: primary charting and evidence workspace.
 
 - Symbol and timeframe controls use values returned by `GET /symbols`, but must not imply local data exists merely because a timeframe is configured.
 - The primary chart uses historical closed candles from `GET /candles`; optional Binance live updates are visually distinguished and never mutate historical evidence.
-- The evidence sidebar includes market structure, zones, analog summary, data quality, source, UTC as-of, dataset version and disclaimer.
+- The evidence sidebar includes market structure, zones, analog/fractal summaries, daily statistics, key levels, bias research status, data quality, source, UTC as-of, dataset version and disclaimer.
 - Explain invokes backend-provided text only.
 - Evidence widgets can be added, removed, resized, reordered and hidden. Preserve a clear route back to a useful default layout.
+
+### 1a. Full TradingView chart tab
+
+- Embed only TradingView's free Advanced Chart widget from `https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js`. Use `BINANCE:BTCUSDT` and `BINANCE:ETHUSDT` for the selected BTC/USDT and ETH/USDT symbols.
+- Map our timeframes `5m`, `15m`, `1h`, `4h`, `1d` to TradingView intervals `5`, `15`, `60`, `240`, `D`. Pass only the selected symbol, mapped interval and light/dark theme.
+- Keep TradingView's side drawing toolbar, brand and attribution visible. Display this exact label: `TradingView chart for free exploration. Not part of the Datanexis evidence.`
+- The widget is an independent display surface. Send no Datanexis candles, indicators, drawings, evidence, model output, account data or other user data to it. Read nothing from its chart, drawings, selections, storage or messages into DATANEXIS state or evidence.
+- If the external script fails or times out offline, show a clear unavailable message while leaving the DATANEXIS chart and evidence usable. Do not substitute mock TradingView output.
+- `THIRD_PARTY_NOTICES.md` records the widget. Review TradingView's current widget terms before final release; the release remains gated on that review.
 
 ### 2. Indicators dialog
 
@@ -55,7 +66,7 @@ Purpose: primary charting and evidence workspace.
 - Registry metadata and computed series come from backend endpoints specified in `API_CONTRACT.md`.
 - Dialog supports search, add, configure, hide/show, remove, overlay/sub-pane selection, parameter validation, and preview before applying.
 - Indicator calculations must not run in the browser. The browser may format, scale and render backend series.
-- Store a user's active indicator set and parameters per symbol/timeframe, with safe defaults for signed-out demo use.
+- For signed-in users, persist the selected indicator-set JSON per symbol/timeframe at `/account/data/indicator_sets/{item_id}`. The current generic endpoint enforces owner scope and payload limits but does not validate indicator IDs/parameters against a registry; do not present a save as registry-validated until the registry API exists. Signed-out defaults remain local and visibly unsaved.
 
 ### 3. Model Lab
 
@@ -64,6 +75,7 @@ Purpose: primary charting and evidence workspace.
 - Make it explicit that probabilities are uncalibrated research estimates unless the API says otherwise, and are not trading advice.
 - Never display locked test-set results as validation or trigger training from the UI.
 - Predictions currently require the primary `1h` timeframe. Explain that limit in the UI.
+- The daily-bias API currently provides validation baselines and a null probability because no model met retention. Render the prediction as unavailable, never as zero.
 
 ### 4. Account and settings
 
@@ -77,6 +89,22 @@ Purpose: primary charting and evidence workspace.
 - Select a local-time input but send an ISO-8601 UTC instant to the API.
 - Historical endpoints accept `end` for candle/feature ranges and `t` for point-in-time evidence, zones, analogs, explanation and prediction.
 - Replay uses closed candles only and disables live candle updates. Show replay time, data source and dataset version.
+
+### 6. Research panels and evidence states
+
+Use these implemented backend routes and render their status and provenance instead of computing analytical values in the browser:
+
+| Panel | Backend source | Required presentation |
+| --- | --- | --- |
+| Daily statistics | `GET /statistics/daily` | Show sample `N`, Wilson interval when available, insufficient-evidence state below the API threshold, selected date range, UTC, dataset version and multiple-comparison warning. |
+| Daily bias | `GET /bias/daily` | Show the validation baseline results and intervals. Current `prediction_probability_bullish` is null because no model met retention; render unavailable, never as zero or a current directional prediction. |
+| Bias Check | `GET /bias/check` | Render the user-entered idea's observed outcome, ambiguity/gap/unresolved state, ATR settings, excursions and same-session historical comparison with `N` and intervals. Do not turn it into a command or personalized recommendation. |
+| Key levels | `GET /levels/key` | Show P1/P2 status, confirmed reference levels, Fibonacci labels/source anchors and unavailable/partial states. |
+| Volume profile | `GET /levels/profile` | Show source coverage and OHLCV volume-allocation approximation; do not imply trade-level volume. |
+| Fractal paths | `GET /fractals` | Label paths as historical analog estimates, not forecasts; show match/group counts and insufficient-evidence state. |
+| Explain | `GET /explain` | Render backend sections/glossary only. For 1h, validated daily statistics, levels and bias research status may also appear; preserve fallback and disclaimer. |
+
+Every API-backed panel should show the selected symbol, UTC `as_of`, dataset version where present, explicit loading/empty/error states, and the educational disclaimer. Synthetic fixtures are allowed only in explicit mock mode with a persistent badge.
 
 ## Design system
 
@@ -148,3 +176,7 @@ Provide trend line, ray, horizontal line, vertical line, parallel channel, Fibon
 10. Model Lab shows validation-only metrics and current supported predictions without using the locked test set.
 11. Adding one widget, indicator adapter or theme module requires adding one file, not modifying a central switch or several registries.
 12. Mock mode is explicit, deterministic, visibly labelled and never an implicit production fallback.
+13. The chart has adjacent **Datanexis chart** and **Full TradingView chart** tabs, with Datanexis selected by default. TradingView receives only symbol, interval and light/dark theme; branding, attribution, side drawing toolbar and the exact boundary label remain visible; offline script failure shows a fallback.
+14. Research panels use only the documented backend results, show sample N/intervals and insufficient-evidence states, and never transform unavailable bias output or historical paths into a recommendation or forecast.
+15. Before final release, record a review of TradingView's current widget terms. This review is a release gate.
+16. Long/Short position drawings remain excluded until the owner approves that scope; any future implementation is drawing geometry only and cannot output orders, position sizing or advice.

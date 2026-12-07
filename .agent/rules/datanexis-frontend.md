@@ -29,7 +29,9 @@ Apply these rules to all work on the DATANEXIS frontend.
 
 ## UI and interaction
 
-- Build an original DATANEXIS visual identity. Do not embed TradingView, use its logo/name, or imitate its branding.
+- Keep the DATANEXIS chart and branding original. The approved separate Full TradingView chart tab may embed only TradingView's free Advanced Chart widget; keep its own branding and attribution visible and keep it independent from Datanexis evidence.
+- Send only the selected symbol, mapped interval and light/dark theme to the TradingView widget. Never send Datanexis candles, indicators, drawings, evidence, models, account data or other user data; never read widget output or state into Datanexis.
+- Keep the exact boundary label `TradingView chart for free exploration. Not part of the Datanexis evidence.` and show an unavailable state if the script fails or times out. Review current widget terms before final release.
 - Support keyboard navigation, visible focus, accessible labels, non-color state cues, readable contrast and reduced motion.
 - Drawing tools are annotations, never order/position controls. Validate import files and bound undo history.
 - Respect user-specific settings and data isolation. Never share one user's cached account state with another.
@@ -40,4 +42,4 @@ Apply these rules to all work on the DATANEXIS frontend.
 - Use documented project scripts; run typecheck, lint if configured, build, and the relevant browser-agent checklist after each phase.
 - Verify loading, empty, error, replay, account and mock states; use the browser agent, not screenshots alone.
 - Do not claim a browser check passed if the browser agent was unavailable or a live API/backend capability was missing.
-- Commit one coherent, verified phase at a time on `feature/frontend`. Do not amend or force-push. Preserve uncommitted changes and stop for guidance if the branch is dirty or ambiguous.
+- Commit one coherent, verified phase at a time on the approved `release/v0.50` branch. Do not amend or force-push. Preserve uncommitted changes and stop for guidance if the branch is dirty or ambiguous.
