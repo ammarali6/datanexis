@@ -64,7 +64,7 @@ Inspect the existing source and work only on remaining approved gaps. Do not reb
 ## Verification and commits
 
 - Use the browser agent after every phase using `.agent/workflows/verify-ui.md`. Record which checks used mocks versus live API. If browser agent is unavailable, report the limitation; do not claim browser verification.
-- Run `npm ci`, typecheck, lint if configured, and production build as applicable; run focused tests and full available suite before final phase.
+- Run `npm ci`, typecheck, lint if configured, and production build as applicable; run focused tests and the available backend suite using the documented command that excludes the spent locked final-evaluation file.
 - Before each phase commit, inspect `git diff`, `git status`, and ensure no `.env`, database, model/data artifacts, report files or secrets are staged.
 - Make one coherent commit per completed approved phase on `release/v0.50`, using the repository imperative commit style. Never amend commits or force-push.
 - Do not claim end-to-end live indicator success until the corresponding backend API exists. Keep outstanding backend tasks in `docs/frontend/BACKEND_REQUESTS.md`.
