@@ -84,15 +84,17 @@ phase work is committed in small commits and pushed to `release/v0.50`.
 
 - Recorded the owner's Google AI Pro report of 200 Colab compute units and
   approval to use Colab as an alternative to the lab PC. The laptop remains
-  training-prohibited; the daily-bias experiment is CPU-only and plans zero
-  units pending the runtime's estimate.
+  training-prohibited; the daily-bias experiment is CPU-only. The owner
+  approved one daily-bias run on 2026-12-08 after the signed-in Colab account
+  showed 200 units available and a CPU usage rate of approximately 0 units/hour.
 - Added a train/validation-only engineered-feature exporter with a SHA-256
   metadata sidecar, a Colab CPU notebook with a false-by-default approval gate,
   and a runner that refuses execution outside Colab or without the explicit
   job flag. The test-date guard uses synthetic input only.
-- No real export was generated or uploaded; no Colab runtime, training job or
-  compute-unit use has occurred. This specific job still needs owner review and
-  approval before runtime start.
+- A private train/validation export was generated outside Git: 1,168 training
+  rows and 365 validation rows for each symbol. The notebook code was uploaded
+  to Colab Drive; the CSV and sidecar remain local. No runtime, training job or
+  compute-unit use has occurred yet.
 - Verification: 22 focused tests and 115 backend tests passed; the guarded
   `backend/tests/test_final_evaluation.py` was excluded. AST, notebook JSON and
   `git diff --check` validations passed.

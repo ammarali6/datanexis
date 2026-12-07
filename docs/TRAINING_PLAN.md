@@ -1,9 +1,11 @@
 # DATANEXIS v0.50 training plan
 
-**Status:** Colab use is owner-approved on 2026-12-07 as an alternative to
-the lab PC. No training has started. The local machine has CPU-only PyTorch;
-Colab hardware and unit costs must be verified for each run. The historical
-final holdout run is spent, so comparisons use training/validation only.
+**Status:** Colab use is owner-approved as an alternative to the lab PC. The
+daily-bias CPU run was approved on 2026-12-08 but has not started. The local
+machine has CPU-only PyTorch; the confirmed Colab account shows 200 compute
+units available and a CPU usage rate of approximately 0 units/hour. The
+historical final holdout run is spent, so comparisons use training/validation
+only.
 
 ## Data, splits, and compute budget
 
@@ -30,7 +32,7 @@ final holdout run is spent, so comparisons use training/validation only.
 
 | Job / model | Why it may be needed | Baseline to beat | Data and split | Features | Where / estimated time | Estimated Colab units | Success criterion | Artifact to save | Recommendation |
 | --- | --- | --- | --- | --- | --- | ---: | --- | --- | --- |
-| Daily bias: logistic regression with Platt calibration; no challenger in this run | Produce the requested calibrated bullish/bearish probability from conditions available at the UTC day open | Implemented training base-rate and previous-day persistence baselines evaluated on the same late-validation days | Existing BTC/ETH 1h history aggregated causally to UTC day; training through 2024-06-30, validation 2024-07-01 through 2025-06-30; first validation half calibrates, later half evaluates | Only prior closed-day features; no same-day high/low/close or forming candle | Colab CPU runtime; under 1 hour. No GPU needed; inspect unit estimate first. | 0 planned; verify at runtime | Retain only if paired 95% seven-observation moving-block bootstrap upper bound for Brier(candidate-baseline) is below 0 against both baselines and evaluation ECE <= 0.10; report balanced accuracy, Brier, log loss, calibration and bootstrap intervals. | Unique `ml/results/daily_bias_<symbol>_<run-id>.json` plus config, seed 42, dataset version, data SHA-256 and commit; model artifact only if retained | Colab environment approved; this specific job still awaits review and explicit start approval. Do not train on this laptop. |
+| Daily bias: logistic regression with Platt calibration; no challenger in this run | Produce the requested calibrated bullish/bearish probability from conditions available at the UTC day open | Implemented training base-rate and previous-day persistence baselines evaluated on the same late-validation days | Existing BTC/ETH 1h history aggregated causally to UTC day; training through 2024-06-30, validation 2024-07-01 through 2025-06-30; first validation half calibrates, later half evaluates | Only prior closed-day features; no same-day high/low/close or forming candle | Colab CPU runtime; under 1 hour. No GPU or TPU. Stop if the selected accelerator or displayed rate changes from CPU / approximately 0 units per hour. | Approximately 0 units/hour shown 2026-12-08; 200 units available | Retain only if paired 95% seven-observation moving-block bootstrap upper bound for Brier(candidate-baseline) is below 0 against both baselines and evaluation ECE <= 0.10; report balanced accuracy, Brier, log loss, calibration and bootstrap intervals. | Unique `ml/results/daily_bias_<symbol>_<run-id>.json` plus config, seed 42, dataset version, data SHA-256 and commit; model artifact only if retained | Owner approved one CPU run on 2026-12-08. No runtime started yet. Do not train on this laptop. |
 | Fractal path model: compact 1D CNN/GRU quantile path head | Compare learned path estimation with the simple historical-window baseline requested by F2 | Z-normalized 48-bar Euclidean nearest-neighbour paths; DTW as a sensitivity baseline | Closed 1h windows with fully known future H=24 bars (proposed); training/validation only, purged by H; fit feature scaling on train | Scale-free returns/range/volume/structure context with price path normalized by ATR; all values closed at as-of | Lab GPU if confirmed, otherwise Colab GPU; 2–6 GPU hours (rough) | 15–35 provisional reserve | Lower validation path MAE/normalized RMSE than baseline with reasonable predeclared interval coverage and bootstrap uncertainty; choose the winner even if it is the simple baseline. No test-set selection. | Unique `ml/results/fractal_<symbol>_<run-id>.json`, model/checkpoint, scaler, config, seed, data version and commit | Worth one bounded pilot because it is explicitly required by F2; keep it only if it beats the simple baseline. |
 | Key-level reaction score: logistic regression, LightGBM challenger if needed | Score the probability that a profile/pivot/weekly/Fibonacci level meets an agreed reaction rule | Per-level-type training reaction frequency and a simple distance/range rule | Event rows from training period; validation event rows from 2024-07-01–2025-06-30; purge the forward reaction horizon | Candidate type, distance in ATR, profile volume share, approach direction, volatility regime and prior touches, all known at the candidate time | Colab CPU or lab PC; <1 hour once the F7 event/label pipeline exists | 0 | Outperform the base-rate baseline on validation Brier/log loss with calibration and bootstrap intervals; report type-specific N and do not score types with inadequate cases as reliable. | Unique `ml/results/level_reaction_<symbol>_<run-id>.json` plus model/config/seed/version/commit | Worth training only after the reaction definition and candidate construction are frozen; otherwise use transparent historical statistics. |
 | Explainer LoRA candidate: Qwen3-1.7B-Instruct + LoRA adapter | Test whether a small model improves plain-language clarity over the existing deterministic explainer while using only validated payloads | Current deterministic template + numeric validator + advice-wording check + fallback | Curated question/answer pairs rendered from training-period validated payloads and glossary; time-separated validation prompts; no locked-test payloads | Validated indicator/evidence fields and glossary text; the model must not calculate or invent numbers | Lab GPU if confirmed or Colab GPU; 4–10 GPU hours (rough) | 35–70 provisional reserve | Must pass the same numeric validator with zero unsupported claims and no forbidden advice; blinded clarity ratings must improve over templates. If not, do not retain the model. | Adapter, pinned training config, fixed seed, prompt/evaluation set IDs, metrics JSON, dataset version and commit; store outside Git unless policy approves artifacts | Defer for v0.50 by default: current templates already meet grounding/fallback needs and the domain is narrow. If F9 strictly requires a trained model, authorize a small experiment after examples and GPU are reviewed. |
@@ -64,6 +66,13 @@ final holdout run is spent, so comparisons use training/validation only.
   `ml/daily_bias_colab.py`. The notebook defaults to a false run gate, requests
   a CPU runtime, installs pinned packages only after approval, and downloads
   metrics plus a retained model artifact (if it passes the predeclared rule).
-- The export has not been generated or uploaded. No Colab runtime has started,
-  no model has been trained, and no compute units have been spent. This
-  specific job still awaits the owner's review and explicit start approval.
+- A private export was generated outside the repository for dataset version
+  `2026-11-28`: 1,168 training rows and 365 validation rows per symbol. It
+  contains engineered features and labels only; its metadata records the
+  SHA-256 and split boundaries. The notebook code was uploaded to the confirmed
+  Colab Drive and remains unexecuted; the CSV, sidecar and runner have not been
+  uploaded.
+- The owner approved this CPU-only job on 2026-12-08. Colab shows 200 units
+  available, CPU usage approximately 0 units/hour, zero active sessions, and
+  no connected runtime. No model has been trained and no compute units have
+  been spent. The notebook run gate remains false until runtime review.
