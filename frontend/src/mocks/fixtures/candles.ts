@@ -1,7 +1,14 @@
-import type { Candle, FeatureRow, Timeframe } from "../../api/types";
+import type {
+  Candle,
+  FeatureRow,
+  SymbolsAvailabilityResponse,
+  Timeframe,
+} from "../../api/types";
 
-export const MOCK_DATASET_VERSION = "2026-11-28";
-export const MOCK_AS_OF_UTC = "2026-11-28T21:00:00Z";
+export const SAFE_MOCK_CUTOFF_UTC = "2025-06-30T23:00:00Z";
+export const MOCK_DATASET_VERSION = "synthetic-mock-v1";
+export const MOCK_AS_OF_UTC = "2025-06-29T21:00:00Z";
+export const MOCK_HISTORY_CUTOFF_UTC = SAFE_MOCK_CUTOFF_UTC;
 
 const TIMEFRAME_MS: Record<Timeframe, number> = {
   "5m": 5 * 60 * 1000,
@@ -74,4 +81,42 @@ export function buildSyntheticFeatures(candles: Candle[]): FeatureRow[] {
     rsi_14: idx >= 14 ? round2(48 + Math.sin(idx * 0.25) * 14) : null,
     atr_14: idx >= 14 ? round2(candle.close * 0.0085) : null,
   }));
+}
+
+export function buildSyntheticSymbolsAvailability(options?: {
+  missing5m?: boolean;
+}): SymbolsAvailabilityResponse {
+  const missing5m = Boolean(options?.missing5m);
+  const configuredSymbols = ["BTC/USDT", "ETH/USDT"];
+  const configuredTimeframes: Timeframe[] = ["5m", "15m", "1h", "4h", "1d"];
+
+  return {
+    dataset_version: MOCK_DATASET_VERSION,
+    history_cutoff: MOCK_HISTORY_CUTOFF_UTC,
+    symbols: configuredSymbols.map((sym) => {
+      const timeframes = configuredTimeframes.map((tf) => {
+        if (missing5m && tf === "5m") {
+          return {
+            timeframe: tf,
+            available: false,
+            earliest_closed_at: null,
+            latest_closed_at: null,
+          };
+        }
+        return {
+          timeframe: tf,
+          available: true,
+          earliest_closed_at: "2024-01-01T00:00:00Z",
+          latest_closed_at: MOCK_AS_OF_UTC,
+        };
+      });
+      return {
+        symbol: sym,
+        available_timeframes: timeframes
+          .filter((item) => item.available)
+          .map((item) => item.timeframe),
+        timeframes,
+      };
+    }),
+  };
 }

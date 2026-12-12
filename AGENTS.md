@@ -8,7 +8,7 @@ DATANEXIS is a local-first research and educational dashboard for BTC/USDT and E
 
 ## Current repository state
 
-- Check `git status`, current branch and latest commits at the start of each task. The handoff branch is `feature/frontend`; do not assume it is still current.
+- Check `git status`, current branch and latest commits at the start of each task. `release/v0.50` remains the release target; the explicitly requested Supabase integration is being developed on `feature/supabase-auth` and must be reviewed before merging.
 - The recent `feature/frontend` history contains the scaffold/mock client, KLineCharts and display-only Binance live feed, indicator dialog/adapters, drawing tools, themes, local auth, evidence/replay, Explain/Model Lab, widget/layout registry and Vitest/accessibility work. Inspect the actual source and tests before claiming any item is complete.
 - The Google Antigravity handoff lives in `docs/frontend/`; its backend request log is `docs/frontend/BACKEND_REQUESTS.md`.
 - `docs/PLAN_60.md` predates the latest frontend implementation commits and may describe frontend gaps that have since changed. Reconcile it with the current source/tests before using its progress estimate in a report or presentation.
@@ -22,12 +22,15 @@ DATANEXIS is a local-first research and educational dashboard for BTC/USDT and E
 - Indicator registry/selected-series/indicator-explanation endpoints and `indicator_sets` persistence have been documented as backend requests. Check `docs/frontend/BACKEND_REQUESTS.md` and current API schemas before integrating. Do not report proposed routes as implemented.
 - Respect UTC timestamps, as-of semantics, dataset versions, missing-data states and the educational disclaimer.
 - Use deterministic mocks only when explicitly enabled and visibly labelled; do not let mock mode claim real account or backend data.
+- Supabase Auth is the active public identity provider. Preferences, drawings, indicator sets, layouts, watchlist entries and notes use Supabase Postgres with RLS; direct frontend queries must include the current user scope while relying on `auth.uid()` policies as the actual boundary. Never send user data to TradingView.
+- FastAPI independently verifies asymmetric Supabase access JWTs for Explain and Model Lab routes. Public market/history metadata routes stay public. The retired local `/auth/*` and `/account/*` endpoints are not active; legacy service/migration files must not be re-enabled or migrated as part of Supabase setup.
 
 ## Safety and project constraints
 
 - Never train or tune models on this project laptop. By owner direction on 2026-12-07, the owner's 200 Colab compute units available through Google AI Pro may be used instead of the lab PC for individually approved jobs. Verify the train/validation-only data package and actual runtime/unit estimate, prepare and review the notebook, and get explicit approval before starting each job. Never access the locked final test.
 - Do not run or inspect the locked final test unless the project owner explicitly authorizes it using the procedure in `docs/PLAN_60.md`.
 - Keep `.env`, credentials, account databases, real datasets, model artifacts and reports private and out of Git.
+- Only the Supabase project URL and publishable/legacy anon key belong in the frontend environment. Only `SUPABASE_URL` is needed by the backend verifier. Never request, read aloud, log, or commit service-role keys, database passwords, SMTP credentials, or JWT signing secrets.
 - Preserve existing user changes; do not reset, discard, amend commits, or force-push.
 - Use the repository's existing patterns and focused tests. Explain unavailable data/artifacts rather than fabricating successful output.
 
@@ -55,7 +58,7 @@ Run API and frontend as separate local processes following `README.md`. Do not s
 - `README.md`: installation, run commands, architecture and local data/model setup.
 - `docs/PLAN_60.md`: project protocol, milestone scope and guarded evaluation/training procedures; verify its progress claims against current code.
 - `docs/protocol.md` and `docs/feature_manifest.md`: data/feature definitions and causality.
-- `docs/ACCOUNTS.md`: local account and user-data API behavior.
+- `docs/ACCOUNTS.md` and `docs/SUPABASE_SETUP.md`: active Supabase auth, RLS storage, and setup/test workflow.
 - `docs/frontend/FRONTEND_SPEC.md`: frontend scope and UX acceptance criteria.
 - `docs/frontend/API_CONTRACT.md`: existing versus proposed API contract and TypeScript shapes.
 - `docs/frontend/BACKEND_TASKS.md` and `docs/frontend/BACKEND_REQUESTS.md`: backend gaps, proposals and acceptance criteria.
@@ -81,7 +84,7 @@ The active requested release target is **v0.50**, on branch `release/v0.50`. The
 
 - F1 requests two switchable chart tabs: the existing DATANEXIS chart, and the free TradingView Advanced Chart widget with branding/attribution visible and the exact label `TradingView chart for free exploration. Not part of the Datanexis evidence.` The latter may receive only the selected symbol/timeframe and display theme; never send DATANEXIS data to it or read its output. This explicit v0.50 scope supersedes older frontend instructions prohibiting any TradingView embed.
 - The DATANEXIS chart should use an open-source chart library only after checking its license, backend history plus display-only live bars, stated timeframes, existing drawing/edit/undo/redo and per-user behavior, backend indicators, and theme presets. Audit the requested Long/Short drawing tools explicitly.
-- The frontend remains built in Google Antigravity. Codex prepares/updates the frontend specification package (`FRONTEND_SPEC.md`, `API_CONTRACT.md` with mock fixtures, `.agent/rules/datanexis-frontend.md`, `.agent/workflows/verify-ui.md`, and `ANTIGRAVITY_PROMPT.md`); do not build UI directly under this release workflow. Record any missing backend needs in `BACKEND_REQUESTS.md` and implement approved backend work.
+- The frontend remains primarily built in Google Antigravity. The owner's explicit Supabase task authorizes the required auth screens, Supabase data adapter, API bearer-token wiring, and related FastAPI JWT verification/RLS migration on `feature/supabase-auth`; this bounded exception does not change other frontend ownership. Record additional backend needs in `BACKEND_REQUESTS.md`.
 
 ### Required gated workflow
 

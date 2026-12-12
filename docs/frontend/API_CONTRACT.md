@@ -1,9 +1,9 @@
 # DATANEXIS Frontend API Contract
 
 **Base URL:** `http://127.0.0.1:8000` locally. Vite currently proxies browser requests from `/api/*` to the backend without the `/api` prefix.
-**Auth:** protected routes use `Authorization: Bearer <access_token>`.
+**Auth:** protected research routes use the Supabase access token in `Authorization: Bearer <access_token>`. Supabase Auth flows and saved user-data CRUD use the Supabase client directly, with Postgres RLS; they are not FastAPI routes.
 **Status:** `EXISTS` means implemented in the current FastAPI app; `TO BUILD` is a proposed contract only. Do not call a proposed route as if it exists.
-**Causality:** market timestamps are UTC candle-open times. Evidence and indicator rows must use closed candles. Local 5m history may be absent and currently can return 404.
+**Causality:** market timestamps are UTC candle-open times. Evidence and indicator rows use closed candles. Historical availability, candle/feature, evidence, analog, zone, indicator, level and model-prediction requests cap at validation end and open only allowed monthly partitions; they never read the locked test partition. Missing local 5m/15m data returns an explicit, path-free 404 rather than fabricated values.
 
 ## Current endpoint inventory
 
@@ -13,6 +13,7 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 |---|---|---|---|---|
 | EXISTS | `GET /health` | No | `GET /health` | `HealthResponse` |
 | EXISTS | `GET /symbols` | No | `GET /symbols` | `SymbolsResponse` with configured symbols/timeframes |
+| EXISTS | `GET /symbols/availability` | No | `GET /symbols/availability` | `SymbolsAvailabilityResponse`; installed history and closed-candle bounds through the validation cutoff |
 | EXISTS | `GET /candles` | No | `GET /candles?symbol=BTC%2FUSDT&timeframe=1h&limit=500&end=2025-06-30T12:00:00Z` | `RowsResponse<Candle>`; 404 if local partition is missing |
 | EXISTS | `GET /statistics/daily` | No | `GET /statistics/daily?symbol=BTC%2FUSDT&t=2025-06-30T12:00:00Z&target_atr=1` | `DailyStatisticsResponse`; descriptive closed-1h statistics, capped at the configured validation end |
 | EXISTS | `GET /bias/daily` | No | `GET /bias/daily?symbol=BTC%2FUSDT&t=2025-06-30T00:00:00Z` | `DailyBiasResponse`; validation baselines and explicit no-retained-model state; no fabricated prediction |
@@ -21,27 +22,32 @@ All examples use JSON over HTTP. `<token>` is a placeholder, never a fixture sec
 | EXISTS | `GET /zones` | No | `GET /zones?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `ZonesResponse` |
 | EXISTS | `GET /levels/key` | No | `GET /levels/key?symbol=BTC%2FUSDT&t=2025-06-30T12:00:00Z&include_optional_fibonacci=true` | `KeyLevelsResponse`; confirmed daily pivots, reference levels, and labelled Fibonacci levels |
 | EXISTS | `GET /levels/profile` | No | `GET /levels/profile?symbol=BTC%2FUSDT&timeframe=4h&t=2025-06-30T12:00:00Z&lookback_days=30` | `VolumeProfileResponse`; deterministic OHLCV range profile with source coverage |
+| EXISTS | `GET /levels/profile/reactions` | No | `GET /levels/profile/reactions?symbol=BTC%2FUSDT&timeframe=4h&t=2025-06-30T12:00:00Z&lookback_days=30` | `ProfileReactionsResponse`; causal POC/VAH/VAL touch outcomes with separate unresolved and no-touch counts |
 | EXISTS | `GET /analogs` | No | `GET /analogs?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `AnalogsResponse` |
 | EXISTS | `GET /fractals` | No | `GET /fractals?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `FractalsResponse`; validation-capped, ATR-scaled historical paths with outcome groups |
 | EXISTS | `GET /evidence` | No | `GET /evidence?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z` | `EvidenceResponse` |
-| EXISTS | `GET /explain` | No | `GET /explain?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z&include_context=true` | `ExplanationResponse`; deterministic sections/glossary; 1h can include validated statistics, key levels, and daily-bias research status |
-| EXISTS | `GET /model/predict` | No | `GET /model/predict?symbol=BTC%2FUSDT&timeframe=1h&family=gru_ensemble&t=2025-06-30T12:00:00Z` | `ModelPrediction`; supported timeframe is primary `1h`; artifacts must be installed locally |
-| EXISTS | `GET /model/validation` | No | `GET /model/validation?symbol=BTC%2FUSDT` | `ModelValidation`; validation data only |
-| EXISTS | `POST /auth/bootstrap` | No; one time | `POST /auth/bootstrap` with `BootstrapAdminRequest` | `UserResponse`, status 201; 409 after first account; requires configured bootstrap token |
-| EXISTS | `POST /auth/admin/users` | Admin | `POST /auth/admin/users` with `CredentialsRequest` | `UserResponse`, status 201 |
-| EXISTS | `POST /auth/login` | No | `POST /auth/login` with `CredentialsRequest` | `AuthTokens` |
-| EXISTS | `POST /auth/refresh` | No | `POST /auth/refresh` with `RefreshRequest` | Rotated `AuthTokens` |
-| EXISTS | `POST /auth/logout` | Bearer | `POST /auth/logout` | 204 |
-| EXISTS | `GET /auth/me` | Bearer | `GET /auth/me` | `UserResponse` |
-| EXISTS | `DELETE /auth/me` | Bearer | `DELETE /auth/me` with `DeleteAccountRequest` | 204; last active admin is protected |
-| EXISTS | `GET /account/export` | Bearer | `GET /account/export` | `AccountExport` for current user |
-| EXISTS | `GET /account/data/{category}` | Bearer | `GET /account/data/drawings` | `AccountDataList` for current user |
-| EXISTS | `PUT /account/data/{category}/{item_id}` | Bearer | `PUT /account/data/layouts/default` with `AccountDataWrite` | `AccountDataItem`; JSON payload maximum 256 KiB |
-| EXISTS | `DELETE /account/data/{category}/{item_id}` | Bearer | `DELETE /account/data/drawings/BTCUSDT-1h` | 204 or 404 |
-| TO BUILD | `GET /indicators` | No | `GET /indicators` | `IndicatorRegistryResponse`; definitions, parameters and output metadata |
-| TO BUILD | `POST /indicators/series` | No | `POST /indicators/series` with `IndicatorSeriesRequest` | `IndicatorSeriesResponse`; backend-computed series for requested IDs/configs |
-| TO BUILD | `POST /explain/indicators` | No | `POST /explain/indicators` with `IndicatorExplanationRequest` | `IndicatorExplanationResponse`; deterministic backend-only explanatory text |
-| EXISTS | Account data category `indicator_sets` | Bearer | `GET/PUT/DELETE /account/data/indicator_sets/{item_id}` | Reuses owner-scoped generic account-data shapes; payload maximum 256 KiB; included in account export |
+| EXISTS | `GET /explain` | Supabase bearer | `GET /explain?symbol=BTC%2FUSDT&timeframe=1h&t=2025-06-30T12:00:00Z&include_context=true` | `ExplanationResponse`; deterministic sections/glossary; 1h can include validated statistics, key levels, and daily-bias research status |
+| EXISTS | `GET /model/predict` | Supabase bearer | `GET /model/predict?symbol=BTC%2FUSDT&timeframe=1h&family=gru_ensemble&t=2025-06-30T12:00:00Z` | `ModelPrediction`; supported timeframe is primary `1h`; artifacts must be installed locally |
+| EXISTS | `GET /model/validation` | Supabase bearer | `GET /model/validation?symbol=BTC%2FUSDT` | `ModelValidation`; validation data only |
+| EXISTS | `GET /indicators` | No | `GET /indicators` | `IndicatorRegistryResponse`; current registry supports EMA, RSI, MACD, Bollinger Bands, ATR and volume |
+| EXISTS | `POST /indicators/series` | No | `POST /indicators/series` with `IndicatorSeriesRequest` | `IndicatorSeriesResponse`; bounded, backend-computed closed-candle series |
+| EXISTS | `POST /explain/indicators` | Supabase bearer | `POST /explain/indicators` with `IndicatorExplanationRequest` | `IndicatorExplanationResponse`; deterministic backend-only explanatory text |
+
+There are no active FastAPI `/auth/*` or `/account/*` routes. Signup, email
+confirmation, login, recovery and sign-out use Supabase Auth. Preferences,
+drawings, indicator sets, layouts, watchlists and notes use the Supabase tables
+listed in `docs/ACCOUNTS.md`; each table enforces per-user RLS. The setup and
+two-user verification steps are in `docs/SUPABASE_SETUP.md`.
+
+### Installed history availability
+
+`GET /symbols` reports configured choices. `GET /symbols/availability` reports
+installed history: `available` is true when at least one closed candle exists,
+and `earliest_closed_at`/`latest_closed_at` are candle-close timestamps. The
+`history_cutoff` is the validation end plus one day; a reported candle close
+may equal but never exceed this boundary. Missing combinations have false
+availability and null bounds. Metadata does not guarantee continuity, so
+candle routes must still handle missing-history responses.
 
 ### Full TradingView chart (external widget, not a DATANEXIS API)
 
@@ -104,9 +110,9 @@ final release; see `THIRD_PARTY_NOTICES.md`.
   closed-candle `as_of`, dataset version, included date range, exclusions,
   educational disclaimer, and filter definitions.
 
-### `GET /levels/key` and `GET /levels/profile` (implemented)
+### `GET /levels/key`, `GET /levels/profile`, and `GET /levels/profile/reactions` (implemented)
 
-- Both routes use the shared train+validation-only history loader. They clamp
+- All three routes use the shared train+validation-only history loader. They clamp
   `t` at `val_end + 1 day`, read only month partitions through `val_end`, and
   return the effective closed-candle `as_of` and dataset version.
 - `/levels/key` uses closed 1h bars. It returns the UTC-day P1/P2 sequence
@@ -128,9 +134,63 @@ final release; see `THIRD_PARTY_NOTICES.md`.
   three local high/low volume nodes, source-volume conservation and expected,
   missing, and actual candle counts with a completeness flag. This is an OHLCV
   approximation, not trade-level volume.
+- `/levels/profile/reactions` accepts the same timeframes and profile parameters.
+  It builds rolling profile snapshots at 00:00 UTC every two days from the
+  preceding `lookback_days` of closed 4h or 1d candles, then searches the next
+  24 closed 1h bars for the first touch of POC, VAH, or VAL. The following 24
+  closed 1h bars resolve a touch using ATR(14) known before the touch bar: a
+  0.5 ATR move away is positive; a close through the level by 0.25 ATR toward
+  the other side is negative. The touch candle is excluded because OHLC does
+  not reveal intrabar order. Same-candle target and close-through, ATR warmup,
+  and timeouts are unresolved; missing profile/outcome hours exclude a
+  snapshot. The response reports eligible snapshots, no-touch snapshots,
+  touches, positives, negatives, and unresolved events separately. `sample_count`
+  is resolved positive plus negative outcomes. Rate and Wilson interval are
+  null below 30 resolved outcomes. Rolling profile construction windows overlap,
+  so intervals are descriptive. The shared history loader caps the endpoint at
+  validation end and never opens the locked partition.
 - Missing timeframe partitions return 404. Unsupported profile timeframes,
   invalid bounds, and future `t` return 422. Partial period coverage is reported
-  rather than silently filled.
+  rather than silently filled. Missing-partition messages do not expose local
+  filesystem paths.
+
+Mock-only `ProfileReactionsResponse` fixture shape (illustrative values, never
+present as live API output; the UI must keep its persistent `MOCK DATA` badge):
+
+```json
+{
+  "symbol": "BTC/USDT",
+  "timeframe": "4h",
+  "as_of": "2025-06-29T04:00:00Z",
+  "dataset_version": "MOCK_DATA_ONLY",
+  "lookback_days": 30,
+  "snapshot_interval_days": 2,
+  "first_snapshot_at": "2025-06-01T00:00:00Z",
+  "last_snapshot_at": "2025-06-19T00:00:00Z",
+  "candidate_snapshot_count": 10,
+  "eligible_snapshot_count": 9,
+  "excluded_incomplete_profile_count": 1,
+  "excluded_incomplete_outcome_count": 0,
+  "scores": [
+    {
+      "label": "POC",
+      "eligible_snapshot_count": 9,
+      "no_touch_count": 3,
+      "touch_count": 6,
+      "sample_count": 4,
+      "positive_count": 2,
+      "negative_count": 2,
+      "unresolved_count": 2,
+      "positive_rate": null,
+      "ci_low": null,
+      "ci_high": null,
+      "status": "insufficient_evidence"
+    }
+  ],
+  "status": "insufficient_evidence",
+  "disclaimer": "For educational use only. This dashboard presents historical calculations and is not financial advice."
+}
+```
 
 ### `GET /bias/daily` and `GET /bias/check` (implemented)
 
@@ -179,8 +239,10 @@ final release; see `THIRD_PARTY_NOTICES.md`.
   includes Wilson and deterministic 1,000-replicate bootstrap intervals when
   the resolved sample count reaches 30. It is a descriptive session baseline,
   not a personalized recommendation. Ideas are
-  not persisted by these endpoints; owner-scoped idea history belongs to the
-  later persistence phase.
+  not persisted by these endpoints. The frontend may save an explicit
+  `BiasCheckResponse` snapshot separately through the existing owner-scoped
+  `notes` account-data category; this does not add persistence to the research
+  endpoint itself.
 - `entered_at` must be within the approved train/validation range and aligned
   to an hourly candle open. Unknown symbols return 404; invalid timestamps,
   values, bounds, or locked test-period requests return 422.
@@ -202,16 +264,26 @@ final release; see `THIRD_PARTY_NOTICES.md`.
 
 ### Auth and saved-data details
 
-- Credential constraints currently are username 3–32 chars `[A-Za-z0-9._-]+`, password 12–128 chars. Bootstrap token is 32–512 chars.
-- Login returns short-lived access and rotating refresh tokens. On an authenticated 401, attempt one refresh, then clear the session and show sign-in.
-- Account-data categories currently accepted are `preferences`, `drawings`, `layouts`, `watchlists`, `notes`, `reading_history`, and `indicator_sets`.
-- `preferences` supports the single item ID `default`; all account data is private to the authenticated user. Never persist one user's data into another user's mock or browser state.
-- `GET /account/export` currently returns `{ username, role, preferences, data }`; `data` contains arrays keyed by `drawings`, `layouts`, `watchlists`, `notes`, `reading_history`, and `indicator_sets`.
-- `indicator_sets` uses generic JSON storage. Its item ID and size limits and owner scoping match other saved categories; semantic validation against an indicator registry awaits that registry API.
+- Supabase Auth owns account identity and password credentials. The frontend
+  uses its access/refresh session handling; it must never store provider
+  secrets or send an access token to TradingView.
+- FastAPI verifies asymmetric Supabase JWT signature, expiry, issuer, audience
+  (`authenticated`), role and subject for `/explain`, `/explain/indicators`,
+  `/model/predict` and `/model/validation`. Missing config/key service returns
+  503; missing/invalid bearer tokens return 401.
+- RLS-backed supported categories are `preferences`, `drawings`,
+  `indicator_sets`, `layouts`, `watchlists` and `notes`. `reading_history`,
+  account export, and account deletion have not been migrated. Do not advertise
+  those features as available.
+- Bias Check history uses a versioned `notes` row, such as item ID
+  `bias-check:<uuid>` with `kind: "bias_check"`. Save only after explicit
+  user action. Keep the original UTC `as_of` and dataset version and label the
+  row as a historical snapshot. RLS and the frontend user filter ensure users
+  see only their own records.
 
-## Proposed indicator endpoints
+## Implemented indicator endpoints
 
-The following are requests to the backend team, not implemented routes.
+The following routes are implemented in FastAPI and return the shapes below.
 
 ### `GET /indicators`
 
@@ -273,7 +345,7 @@ Response example:
 }
 ```
 
-Contract rules: validate IDs and parameters against the registry, reject unknown/out-of-range configs, use closed candles only, return UTC timestamps aligned with candles, include nulls for warm-up periods, and return source/version/as-of metadata. Missing history should be an explicit 404, never synthetic output.
+Contract rules: validate IDs and parameters against the registry, reject unknown/out-of-range configs, cap series requests at the configured API row limit, use closed candles only, return UTC candle-open timestamps, include nulls for warm-up periods, and return dataset version/effective as-of metadata. Missing history is an explicit 404, never synthetic output. The implemented registry currently supports EMA, RSI, MACD, Bollinger Bands, ATR and volume; each request allows at most 24 instances.
 
 ### `POST /explain/indicators`
 
@@ -304,10 +376,11 @@ Text must be generated by backend deterministic templates over validated backend
 
 ## TypeScript contracts
 
-These are frontend-facing shapes. Keep existing API types compatible; tighten types only when verified against FastAPI schemas.
+The research response shapes have been checked against FastAPI schemas. Account-data item shapes are internal frontend adapter types for Supabase rows, not FastAPI request/response schemas. The old username/role/token types below are retained only by visibly labelled local mock fixtures; there are no live FastAPI account endpoints.
 
 ```ts
 export type Timeframe = "5m" | "15m" | "1h" | "4h" | "1d";
+// Mock-only legacy identity types. Live auth uses the Supabase JS Session/User.
 export type UserRole = "admin" | "user";
 export type AuthTokens = {
   access_token: string;
@@ -322,6 +395,20 @@ export type RefreshRequest = { refresh_token: string };
 export type DeleteAccountRequest = { password: string };
 export type HealthResponse = { status: string };
 export type SymbolsResponse = { symbols: string[]; timeframes: Timeframe[] };
+export type SymbolsAvailabilityResponse = {
+  dataset_version: string | null;
+  history_cutoff: string;
+  symbols: Array<{
+    symbol: string;
+    available_timeframes: Timeframe[];
+    timeframes: Array<{
+      timeframe: Timeframe;
+      available: boolean;
+      earliest_closed_at: string | null;
+      latest_closed_at: string | null;
+    }>;
+  }>;
+};
 export type Candle = {
   timestamp: string;
   open: number;
@@ -654,6 +741,12 @@ export type BiasCheckResponse = {
   note: string;
   disclaimer: string;
 };
+export type BiasCheckHistoryRecord = {
+  schema_version: 1;
+  kind: "bias_check";
+  saved_at: string;
+  response: BiasCheckResponse;
+};
 export type EvidenceResponse = {
   schema_version: string;
   symbol: string;
@@ -715,6 +808,8 @@ export type ModelValidation = {
     seed_metrics_mean_std?: Record<string, { mean: number; std: number }> | null;
   }>;
 };
+// The Supabase adapter supports these categories. reading_history remains a
+// legacy mock/local type and is not persisted by the active Supabase adapter.
 export type AccountDataCategory =
   | "preferences" | "drawings" | "layouts" | "watchlists" | "notes" | "reading_history" | "indicator_sets";
 export type AccountDataItem<T = Record<string, unknown>> = { item_id: string; data: T };
@@ -774,12 +869,34 @@ export type ApiError = {
 };
 ```
 
+The backend accepts up to 24 indicator instances per request. Series `limit`
+defaults to 500 and cannot exceed the configured API maximum (10,000 in current
+settings). Values are calculated from all available closed candles through the
+requested `end` before returning the last `limit` points, so the calculation
+warm-up is not truncated by the display limit. Supported IDs, parameters,
+defaults, bounds and outputs come from `GET /indicators`; the registry is
+version `1` and includes EMA, RSI, MACD, Bollinger Bands, ATR and volume.
+Unknown IDs, missing or extra parameters, duplicate instance IDs, out-of-bound
+values, and invalid MACD fast/slow ordering return HTTP 422. Missing installed
+market partitions return HTTP 404. Warm-up points are `null`; point timestamps
+are UTC candle-open times, and `as_of` is the effective close time of the last
+included candle. Indicator history uses the shared train/validation-capped data
+loader and never opens the locked test partition.
+
+`POST /explain/indicators` uses the same computations and returns deterministic
+per-selection text with latest valid output values, instance ID, UTC as-of time,
+and educational disclaimer. If an instance has no valid reading after
+warm-up, its text says so without substituting a number.
+
 ## Error behavior
 
 - Backend validation errors: HTTP 422 with `detail`.
 - Unsupported pair/timeframe or missing local data may return 404; distinguish these in the UI.
 - Missing model artifacts may return 503; artifact/data conflicts may return 409.
-- Auth errors include 401/403/409/429/503 depending on endpoint.
+- Protected research routes return 401 for missing/invalid bearer tokens and
+  503 when Supabase is not configured or its JWKS service is unavailable.
+- Supabase Auth and Postgres errors are handled in the client; do not expose
+  raw provider internals, tokens or secrets to the user.
 - Preserve `detail` in user-visible errors; do not show stack traces or tokens.
 - Do not silently fall back to mock responses after a real API failure.
 
@@ -881,6 +998,51 @@ export const dailyBiasUnavailable: DailyBiasResponse = {
   label_definition: "Synthetic fixture definition.",
   feature_definition: "Synthetic fixture definition.",
   disclaimer: educationalDisclaimer,
+};
+
+export const biasCheckHistorySynthetic: AccountDataItem<BiasCheckHistoryRecord> = {
+  item_id: "bias-check:synthetic-001",
+  data: {
+    schema_version: 1,
+    kind: "bias_check",
+    saved_at: "2000-01-13T02:00:00Z",
+    response: {
+      symbol: "BTC/USDT",
+      source_timeframe: "1h",
+      direction: "long",
+      entered_at: "2000-01-12T12:00:00Z",
+      entry_price: 100,
+      atr_at_entry: 2,
+      target_atr: 1,
+      invalidation_atr: 1,
+      horizon_bars: 24,
+      target_price: 102,
+      invalidation_price: 98,
+      status: "target_hit",
+      resolved_at: "2000-01-12T14:00:00Z",
+      bars_observed: 2,
+      favorable_excursion_atr: 1.2,
+      adverse_excursion_atr: 0.2,
+      comparison: {
+        session: "asia",
+        n: 40,
+        target_hits: 22,
+        invalidations: 18,
+        ambiguous: 0,
+        unresolved: 0,
+        data_gaps: 0,
+        target_rate: { n: 40, events: 22, rate: 0.55, ci_low: 0.4, ci_high: 0.69, status: "ok" },
+        target_rate_bootstrap_95: { low: 0.36, high: 0.72 },
+        median_bars_to_resolution: 6,
+        median_adverse_excursion_atr: 0.4,
+        definition: "Synthetic fixture definition.",
+      },
+      dataset_version: "synthetic-demo-v1",
+      as_of: "2000-01-13T00:00:00Z",
+      note: "Synthetic saved snapshot example.",
+      disclaimer: educationalDisclaimer,
+    },
+  },
 };
 
 export const fractalsInsufficient: FractalsResponse = {

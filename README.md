@@ -24,16 +24,16 @@ pip install -r backend/requirements.txt
 
 To load the GRU ensemble, install a PyTorch build compatible with the machine as described in `ml/requirements-training.txt`. Model artifacts are read from `paths.models` in `config/settings.yaml` (default: `ml/results/models`). Validation reports are read from `ml/results/validation_scores_<SYMBOL>.json`. Neither artifacts nor reports are committed.
 
-Training and tuning remain restricted to the lab PC. API development, tests and inference can run on a laptop; model inference uses the CPU. For a real-artifact smoke test, copy the trained model artifacts, validation reports, dataset manifest and required cleaned market data from the lab PC into the corresponding local project paths. No retraining or final-test run is needed for this check.
+Training and tuning remain restricted to the approved Colab workflow in `AGENTS.md`; do not train on this project laptop. API development, tests and inference can run locally. Model inference uses the CPU. For a real-artifact smoke test, copy approved artifacts, validation reports, dataset manifest and cleaned market data into the corresponding local paths. Never copy the locked final test or commit private artifacts.
 
-For local accounts, copy `.env.example` to `.env`, set a private random `DATANEXIS_ADMIN_BOOTSTRAP_TOKEN`, then apply the account database migration:
-
-```powershell
-Copy-Item .env.example .env
-.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
-```
-
-The local account API uses Argon2id password hashes and hashed, rotating bearer-token sessions. Account creation is admin-only after the one-time bootstrap. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md) for setup, API usage, export and backup.
+Public accounts use Supabase Auth. Set `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_PUBLISHABLE_KEY` in the ignored `frontend/.env.local`, and set
+`SUPABASE_URL` in `backend/.env` (copy the root `.env.example` first). Apply the RLS schema and complete
+the email/signing-key setup in [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
+Run `npm run check:env` from `frontend` to validate configuration without
+printing values. The retired FastAPI/SQLite account routes are not active; do
+not run their legacy account migration. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md)
+for the current identity and saved-data boundary.
 
 ## Run the application
 

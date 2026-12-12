@@ -3,8 +3,22 @@ import json
 import numpy as np
 import pandas as pd
 import pytest
+from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
+from app.main import create_app
+from app.services.supabase_auth import SupabaseUser
+from app.api.routes import get_current_user
+
+
+def make_authenticated_client(settings):
+    """Use an explicit dependency override for analytical endpoint unit tests."""
+    application = create_app(settings)
+    application.dependency_overrides[get_current_user] = lambda: SupabaseUser(
+        id="00000000-0000-4000-8000-000000000001",
+        email="test-user@example.test",
+    )
+    return TestClient(application)
 
 
 @pytest.fixture

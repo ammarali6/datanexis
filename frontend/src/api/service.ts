@@ -1,17 +1,17 @@
 import type { DataService } from "./client";
-import { LiveApiClient, readStoredTokens } from "./client";
+import { LiveApiClient } from "./client";
 import { isMockModeEnabled, type MockScenarioId } from "./../mocks/config";
 import { MockDataService } from "../mocks/mockClient";
-import type { AuthTokens } from "./types";
+import type { SupabaseAccessTokenProvider } from "../lib/supabase";
 
 export type { DataService };
 
 export function createDataService(options: {
-  onTokensChanged: (tokens: AuthTokens | null) => void;
+  accessTokenProvider: SupabaseAccessTokenProvider;
   initialScenario?: MockScenarioId;
 }): DataService {
   if (isMockModeEnabled()) {
     return new MockDataService(options.initialScenario ?? "success");
   }
-  return new LiveApiClient(readStoredTokens(), options.onTokensChanged);
+  return new LiveApiClient(options.accessTokenProvider);
 }

@@ -19,6 +19,64 @@ def dataset_version(settings: Settings) -> str:
     return version
 
 
+def analysis_candle_bounds(
+    symbol: str,
+    timeframe: str,
+    settings: Settings,
+) -> tuple[pd.Timestamp | None, pd.Timestamp | None, pd.Timestamp]:
+    """Return first/last closed candle times without reading post-validation files.
+
+    Only the timestamp column is read, and monthly paths are constructed from
+    the configured timeframe start through the validation cutoff. Later
+    partitions are neither enumerated nor opened.
+    """
+    if symbol not in settings.symbols:
+        raise ValueError(f"Unknown symbol: {symbol}")
+    if timeframe not in settings.timeframes:
+        raise ValueError(f"Unknown timeframe: {timeframe}")
+
+    cutoff = pd.Timestamp(settings.val_end, tz="UTC") + pd.Timedelta(days=1)
+    partition = settings.paths.cleaned / symbol.replace("/", "") / timeframe
+    if not partition.is_dir():
+        return None, None, cutoff
+
+    configured_start = settings.timeframe_start_dates.get(
+        timeframe,
+        settings.backfill_start,
+    )
+    first_month = pd.Timestamp(configured_start, tz="UTC").replace(day=1)
+    last_month = (cutoff - pd.Timedelta(nanoseconds=1)).replace(day=1)
+    if first_month > last_month:
+        return None, None, cutoff
+
+    month_starts = pd.date_range(first_month, last_month, freq="MS")
+    earliest: pd.Timestamp | None = None
+    latest: pd.Timestamp | None = None
+    candle_duration = pd.Timedelta(timeframe_to_timedelta(timeframe))
+    for month_start in month_starts:
+        path = partition / f"{month_start:%Y-%m}.parquet"
+        if not path.is_file():
+            continue
+        frame = pd.read_parquet(
+            path,
+            columns=["timestamp"],
+            filters=[("timestamp", "<", cutoff.to_pydatetime())],
+        )
+        if frame.empty:
+            continue
+        opens = pd.to_datetime(frame["timestamp"], utc=True)
+        closes = opens + candle_duration
+        closed = opens.lt(cutoff) & closes.le(cutoff)
+        if not bool(closed.any()):
+            continue
+        first_close = closes.loc[closed].min()
+        last_close = closes.loc[closed].max()
+        earliest = first_close if earliest is None else min(earliest, first_close)
+        latest = last_close if latest is None else max(latest, last_close)
+
+    return earliest, latest, cutoff
+
+
 def load_analysis_candles(
     symbol: str,
     timeframe: str,
@@ -51,7 +109,7 @@ def load_analysis_candles(
     partition = settings.paths.cleaned / symbol.replace("/", "") / timeframe
     if not partition.is_dir():
         raise FileNotFoundError(
-            f"No {timeframe} data found for {symbol} in {partition}."
+            f"No {timeframe} data found for {symbol}."
         )
 
     last_allowed_month = (cutoff - pd.Timedelta(nanoseconds=1)).strftime("%Y-%m")
@@ -129,7 +187,7 @@ def load_analysis_features(
     partition = settings.paths.derived / symbol.replace("/", "") / timeframe
     if not partition.is_dir():
         raise FileNotFoundError(
-            f"No {timeframe} feature data found for {symbol} in {partition}."
+            f"No {timeframe} feature data found for {symbol}."
         )
 
     last_allowed_month = (cutoff - pd.Timedelta(nanoseconds=1)).strftime("%Y-%m")

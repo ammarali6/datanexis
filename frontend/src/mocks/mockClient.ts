@@ -7,25 +7,33 @@ import type {
   AccountExport,
   AnalogsResponse,
   AuthTokens,
+  BiasCheckResponse,
   BootstrapAdminRequest,
   Candle,
   CredentialsRequest,
+  DailyBiasResponse,
+  DailyStatisticsResponse,
   DeleteAccountRequest,
   EvidenceResponse,
   ExplanationResponse,
   FeatureRow,
+  FractalsResponse,
   HealthResponse,
   IndicatorExplanationRequest,
   IndicatorExplanationResponse,
   IndicatorRegistryResponse,
   IndicatorSeriesRequest,
   IndicatorSeriesResponse,
+  KeyLevelsResponse,
   ModelPrediction,
   ModelValidation,
+  ProfileReactionsResponse,
   RowsResponse,
+  SymbolsAvailabilityResponse,
   SymbolsResponse,
   Timeframe,
   UserResponse,
+  VolumeProfileResponse,
   ZonesResponse,
 } from "../api/types";
 import type { MockScenarioId } from "./config";
@@ -36,6 +44,7 @@ import {
 import {
   buildSyntheticCandles,
   buildSyntheticFeatures,
+  buildSyntheticSymbolsAvailability,
   MOCK_AS_OF_UTC,
 } from "./fixtures/candles";
 import {
@@ -49,10 +58,20 @@ import {
   buildSyntheticIndicatorSeries,
   MOCK_INDICATOR_REGISTRY,
 } from "./fixtures/indicators";
+import { validateIndicatorSelections } from "../indicators/types";
 import {
   buildSyntheticPrediction,
   buildSyntheticValidation,
 } from "./fixtures/models";
+import {
+  buildSyntheticBiasCheck,
+  buildSyntheticDailyBias,
+  buildSyntheticDailyStatistics,
+  buildSyntheticFractals,
+  buildSyntheticKeyLevels,
+  buildSyntheticProfileReactions,
+  buildSyntheticVolumeProfile,
+} from "./fixtures/research";
 
 const DELAY_MS = 120;
 
@@ -164,6 +183,14 @@ export class MockDataService implements DataService {
     };
   }
 
+  async getSymbolsAvailability(): Promise<SymbolsAvailabilityResponse> {
+    await wait(DELAY_MS);
+    this.assertNotGlobalError("/symbols/availability");
+    return buildSyntheticSymbolsAvailability({
+      missing5m: this.scenario === "missing-5m",
+    });
+  }
+
   async getCandles(params: {
     symbol: string;
     timeframe: Timeframe;
@@ -243,6 +270,212 @@ export class MockDataService implements DataService {
     );
   }
 
+  async getFractals(params: {
+    symbol: string;
+    timeframe: Timeframe;
+    t?: string;
+  }): Promise<FractalsResponse> {
+    await wait(DELAY_MS);
+    this.assertMarketAvailable(params.symbol, params.timeframe, "/fractals");
+    if (params.timeframe !== "1h") {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: "Fractal paths are available only on 1h.",
+        path: "/fractals",
+      });
+    }
+    return buildSyntheticFractals(
+      params.symbol,
+      params.timeframe,
+      params.t ?? MOCK_AS_OF_UTC,
+    );
+  }
+
+  async getDailyStatistics(params: {
+    symbol: string;
+    t?: string;
+    min_volatility_pct?: number;
+    max_volatility_pct?: number;
+    target_atr?: number;
+  }): Promise<DailyStatisticsResponse> {
+    await wait(DELAY_MS);
+    this.assertMarketAvailable(params.symbol, "1h", "/statistics/daily");
+    if (
+      params.min_volatility_pct !== undefined &&
+      params.max_volatility_pct !== undefined &&
+      params.min_volatility_pct > params.max_volatility_pct
+    ) {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: "min_volatility_pct cannot exceed max_volatility_pct.",
+        path: "/statistics/daily",
+      });
+    }
+    return buildSyntheticDailyStatistics({
+      symbol: params.symbol,
+      asOf: params.t ?? MOCK_AS_OF_UTC,
+      minVolatilityPct: params.min_volatility_pct,
+      maxVolatilityPct: params.max_volatility_pct,
+      targetAtr: params.target_atr,
+    });
+  }
+
+  async getDailyBias(params: {
+    symbol: string;
+    t?: string;
+  }): Promise<DailyBiasResponse> {
+    await wait(DELAY_MS);
+    this.assertMarketAvailable(params.symbol, "1h", "/bias/daily");
+    return buildSyntheticDailyBias(params.symbol, params.t ?? MOCK_AS_OF_UTC);
+  }
+
+  async getBiasCheck(params: {
+    symbol: string;
+    direction: "long" | "short";
+    entered_at: string;
+    entry_price: number;
+    target_atr?: number;
+    invalidation_atr?: number;
+    horizon?: number;
+  }): Promise<BiasCheckResponse> {
+    await wait(DELAY_MS);
+    this.assertMarketAvailable(params.symbol, "1h", "/bias/check");
+    if (!Number.isFinite(params.entry_price) || params.entry_price <= 0) {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: "entry_price must be greater than zero.",
+        path: "/bias/check",
+      });
+    }
+    return buildSyntheticBiasCheck(params);
+  }
+
+  async getKeyLevels(params: {
+    symbol: string;
+    t?: string;
+    include_optional_fibonacci?: boolean;
+  }): Promise<KeyLevelsResponse> {
+    await wait(DELAY_MS);
+    this.assertMarketAvailable(params.symbol, "1h", "/levels/key");
+    return buildSyntheticKeyLevels({
+      symbol: params.symbol,
+      asOf: params.t ?? MOCK_AS_OF_UTC,
+      includeOptionalFibonacci: params.include_optional_fibonacci,
+    });
+  }
+
+  private assertProfileBounds(
+    params: {
+      lookback_days?: number;
+      bin_count?: number;
+      value_area_fraction?: number;
+    },
+    path: string,
+  ): void {
+    if (
+      params.lookback_days !== undefined &&
+      (!Number.isInteger(params.lookback_days) ||
+        params.lookback_days < 7 ||
+        params.lookback_days > 365)
+    ) {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: "lookback_days must be between 7 and 365.",
+        path,
+      });
+    }
+    if (
+      params.bin_count !== undefined &&
+      (!Number.isInteger(params.bin_count) ||
+        params.bin_count < 12 ||
+        params.bin_count > 200)
+    ) {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: "bin_count must be between 12 and 200.",
+        path,
+      });
+    }
+    if (
+      params.value_area_fraction !== undefined &&
+      (!Number.isFinite(params.value_area_fraction) ||
+        params.value_area_fraction < 0.5 ||
+        params.value_area_fraction > 0.9)
+    ) {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: "value_area_fraction must be between 0.5 and 0.9.",
+        path,
+      });
+    }
+  }
+
+  async getVolumeProfile(params: {
+    symbol: string;
+    timeframe: "4h" | "1d";
+    t?: string;
+    lookback_days?: number;
+    bin_count?: number;
+    value_area_fraction?: number;
+  }): Promise<VolumeProfileResponse> {
+    await wait(DELAY_MS);
+    this.assertMarketAvailable(params.symbol, params.timeframe, "/levels/profile");
+    if (params.timeframe !== "4h" && params.timeframe !== "1d") {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: "Volume profile supports only 4h and 1d timeframes.",
+        path: "/levels/profile",
+      });
+    }
+    this.assertProfileBounds(params, "/levels/profile");
+    return buildSyntheticVolumeProfile({
+      symbol: params.symbol,
+      timeframe: params.timeframe,
+      asOf: params.t ?? MOCK_AS_OF_UTC,
+      lookbackDays: params.lookback_days,
+      binCount: params.bin_count,
+      valueAreaFraction: params.value_area_fraction,
+    });
+  }
+
+  async getProfileReactions(params: {
+    symbol: string;
+    timeframe: "4h" | "1d";
+    t?: string;
+    lookback_days?: number;
+    bin_count?: number;
+    value_area_fraction?: number;
+  }): Promise<ProfileReactionsResponse> {
+    await wait(DELAY_MS);
+    this.assertMarketAvailable(
+      params.symbol,
+      params.timeframe,
+      "/levels/profile/reactions",
+    );
+    if (params.timeframe !== "4h" && params.timeframe !== "1d") {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: "Profile reactions support only 4h and 1d timeframes.",
+        path: "/levels/profile/reactions",
+      });
+    }
+    this.assertProfileBounds(params, "/levels/profile/reactions");
+    return buildSyntheticProfileReactions({
+      symbol: params.symbol,
+      timeframe: params.timeframe,
+      asOf: params.t ?? MOCK_AS_OF_UTC,
+      lookbackDays: params.lookback_days,
+    });
+  }
+
   async getEvidence(params: {
     symbol: string;
     timeframe: Timeframe;
@@ -268,6 +501,7 @@ export class MockDataService implements DataService {
     symbol: string;
     timeframe: Timeframe;
     t?: string;
+    include_context?: boolean;
   }): Promise<ExplanationResponse> {
     await wait(DELAY_MS);
     const evidence = await this.getEvidence(params);
@@ -336,18 +570,26 @@ export class MockDataService implements DataService {
       payload.timeframe,
       "/indicators/series",
     );
-    const validIds = new Set(
-      MOCK_INDICATOR_REGISTRY.indicators.map((item) => item.id),
+    if (payload.indicators.length === 0) {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: "At least one indicator selection is required.",
+        path: "/indicators/series",
+      });
+    }
+    const { listError, itemErrors } = validateIndicatorSelections(
+      MOCK_INDICATOR_REGISTRY.indicators,
+      payload.indicators,
     );
-    for (const sel of payload.indicators) {
-      if (!validIds.has(sel.id)) {
-        throw new DatanexisApiError({
-          kind: "validation",
-          status: 422,
-          detail: `Unsupported indicator id: ${sel.id}`,
-          path: "/indicators/series",
-        });
-      }
+    const firstErr = listError ?? itemErrors.values().next().value ?? null;
+    if (firstErr) {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: firstErr,
+        path: "/indicators/series",
+      });
     }
     const candles = buildSyntheticCandles(
       payload.symbol,
@@ -371,6 +613,27 @@ export class MockDataService implements DataService {
       payload.timeframe,
       "/explain/indicators",
     );
+    if (payload.indicators.length === 0) {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: "At least one indicator selection is required.",
+        path: "/explain/indicators",
+      });
+    }
+    const { listError, itemErrors } = validateIndicatorSelections(
+      MOCK_INDICATOR_REGISTRY.indicators,
+      payload.indicators,
+    );
+    const firstErr = listError ?? itemErrors.values().next().value ?? null;
+    if (firstErr) {
+      throw new DatanexisApiError({
+        kind: "validation",
+        status: 422,
+        detail: firstErr,
+        path: "/explain/indicators",
+      });
+    }
     return buildSyntheticIndicatorExplanation(payload);
   }
 
@@ -474,6 +737,10 @@ export class MockDataService implements DataService {
         watchlists: store.watchlists.map((i) => ({ id: i.item_id, data: i.data })),
         notes: store.notes.map((i) => ({ id: i.item_id, data: i.data })),
         reading_history: store.reading_history.map((i) => ({
+          id: i.item_id,
+          data: i.data,
+        })),
+        indicator_sets: store.indicator_sets.map((i) => ({
           id: i.item_id,
           data: i.data,
         })),

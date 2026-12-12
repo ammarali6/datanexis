@@ -1,7 +1,9 @@
+import { getSymbolAvailability } from "../api/availability";
 import type { WidgetDescriptor, WidgetRenderContext } from "./types";
 
 function WatchlistWidget({
   symbols,
+  symbolsAvailability,
   symbol,
   timeframe,
   onSelectSymbol,
@@ -9,11 +11,18 @@ function WatchlistWidget({
   return (
     <div className="evidence-panel-body">
       <p className="panel-meta">
-        Configured pairs from `GET /symbols` (click to switch workspace):
+        Configured pairs from `GET /symbols` with installed closed history from
+        `GET /symbols/availability`:
       </p>
       <ul className="list-plain">
         {symbols.map((pair) => {
           const isActive = pair === symbol;
+          const avail = getSymbolAvailability(symbolsAvailability, pair);
+          const availSummary = avail
+            ? avail.available_timeframes.length > 0
+              ? `Installed: ${avail.available_timeframes.join(", ")}`
+              : "No local history installed"
+            : null;
           return (
             <li key={pair}>
               <button
@@ -26,6 +35,7 @@ function WatchlistWidget({
               </button>
               <span className="panel-meta">
                 {isActive ? `Active · ${timeframe}` : "Switch"}
+                {availSummary ? ` · ${availSummary}` : ""}
               </span>
             </li>
           );

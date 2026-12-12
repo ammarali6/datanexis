@@ -3,7 +3,6 @@ import type { ApiErrorBody } from "./types";
 export type ApiErrorKind =
   | "missing-dataset"
   | "unsupported-market"
-  | "not-implemented"
   | "validation"
   | "unauthorized"
   | "forbidden"
@@ -73,12 +72,6 @@ export function classifyHttpError(
     kind = "forbidden";
   } else if (status === 404) {
     if (
-      normalizedPath === "/indicators" ||
-      normalizedPath === "/indicators/series" ||
-      normalizedPath === "/explain/indicators"
-    ) {
-      kind = "not-implemented";
-    } else if (
       lowerDetail.includes("unsupported") ||
       lowerDetail.includes("unknown symbol") ||
       lowerDetail.includes("unknown timeframe")

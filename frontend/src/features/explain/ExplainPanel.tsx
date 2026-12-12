@@ -99,16 +99,25 @@ export function ExplainPanel({
         )}
 
         {indicatorExplain && (
-          <ul className="list-plain">
-            {indicatorExplain.sections.map((sec, idx) => (
-              <li key={`${sec.indicator_id}-${idx}`}>
-                <div>
-                  <strong>{sec.indicator_id.toUpperCase()}</strong>
-                  <div className="panel-meta">{sec.text}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="evidence-panel-body">
+            <div className="provenance-strip">
+              <span>
+                {indicatorExplain.symbol} · {indicatorExplain.timeframe}
+              </span>
+              <span>As-of (UTC): {indicatorExplain.as_of}</span>
+            </div>
+            <ul className="list-plain">
+              {indicatorExplain.sections.map((sec, idx) => (
+                <li key={`${sec.indicator_id}-${idx}`}>
+                  <div>
+                    <strong>{sec.indicator_id.toUpperCase()}</strong>
+                    <div className="panel-meta">{sec.text}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="panel-meta">{indicatorExplain.disclaimer}</p>
+          </div>
         )}
       </div>
 

@@ -10,68 +10,44 @@ import type {
   AccountExport,
   AnalogsResponse,
   AuthTokens,
+  BiasCheckResponse,
   BootstrapAdminRequest,
   Candle,
   CredentialsRequest,
+  DailyBiasResponse,
+  DailyStatisticsResponse,
   DeleteAccountRequest,
   EvidenceResponse,
   ExplanationResponse,
   FeatureRow,
+  FractalsResponse,
   HealthResponse,
   IndicatorExplanationRequest,
   IndicatorExplanationResponse,
   IndicatorRegistryResponse,
   IndicatorSeriesRequest,
   IndicatorSeriesResponse,
+  KeyLevelsResponse,
   ModelPrediction,
   ModelValidation,
+  ProfileReactionsResponse,
   RowsResponse,
+  SymbolsAvailabilityResponse,
   SymbolsResponse,
   Timeframe,
   UserResponse,
+  VolumeProfileResponse,
   ZonesResponse,
 } from "./types";
-
-export const AUTH_SESSION_STORAGE_KEY = "datanexis-session";
-
-export function readStoredTokens(): AuthTokens | null {
-  try {
-    const raw = sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<AuthTokens>;
-    if (
-      typeof parsed.access_token === "string" &&
-      parsed.access_token.length > 0 &&
-      typeof parsed.refresh_token === "string" &&
-      parsed.refresh_token.length > 0
-    ) {
-      return {
-        access_token: parsed.access_token,
-        refresh_token: parsed.refresh_token,
-        token_type: "bearer",
-        expires_in: typeof parsed.expires_in === "number" ? parsed.expires_in : 900,
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function writeStoredTokens(tokens: AuthTokens | null): void {
-  try {
-    if (!tokens) {
-      sessionStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
-      return;
-    }
-    sessionStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(tokens));
-  } catch {
-    // Ignore storage quota / privacy-mode failures; in-memory tokens still work.
-  }
-}
+import {
+  deleteSupabaseUserData,
+  listSupabaseUserData,
+  saveSupabaseUserData,
+} from "../lib/supabaseUserData";
+import type { SupabaseAccessTokenProvider } from "../lib/supabase";
 
 export function buildQueryString(
-  values: Record<string, string | number | undefined>,
+  values: Record<string, string | number | boolean | undefined>,
 ): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) {
@@ -94,6 +70,7 @@ export interface DataService {
   readonly isMock: boolean;
   getHealth(): Promise<HealthResponse>;
   getSymbols(): Promise<SymbolsResponse>;
+  getSymbolsAvailability(): Promise<SymbolsAvailabilityResponse>;
   getCandles(params: {
     symbol: string;
     timeframe: Timeframe;
@@ -116,6 +93,52 @@ export interface DataService {
     timeframe: Timeframe;
     t?: string;
   }): Promise<AnalogsResponse>;
+  getFractals(params: {
+    symbol: string;
+    timeframe: Timeframe;
+    t?: string;
+  }): Promise<FractalsResponse>;
+  getDailyStatistics(params: {
+    symbol: string;
+    t?: string;
+    min_volatility_pct?: number;
+    max_volatility_pct?: number;
+    target_atr?: number;
+  }): Promise<DailyStatisticsResponse>;
+  getDailyBias(params: {
+    symbol: string;
+    t?: string;
+  }): Promise<DailyBiasResponse>;
+  getBiasCheck(params: {
+    symbol: string;
+    direction: "long" | "short";
+    entered_at: string;
+    entry_price: number;
+    target_atr?: number;
+    invalidation_atr?: number;
+    horizon?: number;
+  }): Promise<BiasCheckResponse>;
+  getKeyLevels(params: {
+    symbol: string;
+    t?: string;
+    include_optional_fibonacci?: boolean;
+  }): Promise<KeyLevelsResponse>;
+  getVolumeProfile(params: {
+    symbol: string;
+    timeframe: "4h" | "1d";
+    t?: string;
+    lookback_days?: number;
+    bin_count?: number;
+    value_area_fraction?: number;
+  }): Promise<VolumeProfileResponse>;
+  getProfileReactions(params: {
+    symbol: string;
+    timeframe: "4h" | "1d";
+    t?: string;
+    lookback_days?: number;
+    bin_count?: number;
+    value_area_fraction?: number;
+  }): Promise<ProfileReactionsResponse>;
   getEvidence(params: {
     symbol: string;
     timeframe: Timeframe;
@@ -125,6 +148,7 @@ export interface DataService {
     symbol: string;
     timeframe: Timeframe;
     t?: string;
+    include_context?: boolean;
   }): Promise<ExplanationResponse>;
   getModelPredict(params: {
     symbol: string;
@@ -162,30 +186,12 @@ export interface DataService {
   ): Promise<void>;
 }
 
-type TokenListener = (tokens: AuthTokens | null) => void;
-
 export class LiveApiClient implements DataService {
   readonly isMock = false;
-  private tokens: AuthTokens | null;
-  private refreshInFlight: Promise<AuthTokens> | null = null;
-  private onTokensChanged: TokenListener;
+  constructor(private readonly accessTokenProvider: SupabaseAccessTokenProvider) {}
 
-  constructor(
-    initialTokens: AuthTokens | null,
-    onTokensChanged: TokenListener,
-  ) {
-    this.tokens = initialTokens;
-    this.onTokensChanged = onTokensChanged;
-  }
-
-  setTokens(tokens: AuthTokens | null): void {
-    this.tokens = tokens;
-  }
-
-  private updateTokens(tokens: AuthTokens | null): void {
-    this.tokens = tokens;
-    writeStoredTokens(tokens);
-    this.onTokensChanged(tokens);
+  private unavailableLocalAuth(): Error {
+    return new Error("Local FastAPI accounts are retired. Use Supabase sign-in.");
   }
 
   private async rawRequest<T>(
@@ -242,7 +248,8 @@ export class LiveApiClient implements DataService {
     path: string,
     options: RequestInit = {},
   ): Promise<T> {
-    if (!this.tokens) {
+    const token = await this.accessTokenProvider();
+    if (!token) {
       throw new DatanexisApiError({
         kind: "unauthorized",
         status: 401,
@@ -252,51 +259,16 @@ export class LiveApiClient implements DataService {
     }
 
     try {
-      return await this.rawRequest<T>(path, options, this.tokens.access_token);
+      return await this.rawRequest<T>(path, options, token);
     } catch (error) {
-      if (
-        error instanceof DatanexisApiError &&
-        error.status === 401 &&
-        this.tokens?.refresh_token
-      ) {
-        const refreshed = await this.performSingleFlightRefresh();
-        return await this.rawRequest<T>(path, options, refreshed.access_token);
+      if (error instanceof DatanexisApiError && error.status === 401) {
+        const refreshed = await this.accessTokenProvider(true);
+        if (refreshed && refreshed !== token) {
+          return this.rawRequest<T>(path, options, refreshed);
+        }
       }
       throw error;
     }
-  }
-
-  private async performSingleFlightRefresh(): Promise<AuthTokens> {
-    if (!this.tokens?.refresh_token) {
-      this.updateTokens(null);
-      throw new DatanexisApiError({
-        kind: "unauthorized",
-        status: 401,
-        detail: "Session expired. Please sign in again.",
-        path: "/auth/refresh",
-      });
-    }
-
-    if (!this.refreshInFlight) {
-      const refreshToken = this.tokens.refresh_token;
-      this.refreshInFlight = this.rawRequest<AuthTokens>("/auth/refresh", {
-        method: "POST",
-        body: JSON.stringify({ refresh_token: refreshToken }),
-      })
-        .then((nextTokens) => {
-          this.updateTokens(nextTokens);
-          return nextTokens;
-        })
-        .catch((err: unknown) => {
-          this.updateTokens(null);
-          throw err;
-        })
-        .finally(() => {
-          this.refreshInFlight = null;
-        });
-    }
-
-    return this.refreshInFlight;
   }
 
   getHealth(): Promise<HealthResponse> {
@@ -305,6 +277,10 @@ export class LiveApiClient implements DataService {
 
   getSymbols(): Promise<SymbolsResponse> {
     return this.rawRequest<SymbolsResponse>("/symbols");
+  }
+
+  getSymbolsAvailability(): Promise<SymbolsAvailabilityResponse> {
+    return this.rawRequest<SymbolsAvailabilityResponse>("/symbols/availability");
   }
 
   getCandles(params: {
@@ -363,6 +339,121 @@ export class LiveApiClient implements DataService {
     return this.rawRequest<AnalogsResponse>(`/analogs${query}`);
   }
 
+  getFractals(params: {
+    symbol: string;
+    timeframe: Timeframe;
+    t?: string;
+  }): Promise<FractalsResponse> {
+    const query = buildQueryString({
+      symbol: params.symbol,
+      timeframe: params.timeframe,
+      t: params.t,
+    });
+    return this.rawRequest<FractalsResponse>(`/fractals${query}`);
+  }
+
+  getDailyStatistics(params: {
+    symbol: string;
+    t?: string;
+    min_volatility_pct?: number;
+    max_volatility_pct?: number;
+    target_atr?: number;
+  }): Promise<DailyStatisticsResponse> {
+    const query = buildQueryString({
+      symbol: params.symbol,
+      t: params.t,
+      min_volatility_pct: params.min_volatility_pct,
+      max_volatility_pct: params.max_volatility_pct,
+      target_atr: params.target_atr,
+    });
+    return this.rawRequest<DailyStatisticsResponse>(`/statistics/daily${query}`);
+  }
+
+  getDailyBias(params: {
+    symbol: string;
+    t?: string;
+  }): Promise<DailyBiasResponse> {
+    const query = buildQueryString({
+      symbol: params.symbol,
+      t: params.t,
+    });
+    return this.rawRequest<DailyBiasResponse>(`/bias/daily${query}`);
+  }
+
+  getBiasCheck(params: {
+    symbol: string;
+    direction: "long" | "short";
+    entered_at: string;
+    entry_price: number;
+    target_atr?: number;
+    invalidation_atr?: number;
+    horizon?: number;
+  }): Promise<BiasCheckResponse> {
+    const query = buildQueryString({
+      symbol: params.symbol,
+      direction: params.direction,
+      entered_at: params.entered_at,
+      entry_price: params.entry_price,
+      target_atr: params.target_atr,
+      invalidation_atr: params.invalidation_atr,
+      horizon: params.horizon,
+    });
+    return this.rawRequest<BiasCheckResponse>(`/bias/check${query}`);
+  }
+
+  getKeyLevels(params: {
+    symbol: string;
+    t?: string;
+    include_optional_fibonacci?: boolean;
+  }): Promise<KeyLevelsResponse> {
+    const query = buildQueryString({
+      symbol: params.symbol,
+      t: params.t,
+      include_optional_fibonacci: params.include_optional_fibonacci,
+    });
+    return this.rawRequest<KeyLevelsResponse>(`/levels/key${query}`);
+  }
+
+  getVolumeProfile(params: {
+    symbol: string;
+    timeframe: "4h" | "1d";
+    t?: string;
+    lookback_days?: number;
+    bin_count?: number;
+    value_area_fraction?: number;
+  }): Promise<VolumeProfileResponse> {
+    const query = buildQueryString({
+      symbol: params.symbol,
+      timeframe: params.timeframe,
+      t: params.t,
+      lookback_days: params.lookback_days,
+      bin_count: params.bin_count,
+      value_area_fraction: params.value_area_fraction,
+    });
+    return this.rawRequest<VolumeProfileResponse>(`/levels/profile${query}`);
+  }
+
+  getProfileReactions(params: {
+    symbol: string;
+    timeframe: "4h" | "1d";
+    t?: string;
+    lookback_days?: number;
+    bin_count?: number;
+    value_area_fraction?: number;
+  }): Promise<ProfileReactionsResponse> {
+    const query = buildQueryString({
+      symbol: params.symbol,
+      timeframe: params.timeframe,
+      t: params.t,
+      lookback_days: params.lookback_days,
+      bin_count: params.bin_count,
+      value_area_fraction: params.value_area_fraction,
+    });
+    return this.rawRequest<ProfileReactionsResponse>(
+      `/levels/profile/reactions${query}`,
+    );
+  }
+
   getEvidence(params: {
     symbol: string;
     timeframe: Timeframe;
@@ -380,13 +471,15 @@ export class LiveApiClient implements DataService {
     symbol: string;
     timeframe: Timeframe;
     t?: string;
+    include_context?: boolean;
   }): Promise<ExplanationResponse> {
     const query = buildQueryString({
       symbol: params.symbol,
       timeframe: params.timeframe,
       t: params.t,
+      include_context: params.include_context,
     });
-    return this.rawRequest<ExplanationResponse>(`/explain${query}`);
+    return this.requestWithAuth<ExplanationResponse>(`/explain${query}`);
   }
 
   getModelPredict(params: {
@@ -401,143 +494,82 @@ export class LiveApiClient implements DataService {
       family: params.family,
       t: params.t,
     });
-    return this.rawRequest<ModelPrediction>(`/model/predict${query}`);
+    return this.requestWithAuth<ModelPrediction>(`/model/predict${query}`);
   }
 
   getModelValidation(params: { symbol: string }): Promise<ModelValidation> {
     const query = buildQueryString({ symbol: params.symbol });
-    return this.rawRequest<ModelValidation>(`/model/validation${query}`);
+    return this.requestWithAuth<ModelValidation>(`/model/validation${query}`);
   }
 
-  async getIndicators(): Promise<IndicatorRegistryResponse> {
-    try {
-      return await this.rawRequest<IndicatorRegistryResponse>("/indicators");
-    } catch (error) {
-      if (error instanceof DatanexisApiError && error.status === 404) {
-        throw new DatanexisApiError({
-          kind: "not-implemented",
-          status: 404,
-          detail:
-            "GET /indicators is not yet implemented on the backend (see docs/frontend/BACKEND_REQUESTS.md BR-1).",
-          path: "/indicators",
-        });
-      }
-      throw error;
-    }
+  getIndicators(): Promise<IndicatorRegistryResponse> {
+    return this.rawRequest<IndicatorRegistryResponse>("/indicators");
   }
 
-  async postIndicatorSeries(
+  postIndicatorSeries(
     payload: IndicatorSeriesRequest,
   ): Promise<IndicatorSeriesResponse> {
-    try {
-      return await this.rawRequest<IndicatorSeriesResponse>(
-        "/indicators/series",
-        {
-          method: "POST",
-          body: JSON.stringify(payload),
-        },
-      );
-    } catch (error) {
-      if (error instanceof DatanexisApiError && error.status === 404) {
-        throw new DatanexisApiError({
-          kind: "not-implemented",
-          status: 404,
-          detail:
-            "POST /indicators/series is not yet implemented on the backend (see docs/frontend/BACKEND_REQUESTS.md BR-2).",
-          path: "/indicators/series",
-        });
-      }
-      throw error;
-    }
+    return this.rawRequest<IndicatorSeriesResponse>("/indicators/series", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   }
 
-  async postExplainIndicators(
+  postExplainIndicators(
     payload: IndicatorExplanationRequest,
   ): Promise<IndicatorExplanationResponse> {
-    try {
-      return await this.rawRequest<IndicatorExplanationResponse>(
-        "/explain/indicators",
-        {
-          method: "POST",
-          body: JSON.stringify(payload),
-        },
-      );
-    } catch (error) {
-      if (error instanceof DatanexisApiError && error.status === 404) {
-        throw new DatanexisApiError({
-          kind: "not-implemented",
-          status: 404,
-          detail:
-            "POST /explain/indicators is not yet implemented on the backend (see docs/frontend/BACKEND_REQUESTS.md BR-3).",
-          path: "/explain/indicators",
-        });
-      }
-      throw error;
-    }
+    return this.requestWithAuth<IndicatorExplanationResponse>(
+      "/explain/indicators",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    );
   }
 
   bootstrapAdmin(payload: BootstrapAdminRequest): Promise<UserResponse> {
-    return this.rawRequest<UserResponse>("/auth/bootstrap", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    void payload;
+    return Promise.reject(this.unavailableLocalAuth());
   }
 
-  async login(payload: CredentialsRequest): Promise<AuthTokens> {
-    const tokens = await this.rawRequest<AuthTokens>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    this.updateTokens(tokens);
-    return tokens;
+  login(payload: CredentialsRequest): Promise<AuthTokens> {
+    void payload;
+    return Promise.reject(this.unavailableLocalAuth());
   }
 
-  async refresh(refreshToken: string): Promise<AuthTokens> {
-    const tokens = await this.rawRequest<AuthTokens>("/auth/refresh", {
-      method: "POST",
-      body: JSON.stringify({ refresh_token: refreshToken }),
-    });
-    this.updateTokens(tokens);
-    return tokens;
+  refresh(refreshToken: string): Promise<AuthTokens> {
+    void refreshToken;
+    return Promise.reject(this.unavailableLocalAuth());
   }
 
   async logout(): Promise<void> {
-    try {
-      await this.requestWithAuth<void>("/auth/logout", { method: "POST" });
-    } finally {
-      this.updateTokens(null);
-    }
+    throw this.unavailableLocalAuth();
   }
 
   getMe(): Promise<UserResponse> {
-    return this.requestWithAuth<UserResponse>("/auth/me");
+    return Promise.reject(this.unavailableLocalAuth());
   }
 
   adminCreateUser(payload: CredentialsRequest): Promise<UserResponse> {
-    return this.requestWithAuth<UserResponse>("/auth/admin/users", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    void payload;
+    return Promise.reject(this.unavailableLocalAuth());
   }
 
-  async deleteMe(payload: DeleteAccountRequest): Promise<void> {
-    await this.requestWithAuth<void>("/auth/me", {
-      method: "DELETE",
-      body: JSON.stringify(payload),
-    });
-    this.updateTokens(null);
+  deleteMe(payload: DeleteAccountRequest): Promise<void> {
+    void payload;
+    return Promise.reject(
+      new Error("Account deletion must be completed through the Supabase project owner."),
+    );
   }
 
   exportAccount(): Promise<AccountExport> {
-    return this.requestWithAuth<AccountExport>("/account/export");
+    return Promise.reject(new Error("Account export is not available through the retired FastAPI account API."));
   }
 
   listAccountData<T = Record<string, unknown>>(
     category: AccountDataCategory,
   ): Promise<AccountDataList<T>> {
-    return this.requestWithAuth<AccountDataList<T>>(
-      `/account/data/${category}`,
-    );
+    return listSupabaseUserData<T>(category);
   }
 
   saveAccountData<T = Record<string, unknown>>(
@@ -545,22 +577,13 @@ export class LiveApiClient implements DataService {
     itemId: string,
     data: T,
   ): Promise<AccountDataItem<T>> {
-    return this.requestWithAuth<AccountDataItem<T>>(
-      `/account/data/${category}/${encodeURIComponent(itemId)}`,
-      {
-        method: "PUT",
-        body: JSON.stringify({ data }),
-      },
-    );
+    return saveSupabaseUserData(category, itemId, data);
   }
 
   deleteAccountData(
     category: AccountDataCategory,
     itemId: string,
   ): Promise<void> {
-    return this.requestWithAuth<void>(
-      `/account/data/${category}/${encodeURIComponent(itemId)}`,
-      { method: "DELETE" },
-    );
+    return deleteSupabaseUserData(category, itemId);
   }
 }

@@ -1,90 +1,78 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LiveApiClient } from "../api/client";
-import type { AuthTokens } from "../api/types";
 
-describe("LiveApiClient auth refresh and error handling", () => {
+describe("LiveApiClient Supabase bearer handling", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
-  it("retries once after single-flight token refresh on 401", async () => {
-    const initial: AuthTokens = {
-      access_token: "expired-access",
-      refresh_token: "valid-refresh-token-12345678901234567890",
-      token_type: "bearer",
-      expires_in: 900,
-    };
-    const rotated: AuthTokens = {
-      access_token: "fresh-access",
-      refresh_token: "fresh-refresh-token-12345678901234567890",
-      token_type: "bearer",
-      expires_in: 900,
-    };
-
+  it("retries a protected request once after Supabase refresh", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
-      // First /auth/me -> 401
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ detail: "Token expired" }), {
           status: 401,
           headers: { "Content-Type": "application/json" },
         }),
       )
-      // /auth/refresh -> 200 rotated
       .mockResolvedValueOnce(
-        new Response(JSON.stringify(rotated), {
+        new Response(JSON.stringify({ symbol: "BTC/USDT", metrics: [] }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      )
-      // Retry /auth/me -> 200
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ id: 1, username: "alice", role: "user" }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        ),
       );
     vi.stubGlobal("fetch", fetchMock);
 
-    let latestTokens: AuthTokens | null = initial;
-    const client = new LiveApiClient(initial, (t) => {
-      latestTokens = t;
-    });
+    const tokenProvider = vi
+      .fn<(forceRefresh?: boolean) => Promise<string | null>>()
+      .mockResolvedValueOnce("expired-access")
+      .mockResolvedValueOnce("fresh-access");
+    const client = new LiveApiClient(tokenProvider);
 
-    const user = await client.getMe();
-    expect(user.username).toBe("alice");
-    expect(latestTokens?.access_token).toBe("fresh-access");
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await client.getModelValidation({ symbol: "BTC/USDT" });
+
+    expect(tokenProvider.mock.calls[0]).toEqual([]);
+    expect(tokenProvider).toHaveBeenNthCalledWith(2, true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get("Authorization"))
+      .toBe("Bearer expired-access");
+    expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get("Authorization"))
+      .toBe("Bearer fresh-access");
   });
 
-  it("clears tokens when refresh fails instead of falling back to mocks", async () => {
-    const initial: AuthTokens = {
-      access_token: "expired-access",
-      refresh_token: "revoked-refresh-token-12345678901234567890",
-      token_type: "bearer",
-      expires_in: 900,
-    };
-
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ detail: "Token expired" }), {
-          status: 401,
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ detail: "Refresh token revoked" }), {
-          status: 401,
-        }),
-      );
+  it("does not fall back to fixtures when refresh fails", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: "Token expired" }), { status: 401 }),
+    );
     vi.stubGlobal("fetch", fetchMock);
+    const tokenProvider = vi
+      .fn<(forceRefresh?: boolean) => Promise<string | null>>()
+      .mockResolvedValueOnce("expired-access")
+      .mockResolvedValueOnce(null);
+    const client = new LiveApiClient(tokenProvider);
 
-    let latestTokens: AuthTokens | null = initial;
-    const client = new LiveApiClient(initial, (t) => {
-      latestTokens = t;
+    await expect(client.getModelValidation({ symbol: "BTC/USDT" }))
+      .rejects.toThrow("Token expired");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a Supabase bearer token to explanation endpoints", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(JSON.stringify({ sections: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new LiveApiClient(async () => "supabase-access");
+
+    await client.getExplain({
+      symbol: "BTC/USDT",
+      timeframe: "1h",
+      include_context: false,
     });
-
-    await expect(client.getMe()).rejects.toThrow("Refresh token revoked");
-    expect(latestTokens).toBeNull();
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get("Authorization"))
+      .toBe("Bearer supabase-access");
   });
 });

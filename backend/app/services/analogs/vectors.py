@@ -8,6 +8,7 @@ from sklearn.preprocessing import StandardScaler
 
 from app.core.config import Settings, get_settings
 from app.services.features.zones import capped_zone_distances
+from app.services.history import load_analysis_features
 
 
 def feature_columns(settings: Settings | None = None) -> list[str]:
@@ -183,18 +184,8 @@ def load_feature_data(
     symbol: str,
     timeframe: str,
     settings: Settings | None = None,
+    as_of: Any | None = None,
 ) -> pd.DataFrame:
     settings = settings or get_settings()
-    partition = (
-        settings.paths.derived / symbol.replace("/", "") / timeframe
-    )
-    paths = sorted(partition.glob("*.parquet"))
-    if not paths:
-        raise FileNotFoundError(
-            f"No derived feature files found for {symbol} {timeframe}: {partition}"
-        )
-    return (
-        pd.concat([pd.read_parquet(path) for path in paths], ignore_index=True)
-        .sort_values("timestamp")
-        .reset_index(drop=True)
-    )
+    features, _, _ = load_analysis_features(symbol, timeframe, as_of, settings)
+    return features

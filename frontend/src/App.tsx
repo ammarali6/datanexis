@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { readStoredTokens, toUtcIso, writeStoredTokens } from "./api/client";
+import { toUtcIso } from "./api/client";
 import { createDataService } from "./api/service";
 import type {
   AnalogsResponse,
-  AuthTokens,
   Candle,
+  DailyBiasResponse,
   EvidenceResponse,
   ExplanationResponse,
   IndicatorExplanationResponse,
   IndicatorSeriesResponse,
   ModelPrediction,
   ModelValidation,
+  SymbolsAvailabilityResponse,
   Timeframe,
   UserResponse,
 } from "./api/types";
+import { getSupabaseAccessToken } from "./lib/supabase";
+import { useAuth } from "./auth/AuthProvider";
 import {
   BinanceLiveClient,
   type LiveCandleUpdate,
@@ -40,6 +43,7 @@ import {
   validateDrawingsPayload,
 } from "./drawings/types";
 import { AccountPanel } from "./features/account/AccountPanel";
+import { SupabaseAccountPanel } from "./features/account/SupabaseAccountPanel";
 import { IndicatorsDialog } from "./features/indicators/IndicatorsDialog";
 import { LayoutDialog } from "./features/layout/LayoutDialog";
 import { ModelLabPanel } from "./features/model-lab/ModelLabPanel";
@@ -51,7 +55,11 @@ import {
   getCanvasTheme,
 } from "./themes/registry";
 import { DEFAULT_INDICATOR_SET } from "./indicators/registry";
-import type { ActiveIndicatorConfig } from "./indicators/types";
+import {
+  type ActiveIndicatorConfig,
+  indicatorSetStorageItemId,
+  parseSavedIndicatorSet,
+} from "./indicators/types";
 import { isMockModeEnabled, type MockScenarioId } from "./mocks/config";
 import { MockDataService } from "./mocks/mockClient";
 import {
@@ -66,19 +74,15 @@ const DEFAULT_SYMBOLS = ["BTC/USDT", "ETH/USDT"];
 const DEFAULT_TIMEFRAMES: Timeframe[] = ["5m", "15m", "1h", "4h", "1d"];
 
 export default function App() {
+  const auth = useAuth();
   const mockEnabled = isMockModeEnabled();
   const [mockScenario, setMockScenario] =
     useState<MockScenarioId>("success");
-  const [tokens, setTokens] = useState<AuthTokens | null>(() =>
-    mockEnabled ? null : readStoredTokens(),
-  );
 
   const serviceRef = useRef(
     createDataService({
       initialScenario: mockScenario,
-      onTokensChanged: (next) => {
-        setTokens(next);
-      },
+      accessTokenProvider: getSupabaseAccessToken,
     }),
   );
   const service = serviceRef.current;
@@ -87,6 +91,8 @@ export default function App() {
   const [symbols, setSymbols] = useState<string[]>(DEFAULT_SYMBOLS);
   const [timeframes, setTimeframes] =
     useState<Timeframe[]>(DEFAULT_TIMEFRAMES);
+  const [symbolsAvailability, setSymbolsAvailability] =
+    useState<SymbolsAvailabilityResponse | null>(null);
   const [symbol, setSymbol] = useState<string>("BTC/USDT");
   const [timeframe, setTimeframe] = useState<Timeframe>("1h");
   const [replayLocalInput, setReplayLocalInput] = useState("");
@@ -135,6 +141,8 @@ export default function App() {
     useState<IndicatorSeriesResponse | null>(null);
   const [indicatorError, setIndicatorError] = useState<unknown>(null);
   const [indicatorLoading, setIndicatorLoading] = useState(false);
+  const [indicatorRetrySeq, setIndicatorRetrySeq] = useState(0);
+  const [indicatorSaveStatus, setIndicatorSaveStatus] = useState("");
 
   // Drawings per user + symbol + timeframe with bounded undo/redo
   const [activeDrawingTool, setActiveDrawingTool] =
@@ -183,6 +191,9 @@ export default function App() {
   const [predictionLoading, setPredictionLoading] = useState(false);
   const [predictionError, setPredictionError] = useState<unknown>(null);
   const [prediction, setPrediction] = useState<ModelPrediction | null>(null);
+  const [dailyBiasLoading, setDailyBiasLoading] = useState(false);
+  const [dailyBiasError, setDailyBiasError] = useState<unknown>(null);
+  const [dailyBias, setDailyBias] = useState<DailyBiasResponse | null>(null);
 
   const [indicatorExplain, setIndicatorExplain] =
     useState<IndicatorExplanationResponse | null>(null);
@@ -233,6 +244,8 @@ export default function App() {
       setMockScenario(next);
       setSessionNotice("");
       setPrefSaveStatus("");
+      setIndicatorSetsByMarket({});
+      setIndicatorSaveStatus("");
       setDrawingHistoriesByScope({});
       setSelectedDrawingId(null);
       if (service instanceof MockDataService) {
@@ -281,6 +294,15 @@ export default function App() {
       })
       .catch(() => {
         // Retain configured defaults on startup failure; main panel surfaces errors explicitly.
+      });
+
+    void service
+      .getSymbolsAvailability()
+      .then((res) => {
+        if (active) setSymbolsAvailability(res);
+      })
+      .catch(() => {
+        if (active) setSymbolsAvailability(null);
       });
 
     return () => {
@@ -387,7 +409,7 @@ export default function App() {
       .postExplainIndicators({
         symbol,
         timeframe,
-        as_of: replayUtc ?? evidence?.as_of,
+        as_of: replayUtc ?? indicatorSeries?.as_of ?? evidence?.as_of,
         indicators: activeIndicators.map((i) => ({
           id: i.id,
           instance_id: i.instance_id,
@@ -404,7 +426,15 @@ export default function App() {
       .finally(() => {
         setIndicatorExplainLoading(false);
       });
-  }, [service, symbol, timeframe, replayUtc, evidence?.as_of, activeIndicators]);
+  }, [
+    service,
+    symbol,
+    timeframe,
+    replayUtc,
+    indicatorSeries?.as_of,
+    evidence?.as_of,
+    activeIndicators,
+  ]);
   function stepReplayByHours(deltaHours: number) {
     const baseMs = replayUtc
       ? Date.parse(replayUtc)
@@ -517,6 +547,7 @@ export default function App() {
     candlesError,
     candles.length,
     activeIndicators,
+    indicatorRetrySeq,
     refreshTick,
   ]);
 
@@ -564,6 +595,26 @@ export default function App() {
         if (active) setPredictionLoading(false);
       });
 
+    setDailyBiasLoading(true);
+    setDailyBiasError(null);
+    void service
+      .getDailyBias({
+        symbol,
+        t: replayUtc,
+      })
+      .then((res) => {
+        if (active) setDailyBias(res);
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setDailyBias(null);
+          setDailyBiasError(err);
+        }
+      })
+      .finally(() => {
+        if (active) setDailyBiasLoading(false);
+      });
+
     return () => {
       active = false;
     };
@@ -571,8 +622,20 @@ export default function App() {
 
   // Account check
   useEffect(() => {
-    if (!mockEnabled && !tokens) {
-      setAccount(null);
+    if (!mockEnabled && auth.loading) {
+      setAccountLoading(true);
+      return;
+    }
+    if (!mockEnabled) {
+      setAccount(
+        auth.user
+          ? {
+              id: auth.user.id,
+              username: auth.user.email ?? auth.user.id,
+              role: "user",
+            }
+          : null,
+      );
       setAccountError(null);
       setAccountLoading(false);
       return;
@@ -594,13 +657,11 @@ export default function App() {
         if (!active) return;
         setAccount(null);
         setAccountError(err);
+        setIndicatorSetsByMarket({});
+        setIndicatorSaveStatus("");
         setDrawingHistoriesByScope({});
         setSelectedDrawingId(null);
-        if (!mockEnabled) {
-          writeStoredTokens(null);
-          setTokens(null);
-          setSessionNotice("Your session expired or was revoked. Please sign in again.");
-        }
+        setSessionNotice("The simulated account is unavailable.");
       })
       .finally(() => {
         if (active) setAccountLoading(false);
@@ -609,7 +670,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [mockEnabled, service, tokens, refreshTick]);
+  }, [auth.loading, auth.user, mockEnabled, service, refreshTick]);
 
   // Load saved preferences (themes) & drawings for authenticated user
   useEffect(() => {
@@ -618,6 +679,7 @@ export default function App() {
     setDrawingImportError("");
     setLayoutStatusMessage("");
     setIgnoredUnknownWidgets([]);
+    setIndicatorSaveStatus("");
     if (!account) {
       setCanvasThemeId(DEFAULT_CANVAS_THEME_ID);
       setCandlePresetId(DEFAULT_CANDLE_PRESET_ID);
@@ -689,6 +751,36 @@ export default function App() {
       })
       .catch(() => {
         // Keep current session state cleanly if list fails.
+      });
+
+    const indicatorItemId = indicatorSetStorageItemId(symbol, timeframe);
+    const activeMarketKey = `${symbol}:${timeframe}`;
+    void service
+      .listAccountData<{ indicators?: unknown }>("indicator_sets")
+      .then((res) => {
+        if (!active) return;
+        const found = res.items.find((item) => item.item_id === indicatorItemId);
+        if (!found) {
+          setIndicatorSaveStatus("");
+          return;
+        }
+        const parsed = parseSavedIndicatorSet(found.data);
+        if (parsed.ok) {
+          setIndicatorSetsByMarket((prev) => ({
+            ...prev,
+            [activeMarketKey]: parsed.indicators,
+          }));
+          setIndicatorSaveStatus(
+            `Loaded ${parsed.indicators.length} saved indicators (${indicatorItemId}; generic JSON, not yet registry-validated).`,
+          );
+        } else {
+          setIndicatorSaveStatus(
+            `Saved indicator set ignored (${parsed.error}).`,
+          );
+        }
+      })
+      .catch(() => {
+        // Keep defaults cleanly if indicator_sets list fails.
       });
 
     return () => {
@@ -798,9 +890,12 @@ export default function App() {
     setSessionNotice("");
     setPrefSaveStatus("");
     try {
-      await service.logout();
+      if (mockEnabled) await service.logout();
+      else await auth.signOut();
     } finally {
       setAccount(null);
+      setIndicatorSetsByMarket({});
+      setIndicatorSaveStatus("");
       setDrawingHistoriesByScope({});
       setSelectedDrawingId(null);
       setCanvasThemeId(DEFAULT_CANVAS_THEME_ID);
@@ -808,10 +903,6 @@ export default function App() {
       setLayoutItems(createDefaultLayout(widgetDescriptors).items);
       setIgnoredUnknownWidgets([]);
       setLayoutStatusMessage("");
-      if (!mockEnabled) {
-        writeStoredTokens(null);
-        setTokens(null);
-      }
       setSessionNotice("Signed out cleanly.");
     }
   }
@@ -836,6 +927,7 @@ export default function App() {
         onChangeRoute={setRoute}
         symbols={symbols}
         timeframes={timeframes}
+        symbolsAvailability={symbolsAvailability}
         symbol={symbol}
         timeframe={timeframe}
         onChangeSymbol={setSymbol}
@@ -981,9 +1073,13 @@ export default function App() {
       <main id="main-workspace" className="main-content">
         {route === "dashboard" && (() => {
           const widgetContext: WidgetRenderContext = {
+            service,
+            replayUtc,
+            refreshTick,
             symbol,
             timeframe,
             symbols,
+            symbolsAvailability,
             onSelectSymbol: setSymbol,
             onSelectTimeframe: setTimeframe,
             mockEnabled,
@@ -998,6 +1094,7 @@ export default function App() {
             indicatorSeries,
             indicatorLoading,
             indicatorError,
+            onRetryIndicators: () => setIndicatorRetrySeq((n) => n + 1),
             activeDrawingTool,
             onSelectDrawingTool: setActiveDrawingTool,
             magnetEnabled,
@@ -1051,6 +1148,7 @@ export default function App() {
                 ),
               })),
             signedIn: Boolean(account),
+            accountUsername: account?.username ?? null,
             drawingSaveStatus,
             drawingSaveBusy,
             onSaveDrawings: () => void handleSaveDrawings(),
@@ -1217,12 +1315,15 @@ export default function App() {
             prediction={prediction}
             predictionLoading={predictionLoading}
             predictionError={predictionError}
+            dailyBias={dailyBias}
+            dailyBiasLoading={dailyBiasLoading}
+            dailyBiasError={dailyBiasError}
             onRetry={() => setRefreshTick((n) => n + 1)}
           />
         )}
 
         {route === "account" && (
-          <AccountPanel
+          mockEnabled ? <AccountPanel
             service={service}
             mockEnabled={mockEnabled}
             account={account}
@@ -1230,9 +1331,6 @@ export default function App() {
             accountError={accountError}
             sessionNotice={sessionNotice}
             onLoginSuccess={(profile, message) => {
-              if (!mockEnabled) {
-                setTokens(readStoredTokens());
-              }
               setAccount(profile);
               setAccountError(null);
               setSessionNotice(message);
@@ -1240,12 +1338,10 @@ export default function App() {
             onSignOut={handleSignOut}
             onAccountDeleted={() => {
               setAccount(null);
+              setIndicatorSetsByMarket({});
+              setIndicatorSaveStatus("");
               setDrawingHistoriesByScope({});
               setSelectedDrawingId(null);
-              if (!mockEnabled) {
-                writeStoredTokens(null);
-                setTokens(null);
-              }
               setSessionNotice("Account deleted.");
             }}
             canvasThemeId={canvasThemeId}
@@ -1253,6 +1349,15 @@ export default function App() {
             defaultSymbol={symbol}
             defaultTimeframe={timeframe}
             savedDrawingsCount={activeDrawings.length}
+            indicatorSaveStatus={indicatorSaveStatus}
+            onSavePreferences={() => handleSavePreferences()}
+            prefSaveStatus={prefSaveStatus}
+          />
+          : <SupabaseAccountPanel
+            email={auth.user?.email ?? auth.user?.id ?? ""}
+            onSignOut={handleSignOut}
+            canvasThemeId={canvasThemeId}
+            candlePresetId={candlePresetId}
             onSavePreferences={() => handleSavePreferences()}
             prefSaveStatus={prefSaveStatus}
           />
@@ -1275,11 +1380,40 @@ export default function App() {
         onClose={() => setIndicatorsDialogOpen(false)}
         service={service}
         activeIndicators={activeIndicators}
+        signedIn={Boolean(account)}
+        saveStatus={indicatorSaveStatus}
         onApply={(next) => {
           setIndicatorSetsByMarket((prev) => ({
             ...prev,
             [marketKey]: next,
           }));
+          if (!account) {
+            setIndicatorSaveStatus(
+              "Applied locally for this session only (sign in to save).",
+            );
+            return;
+          }
+          const itemId = indicatorSetStorageItemId(symbol, timeframe);
+          setIndicatorSaveStatus("Saving indicator set...");
+          void service
+            .saveAccountData("indicator_sets", itemId, {
+              schema_version: "1",
+              symbol,
+              timeframe,
+              indicators: next,
+            })
+            .then(() => {
+              setIndicatorSaveStatus(
+                `Saved ${next.length} indicators to ${account.username} (${itemId}; owner-scoped JSON).`,
+              );
+            })
+            .catch((err: unknown) => {
+              setIndicatorSaveStatus(
+                err instanceof Error
+                  ? `Applied locally; save failed: ${err.message}`
+                  : "Applied locally; save failed.",
+              );
+            });
         }}
       />
 

@@ -2,11 +2,24 @@
 
 **Status:** owner approved the plan with `continue`; backend Phases 1 and 2 are
 complete, and the Phase 3 baseline/Bias Check, Phase 4 Fractal Finder baseline,
-Phase 5 deterministic Explainer, and Phase 6 generic indicator-set persistence
-slices are implemented; Phase 7's Antigravity specification package is updated.
-Phase 8 packaging is prepared in development-only form; v0.50 is not release
-ready. Daily classifier training, idea-history persistence, Antigravity UI
-work, and data downloads remain separately gated. The audit is in
+Phase 5 deterministic Explainer, Phase 6 generic indicator-set persistence,
+and BR-1 through BR-3 selectable indicator API slices are implemented. Phase 7
+specs are updated and the Antigravity chart/live-indicator source implementation
+is present. Focused frontend checks pass; browser/accessibility review remains.
+Phase 8 packaging is development-only; v0.50 is not release-ready. Supabase
+Auth/RLS implementation is present on the task branch `feature/supabase-auth`,
+but project dashboard setup, real email delivery, and two-user live RLS checks
+remain pending.
+Both the daily-bias and bounded Fractal Finder Colab pilots completed and failed
+their predeclared model-retention rules. The Fractal Finder CNN weights were not
+retained; its deterministic baseline remains the supported method. The owner
+confirmed deletion of the Colab runtime; it shows zero active sessions,
+approximately 0 units/hour and 199.95 available units. The owner authorized
+continued work and Colab compute, but no remaining job has an untouched
+validation split; do not tune on the already-used split or the spent holdout.
+Frontend Bias Check history integration is now implemented through the existing
+owner-scoped `notes` category and requires no backend migration. Expanded data
+downloads remain pending. The audit is in
 [`V050_AUDIT.md`](V050_AUDIT.md); candidate training work is in
 [`TRAINING_PLAN.md`](TRAINING_PLAN.md).
 
@@ -35,9 +48,9 @@ phase work is committed in small commits and pushed to `release/v0.50`.
 | 1. Data contracts and statistics engine | Backend: add causal daily direction, weekday/month, time-of-high/low, open-to-range distance, target-time and session statistics; volatility filters; typed response schemas. Reuse local two-symbol data first. Frontend: define only in API contract/mock spec. | Synthetic edge cases; truncation-at-as-of leakage tests; counts/date ranges and Wilson interval on every rate; `N < 30` returns insufficient evidence; changing filters never changes underlying split; explicit multiple-comparison warning. | 4–7 days. Main risk: precise session/target/regime definitions and current missing 5m/15m-derived data. |
 | 2. Pivot zones, volume profile and Fibonacci | Backend: P1/P2 per confirmed definition; deterministic lower-timeframe volume distribution across candle price ranges; POC/VAH/VAL/high-low volume nodes and previous week/month, swing and Fibonacci levels; 70% default configurable value area/range; explicit source/range labels; selectable level types. Default Fib set is 0.5/0.618/0.75; 0.236/0.382/0.786 are optional. Add a reaction score only after its label is approved. | Unit tests compare profile conservation (allocated volume equals source volume within stated precision), bin edges, VAH/VAL, no future pivots, and level labels. Protocol documents that range-distributed candle volume is an approximation. | 4–7 days. Main risk: approximate profiles and non-causal P1/P2/reaction interpretations. |
 | 3. Daily bias and Bias Check | Backend: compare daily base-rate/persistence baselines with a calibrated classifier using only features known at UTC day open; add user-entered idea history, hit/resolution time, adverse excursion and current-path/invalidation assessment. Persist bias notes only after owner-scoped API design. | As-of truncation tests; no current-day high/low/close leakage; validation-only calibration; bootstrap intervals, sample N and insufficient-evidence handling; synthetic target/invalidation outcomes cover ties/gaps/unresolved cases. | 4–6 days. Main risk: ambiguous entry, target, invalidation and daily-label defaults. |
-| 4. Fractal Finder | Backend: implement z-normalized window retrieval (DTW sensitivity comparison), a small learned path model if approved, grouped bullish/bearish historical paths, top analog resolution and median/quantile path payloads. The chart draws backend path data only. | Train/validation-only chronological comparison; purge path horizon; compare predeclared normalized path error and interval coverage; keep whichever validation method wins, including baseline; confidence/analog counts and label say estimates describe historical analogs, not forecasts. | 5–9 days. Main risk: small/overlapping effective sample count and horizon choice. GPU job remains separately gated. |
+| 4. Fractal Finder | Backend: implement z-normalized window retrieval (DTW sensitivity comparison), a small learned path model if approved, grouped bullish/bearish historical paths, top analog resolution and median/quantile path payloads. The chart draws backend path data only. | Train/validation-only chronological comparison; purge path horizon; compare predeclared normalized path error and interval coverage; keep whichever validation method wins, including baseline; confidence/analog counts and label say estimates describe historical analogs, not forecasts. | 5-9 days. Main risk: small/overlapping effective sample count and horizon choice. A one-seed CPU-only Colab pilot was approved on 2026-12-08; model integration remains separately gated. |
 | 5. Explainer | Backend: extend deterministic templates/glossary over validated statistics/levels/bias payloads, preserving the numeric validator and fallback. Optionally evaluate a small LoRA model only if Question 9 approves. | Test that every numeric claim exists in the payload, unsupported/incomplete outputs fall back, advice wording is rejected, and no model computes evidence. If the learned narrator fails to improve clarity without reducing safety, keep templates. | 2–4 days without LoRA; extra GPU/training time is in `TRAINING_PLAN.md`. |
-| 6. Per-user persistence | Backend: add only approved storage categories/migrations (indicator sets, selected levels, bias notes/history as needed) with payload limits and owner scoping. Frontend contract documents API; do not build frontend UI here. | Two-user isolation tests, CRUD/export tests, malformed/oversize payload rejection, migration-upgrade test, deletion/export semantics, mock mode visibly never implies a server save. | 3–5 days. Main risk: storage schema churn while features are still being defined. |
+| 6. Per-user persistence | Superseded by the owner's separate-hosted-database requirement: Supabase Auth owns identities; Supabase Postgres stores supported user data with `auth.uid()` RLS; FastAPI verifies asymmetric Supabase tokens for protected research routes. | Local mocked JWT/provider tests plus manual two-user SQL/app checks; document unsupported reading history, export and account-deletion flows honestly. Do not migrate SQLite rows implicitly. | 3–5 days. Main risk: project settings/email/RLS remain unverified until the owner completes dashboard setup. |
 | 7. API and Antigravity specification package | Update `docs/frontend/FRONTEND_SPEC.md`, `API_CONTRACT.md` with typed shapes and explicit mock fixtures, `BACKEND_REQUESTS.md`, `.agent/rules/datanexis-frontend.md`, `.agent/workflows/verify-ui.md`, and `ANTIGRAVITY_PROMPT.md`. Include F1–F10, current-vs-proposed endpoints, source/UTC/as-of/version/N states and the TradingView display-only boundary. Print the final prompt in chat. | Cross-check every endpoint against FastAPI schemas; mock data is opt-in and labelled; acceptance checklist maps to response fields; TradingView spec retains its branding, exact evidence label, symbol/timeframe/theme only, no Datanexis payload, and current widget-terms review reminder. | 3–5 days. Main risk: old frontend documents explicitly prohibit TradingView and must be reconciled with the newer approved request. |
 | 8. Release packaging and review | Create `VERSION`, `CHANGELOG.md`, release checklist, small commits on `release/v0.50`, update CI as needed (pytest already exists), open the requested PR, and publish a GitHub v0.50 release/tag only after acceptance gates pass. | CI runs backend pytest plus frontend typecheck/build; release checklist complete; exact tag points to reviewed commit; no secrets/data/models committed; docs and code match. Never move/overwrite the existing `v0.10` tag. | 1–3 days plus review time. Main risk: release is not ready until definitions, validation evidence and terms review are done. |
 
@@ -116,8 +129,9 @@ phase work is committed in small commits and pushed to `release/v0.50`.
 - Colab displayed 200 units before and 199.98 afterward at about 0.08 units per
   hour while connected; the balance display is rounded to two decimals. After
   the saved notebook gate was restored to `False`, the runtime was deleted
-  with owner confirmation. Colab now shows 199.98 units, 0 active sessions and
-  0 units/hour. No further job is approved.
+  with owner confirmation. At that checkpoint Colab showed 199.98 units, 0
+  active sessions and 0 units/hour. The later bounded Fractal Finder approval
+  and run are documented below; no other training job is approved.
 - Verification: 22 focused tests and 115 backend tests passed; the guarded
   `backend/tests/test_final_evaluation.py` was excluded. AST, notebook JSON and
   `git diff --check` validations passed.
@@ -140,8 +154,38 @@ phase work is committed in small commits and pushed to `release/v0.50`.
 - Focused verification: 17 tests passed across `test_fractals.py`,
   `test_analogs.py`, and `test_api.py`. One existing Starlette/httpx
   deprecation warning was emitted. No actual holdout rows were opened or used.
-  DTW sensitivity validation, learned-path comparison/training, and Antigravity
-  chart rendering remain. No model training or Colab job is part of this slice.
+  The bounded train/validation-only path comparison is recorded in the next
+   checkpoint; the model pilot did not pass retention. Antigravity chart
+   rendering remains. No model training or Colab job is part of this baseline
+   API slice.
+
+## Fractal path Colab pilot result
+
+- The owner-approved CPU-only pilot completed once on 2026-12-08 using seed 42.
+  The train split contained 1,218 daily queries per symbol; 181 early-validation
+  queries drove early stopping; 182 later-validation queries per symbol were
+  used for the reported comparison. The export cutoff was exclusive at
+  `2025-07-01T00:00:00Z`; the locked test was not accessed and no raw OHLCV was
+  uploaded.
+- BTC ATR-normalized 24-step path MAE was 2.1840 for the CNN, 2.1830 for
+  Euclidean retrieval and 2.1787 for the bounded-DTW sensitivity. The paired
+  seven-query block-bootstrap CI for CNN minus Euclidean was [-0.0243, +0.0302].
+  ETH MAE was 2.1263, 2.1055 and 2.1167 respectively; the paired CI was
+  [-0.0086, +0.0513]. The CNN central 50% interval coverage was 48.1% for BTC
+  and 51.1% for ETH, within the 40-60% range, but both CNN MAE point estimates
+  were worse than Euclidean and both confidence intervals crossed zero.
+- The predeclared retention rule failed for both symbols. No model weights were
+  retained; downloaded output contains metrics JSON only, stored at the ignored
+  local path `ml/results/fractal_path_20261208T050211Z.json`. This single-seed
+  validation pilot does not support learned-path integration. The baseline API
+  remains the accepted Fractal Finder implementation pending any separately
+  approved future experiment.
+- The training cell ran for 122.665 seconds; its runner estimated 0.0027 Colab
+  units. The UI displayed 199.97 units at preflight, 199.96 while the runtime
+  was active, and 199.95 after deletion. The rounded balance is not an exact
+  charge record. The saved notebook gate is restored to `False`; the owner
+  confirmed deletion and Colab shows zero active sessions and approximately 0
+  units/hour.
 
 ## Phase 5 checkpoint (deterministic Explainer)
 
@@ -168,9 +212,10 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   including same-ID isolation across two users, update/list/export/delete,
   malformed JSON, and oversized payload rejection. One existing
   Starlette/httpx deprecation warning was emitted. No locked-test data was read.
-- Updated the account/API contracts and Antigravity handoff. Payloads remain
-  generic JSON until the indicator registry and its validation contract exist;
-  frontend integration remains part of the Antigravity specification phase.
+- Updated the account/API contracts and Antigravity handoff. Account-data
+  payloads remain generic JSON at CRUD; the indicator registry now exists, and
+  the frontend validates selections while series/explanation routes validate
+  every request.
 
 ## Phase 7 checkpoint (API and Antigravity specification package)
 
@@ -178,15 +223,46 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   `BACKEND_TASKS.md`, `.agent/rules/datanexis-frontend.md`,
   `.agent/workflows/verify-ui.md`, and `ANTIGRAVITY_PROMPT.md` with the current
   backend schemas, release branch, implemented `indicator_sets` storage, and
-  remaining proposed indicator APIs.
+  then-proposed indicator APIs (implemented in the follow-up below).
 - Added explicitly synthetic typed fixtures for low-sample daily statistics,
   unavailable daily bias, and insufficient Fractal Finder history. Specified
   the two chart tabs, exact TradingView symbol/interval/theme boundary, visible
   branding/attribution/toolbar, exact evidence label, and offline fallback.
-- Recorded the missing Long/Short position drawings as an owner scope question;
-  any later implementation remains geometry-only. TradingView's current widget
-  terms review remains a final-release gate. No frontend source was changed and
-  no browser claim is made in this documentation-only phase.
+- The owner approved Long/Short position drawings on 2026-12-08 as
+  geometry-only annotations (entry/stop/target, distances and reward-to-risk
+  ratio). Order behavior, quantity, sizing and advice remain prohibited. The
+  frontend spec and Antigravity handoff now include this scope.
+
+## Phase 7 follow-up: selectable indicators and chart interaction
+
+- Implemented `GET /indicators`, `POST /indicators/series`, and
+  `POST /explain/indicators` with a server-owned six-indicator registry,
+  parameter validation, UTC closed-candle series, null warm-up values,
+  train/validation-capped history and deterministic numeric explanations.
+- Protocol is now version 1.1 with the MACD definition and endpoint warm-up
+  semantics. The API contract and backend request log mark BR-1 through BR-3
+  implemented. BR-5 was still open at this checkpoint and was implemented in
+  the follow-up recorded below.
+- Focused verification passed 12 tests across the new indicator API tests and
+  existing API/indicator tests. Ruff is not installed in the project venv, so
+  that optional lint check could not run. No locked-test file was run or read.
+- The owner reported that the Datanexis chart lacks useful interaction and its
+  candles look wrong. The spec, frontend rule, and UI verification checklist
+  now require a recent readable viewport, direct pan/zoom, price-axis scaling,
+  fit/reset controls and fullscreen while preserving all backend bars and OHLCV.
+  Frontend source integration now consumes BR-1 through BR-3 and adds the
+  requested KLineCharts viewport controls. Verification passed `npm run
+  typecheck`, `npm test` (35 tests), and `npm run build`; the build reports only
+  the existing large-chunk warning. Backend indicator tests passed (12 tests),
+  and the live API passed safe-cutoff registry/series/explanation smoke checks.
+  Antigravity's live-browser QA transcript reports pan, wheel zoom, price-axis
+  scaling, fit/reset, fullscreen/Escape and drawing-tool isolation passed at
+  the 2025-06-30T07:00:00Z replay cutoff. Codex could not repeat the checks
+  after reconnect because the computer-use host again reported
+  `Accessibility state unavailable`; broader browser/accessibility review
+  remains pending. A safe-cutoff `/levels/key` request returned the requested
+  as-of timestamp, but the embedded preview showed a July 1 boundary marker;
+  reconcile the active preview instance before clearing safe-date review.
 
 ## Phase 8 checkpoint (development release packaging)
 
@@ -197,10 +273,12 @@ phase work is committed in small commits and pushed to `release/v0.50`.
   explicitly ignores `backend/tests/test_final_evaluation.py`. The locked file
   was not opened or run. No local full-suite or frontend build was launched for
   this documentation/package phase.
-- v0.50 is not release-ready: Fractal Finder comparison, the required daily-bias
-  model (the approved Colab run failed retention), frontend/browser integration,
-  and TradingView terms review remain. No v0.50 tag, GitHub Release or PR was
-  created; those actions remain behind owner review and approval.
+- v0.50 is not release-ready: the daily-bias model failed retention and the
+  Fractal Finder pilot also failed retention (its Euclidean/DTW baseline remains
+  supported), browser/accessibility review and product scope gates remain. The
+  owner reviewed and accepted TradingView's current widget terms on 2026-12-08;
+  technical visual verification remains. No v0.50 tag, GitHub Release or PR was
+  created; those actions remain behind owner review.
 
 ## Data expansion estimates and gate
 
@@ -233,9 +311,9 @@ do not claim an unsupported fixed universe size.
 
 - **Backend owns evidence:** all OHLCV-derived statistics, calibration,
   confidence intervals, level coordinates/labels, profile bins, analog matches,
-  model paths and explanatory numeric content. Proposed route names/contracts
-  will be documented as proposals until implemented, for example
-  `/statistics/*`, `/levels/*`, `/bias/daily`, `/bias/check`, and `/fractals`.
+  model paths and explanatory numeric content. Current and proposed routes are
+  tracked in `docs/frontend/API_CONTRACT.md` and
+  `docs/frontend/BACKEND_REQUESTS.md`.
 - **Causality:** only closed bars; as-of cutoff everywhere; training-only fit
   state; chronological validation; purge at each outcome horizon. Add synthetic
   leakage tests for each new feature. A forming live bar is visibly display-only.
@@ -243,8 +321,9 @@ do not claim an unsupported fixed universe size.
   fixtures; Codex does not build UI for this milestone. Existing React UI is
   audited as evidence, and any mismatch is listed in the specification.
 - **Libraries:** KLineCharts in the installed package reports Apache-2.0. Keep
-  it and the TradingView widget attribution in `THIRD_PARTY_NOTICES.md`; review
-  current TradingView widget terms before release.
+  it and the TradingView widget attribution in `THIRD_PARTY_NOTICES.md`. The
+  owner reviewed and accepted the current widget terms; technical attribution,
+  payload isolation and offline-fallback checks remain.
 
 ## Risks and postponed work
 
@@ -263,29 +342,132 @@ do not claim an unsupported fixed universe size.
   Log row before their implementation/training.
 - **LLM explainer:** postpone LoRA unless it improves on the numeric-validated
   template baseline; model-generated figures are never accepted as evidence.
-- **Release gates:** the prior frontend rule/spec says no TradingView embed,
-  while the newer request explicitly permits the free widget under strict
-  isolation. Reconcile the spec/rules. The user must check current widget terms
-  before final release.
+- **Release gates:** the prior frontend rule/spec prohibited TradingView, while
+  the approved request permits the free widget under strict isolation. The
+  current spec/rules now reconcile that scope. The owner has accepted the
+  widget terms; technical verification and other release gates remain.
 
 ## Questions for owner (10 maximum)
 
 The owner approved the plan with `continue` on 2026-12-07, accepting the
-recommended definitions and priorities as implementation defaults. The
-questions below remain a decision log; items requiring training or extra data
-still need their separate gates.
+recommended definitions, priorities, deterministic explainer default and
+version roadmap. On 2026-12-08 the owner approved geometry-only Long/Short
+drawings and asked to clear the remaining holds. The decisions below are logged
+so they are not asked again; expanded-history download and daily-bias training
+still have separate data/validation gates.
 
 1. **P1/P2 definition:** Confirm per UTC day: P1 is the first confirmed pivot high or low after the day opens; P2 is the next confirmed pivot of the opposite type. If a day has no confirmed pivot, show no P1/P2.
 2. **Daily bias label:** Use bullish if UTC daily close is above that day's open and bearish otherwise; compute inputs from candles closed by the UTC day open, with model horizon one calendar day. Agree?
 3. **Bias Check rules:** Default to the user's idea timestamp/price on 1h, 1 ATR favorable target, 1 ATR adverse invalidation, and a 24-bar resolution horizon; report unresolved cases separately. What target/invalidation/horizon do you prefer?
-4. **Fractal shape/horizon:** Default to the last 48 closed 1h bars and a 24-bar forward path, normalized by ATR; compare learned quantile path model against z-normalized nearest-neighbour and DTW. Confirm or specify another horizon.
+4. **Fractal shape/horizon:** Confirmed for the approved pilot: 48 closed 1h bars and a 24-bar ATR-normalized forward path; compare the quantile CNN with z-normalized Euclidean retrieval and a bounded DTW sensitivity. This does not approve model integration.
 5. **Session windows:** Use fixed, non-overlapping UTC windows Asia 00:00–08:00, London 08:00–13:00, New York 13:00–21:00, and remainder 21:00–24:00; make them configurable. Agree?
 6. **Level reaction label:** Default positive if, after first touch, price moves at least 0.5 ATR away before a 0.25 ATR close-through within 24 closed 1h candles; use ATR at touch and keep unresolved events separate. Confirm or define another rule.
-7. **History/symbol option:** Default to option B: 10 total Binance spot USDT symbols, selected by frozen 90-day median quote volume, with 1h/4h/1d data to listing date. Which option (A/B/C) and symbol-selection rule do you want? No download begins until you approve it.
+7. **History/symbol option:** The recommended option remains B: 10 total Binance spot USDT symbols, selected by frozen 90-day median quote volume, with 1h/4h/1d data to listing date. This is still a separate download decision; no option or symbol list has been approved for download.
 8. **Time priority across F2–F9:** Recommended order is F5 statistics → F7/F8 levels → F3/F4 bias → F2 fractals → F9 explainer. Which features matter most if v0.50 time is short?
 9. **F9 language model:** Default to the existing deterministic template + validator for v0.50 and treat Qwen3-1.7B LoRA as an optional validation experiment, not a release dependency. Must v0.50 include a trained/fine-tuned model even if templates perform better?
 10. **Version roadmap:** Confirm the proposed names/scopes for v0.50, v0.75, v0.90 and v1.00 above, or tell me what to change.
 
-**Current gate:** continue backend work in the approved order. Do not train a
-model, start a Colab job, download expanded history, or publish a release until
-the corresponding separate approval and readiness checks are complete.
+## Phase 2 follow-up: profile-reaction diagnostic
+
+- Implemented `GET /levels/profile/reactions` as a deterministic backend
+  diagnostic for rolling POC/VAH/VAL snapshots. The rule is frozen in protocol
+  v1.2 and returns resolved, unresolved, no-touch, and excluded-window counts;
+  Wilson rates are withheld below 30 resolved samples.
+- The API contract, frontend spec, request log, verification checklist and
+  Antigravity prompt now describe this response. Frontend integration remains
+  with Antigravity; Codex did not add frontend source for this milestone.
+- Historical candle/feature, evidence, analog, zone and prediction routes now
+  use the validation-capped loaders. Synthetic later-month sentinels confirm
+  those API routes do not open post-validation partitions; missing-history
+  responses are explicit and contain no local filesystem paths.
+- Focused verification passed 46 tests across profile reactions, key levels,
+  indicator API, evidence, analog, zone and fractal suites. The tests use
+  synthetic fixtures and do not need Colab compute.
+- The frontend typecheck, all 36 Vitest tests, and production build pass. The
+  production bundle emits Vite's advisory warning for a 647 kB main JavaScript
+  chunk; review splitting before release. Independent browser review remains
+  blocked by the stale preview state.
+- Independent browser review is still gated: one local preview is at a safe
+  replay cutoff, while a second stale preview had already loaded post-cutoff
+  data. A later, separate direct Chrome session used synthetic fixtures with
+  an as-of of 2025-06-29T21:00:00Z and cutoff 2025-06-30T23:00:00Z. It verified
+  pan, zoom, price-axis scaling, fit/reset/fullscreen, missing-history handling,
+  Long/Short geometry, visible keyboard focus and a zoomed narrow layout. It did
+  not use the stale preview. Antigravity's browser host remains unavailable;
+  full browser/accessibility review and the holdout-isolation gate remain open.
+
+**Current gate:** the daily-bias model remains unavailable because its candidate
+failed retention and the predeclared validation evaluation is spent. Colab
+access alone does not provide an untouched chronological validation set; do
+not start another model job or inspect the spent locked holdout. The approved
+geometry-only Long/Short annotations are implemented; direct Chrome checks
+verified both render anchors, distances and R:R without order or sizing fields.
+The deterministic explainer default, F7 rule, v0.50 scope and roadmap defaults
+were accepted; the separate expanded-history download option remains pending.
+A fresh synthetic preview at the safe cutoff passed partial direct Chrome
+interaction checks, but formal browser/accessibility review remains open. The
+earlier stale-preview exposure keeps the holdout-isolation gate unmet. v0.50
+stays on HOLD until required validation, product, browser and owner-review gates
+are complete.
+
+## Phase 6 follow-up: Bias Check history contract
+
+- Specified explicit save/list/delete for `BiasCheckResponse` snapshots through
+  the existing per-user `notes` account-data category. The stored payload keeps
+  its original UTC `as_of` and dataset version; no backend route, schema change,
+  or database migration is needed.
+- Updated account, API, frontend, and Antigravity handoff documentation. The
+  frontend implementation is now present and labels saved snapshots as
+  historical results. Direct Chrome mock review verified the page remains
+  signed-out and does not claim server persistence; authenticated save/list/
+  delete and cross-user checks remain part of formal browser review.
+- Added the typed `BiasCheckHistoryRecord` contract and a visibly synthetic
+  account-note fixture with no market-data dependency.
+- The existing authenticated account API tests pass (8 tests), covering notes
+  CRUD, export, and owner isolation. No backend implementation or migration was
+  needed for this handoff slice.
+- The full local backend suite now passes 155 tests with
+  `backend/tests/test_final_evaluation.py` excluded. The locked file was not run
+  or inspected; CI and browser checks remain separate gates.
+
+## Phase 7 follow-up: installed-history availability
+
+- Implemented `GET /symbols/availability` without changing `GET /symbols`.
+  It reports configured symbols' actually installed timeframes, first/last
+  closed-candle timestamps, dataset version when available, and the validation
+  history cutoff (a reported close may equal but never exceed the boundary).
+- The history helper constructs only configured monthly paths through the
+  validation cutoff and reads timestamp columns only. A synthetic later-month
+  sentinel test passed with path-free output and explicit missing-timeframe
+  metadata. The focused `backend/tests/test_api.py` run passed all 3 tests;
+  Starlette emitted one existing deprecation warning.
+- Updated the API contract and Antigravity handoff to consume availability
+  metadata while preserving 404 handling for candle requests. Frontend
+  integration reads the metadata and renders an explicit missing-history state;
+  direct Chrome mock review confirmed the missing-5m scenario shows no candles.
+  Live API and formal browser verification remain open.
+- No real dataset, locked test, model training, or large download was used.
+
+## Supabase auth/storage follow-up (2026-12-12)
+
+- Added public Supabase Auth flows, session guard, API bearer-token refresh,
+  direct RLS-scoped storage adapters, a FastAPI asymmetric JWKS verifier, and
+  the schema migration for profiles, preferences, drawings, indicator sets,
+  layouts, watchlists, and notes. Retired FastAPI account routes are no longer
+  registered; legacy local auth files remain inactive and must not be migrated.
+- Updated `AGENTS.md`, account/setup docs, API contract, frontend spec and
+  Antigravity handoff to match the implemented boundary. Reading history,
+  account export, and account deletion have not been migrated.
+- Automated tests use local generated keys/mocks only. Live project values were
+  absent from this checkout, so no real Supabase sign-up, email, persistence,
+  or cross-user RLS operation was attempted. Complete the manual checklist in
+  `docs/SUPABASE_SETUP.md` before describing hosted auth as verified.
+- Verification: the full backend suite passed 160 tests with
+  `backend/tests/test_final_evaluation.py` excluded; the locked evaluation was
+  not run or inspected. Frontend typecheck passed, 54 Vitest tests passed, four
+  environment-check tests passed, and the production build passed. The build
+  still emits a large-main-chunk advisory. `npm run check:env` correctly exits
+  nonzero because this checkout has no local Supabase URL/key configuration.
+- This change is being reviewed on `feature/supabase-auth`; it is not yet
+  merged to `release/v0.50`, and the release remains on HOLD pending its
+  existing validation/browser/product gates.

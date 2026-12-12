@@ -124,6 +124,25 @@ class SymbolsPayload(BaseModel):
     timeframes: list[str]
 
 
+class TimeframeAvailabilityPayload(BaseModel):
+    timeframe: str
+    available: bool
+    earliest_closed_at: datetime | None
+    latest_closed_at: datetime | None
+
+
+class SymbolAvailabilityPayload(BaseModel):
+    symbol: str
+    available_timeframes: list[str]
+    timeframes: list[TimeframeAvailabilityPayload]
+
+
+class SymbolsAvailabilityPayload(BaseModel):
+    dataset_version: str | None
+    history_cutoff: datetime
+    symbols: list[SymbolAvailabilityPayload]
+
+
 class RowsPayload(BaseModel):
     symbol: str
     timeframe: str

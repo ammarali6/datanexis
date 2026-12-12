@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { DataService } from "../api/service";
 import type {
   AnalogsResponse,
   Candle,
@@ -6,6 +7,7 @@ import type {
   ExplanationResponse,
   IndicatorExplanationResponse,
   IndicatorSeriesResponse,
+  SymbolsAvailabilityResponse,
   Timeframe,
 } from "../api/types";
 import type { LiveCandleUpdate } from "../chart/binanceLive";
@@ -27,12 +29,20 @@ export type WidgetDataRequirement =
   | "evidence"
   | "explanation"
   | "analogs"
-  | "symbols";
+  | "symbols"
+  | "statistics"
+  | "levels"
+  | "bias"
+  | "fractals";
 
 export type WidgetRenderContext = {
+  service: DataService;
+  replayUtc?: string;
+  refreshTick: number;
   symbol: string;
   timeframe: Timeframe;
   symbols: string[];
+  symbolsAvailability: SymbolsAvailabilityResponse | null;
   onSelectSymbol: (symbol: string) => void;
   onSelectTimeframe: (timeframe: Timeframe) => void;
   mockEnabled: boolean;
@@ -47,6 +57,7 @@ export type WidgetRenderContext = {
   indicatorSeries: IndicatorSeriesResponse | null;
   indicatorLoading: boolean;
   indicatorError: unknown;
+  onRetryIndicators: () => void;
   activeDrawingTool: ActiveDrawingTool;
   onSelectDrawingTool: (tool: ActiveDrawingTool) => void;
   magnetEnabled: boolean;
@@ -64,6 +75,7 @@ export type WidgetRenderContext = {
   onUndoDrawing: () => void;
   onRedoDrawing: () => void;
   signedIn: boolean;
+  accountUsername: string | null;
   drawingSaveStatus: string;
   drawingSaveBusy: boolean;
   onSaveDrawings: () => void;

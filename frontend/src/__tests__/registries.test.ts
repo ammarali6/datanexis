@@ -11,7 +11,11 @@ import {
   getIndicatorAdapter,
   listIndicatorAdapters,
 } from "../indicators/registry";
-import { validateIndicatorParams } from "../indicators/types";
+import {
+  MAX_INDICATOR_INSTANCES,
+  validateIndicatorParams,
+  validateIndicatorSelections,
+} from "../indicators/types";
 import { MOCK_INDICATOR_REGISTRY } from "../mocks/fixtures/indicators";
 import { listCandlePresets, listCanvasThemes } from "../themes/registry";
 import { normalizeSavedLayout } from "../widgets/layout";
@@ -32,7 +36,39 @@ describe("One-file discovery registries (indicators, themes, widgets)", () => {
     expect(validateIndicatorParams(emaDef, { period: 12.5 })).toContain(
       "whole integer",
     );
+    expect(validateIndicatorParams(emaDef, { period: 20, extra: 1 })).toContain(
+      "Unsupported parameter(s)",
+    );
     expect(getIndicatorAdapter("ema")?.defaultPlacement).toBe("overlay");
+
+    const macdDef = MOCK_INDICATOR_REGISTRY.indicators.find(
+      (i) => i.id === "macd",
+    )!;
+    expect(
+      validateIndicatorParams(macdDef, { fast: 12, slow: 26, signal: 9 }),
+    ).toBeNull();
+    expect(
+      validateIndicatorParams(macdDef, { fast: 26, slow: 12, signal: 9 }),
+    ).toContain("smaller than");
+
+    const dupCheck = validateIndicatorSelections(
+      MOCK_INDICATOR_REGISTRY.indicators,
+      [
+        { id: "ema", instance_id: "ema-1", params: { period: 20 } },
+        { id: "ema", instance_id: "ema-1", params: { period: 50 } },
+      ],
+    );
+    expect(dupCheck.itemErrors.get("ema-1")).toContain("Duplicate");
+
+    const maxCheck = validateIndicatorSelections(
+      MOCK_INDICATOR_REGISTRY.indicators,
+      Array.from({ length: MAX_INDICATOR_INSTANCES + 1 }, (_, i) => ({
+        id: "ema",
+        instance_id: `ema-${i}`,
+        params: { period: 20 },
+      })),
+    );
+    expect(maxCheck.listError).toContain(`At most ${MAX_INDICATOR_INSTANCES}`);
   });
 
   it("discovers 4 canvas themes and 4 candle presets", () => {
@@ -48,10 +84,15 @@ describe("One-file discovery registries (indicators, themes, widgets)", () => {
     ]);
   });
 
-  it("discovers all 6 widgets and safely ignores unknown saved widget IDs", () => {
+  it("discovers all widgets including v0.50 research panels and safely ignores unknown saved widget IDs", () => {
     const widgets = listWidgets();
-    expect(widgets.map((w) => w.id)).toContain("price-chart");
-    expect(widgets.map((w) => w.id)).toContain("watchlist");
+    const widgetIds = widgets.map((w) => w.id);
+    expect(widgetIds).toContain("price-chart");
+    expect(widgetIds).toContain("watchlist");
+    expect(widgetIds).toContain("daily-statistics");
+    expect(widgetIds).toContain("key-levels");
+    expect(widgetIds).toContain("bias-research");
+    expect(widgetIds).toContain("fractals");
 
     const normalized = normalizeSavedLayout(
       {

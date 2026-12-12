@@ -19,6 +19,7 @@ type AccountPanelProps = {
   defaultSymbol: string;
   defaultTimeframe: Timeframe;
   savedDrawingsCount: number;
+  indicatorSaveStatus: string;
   onSavePreferences: () => Promise<void>;
   prefSaveStatus: string;
 };
@@ -40,6 +41,7 @@ export function AccountPanel({
   defaultSymbol,
   defaultTimeframe,
   savedDrawingsCount,
+  indicatorSaveStatus,
   onSavePreferences,
   prefSaveStatus,
 }: AccountPanelProps) {
@@ -359,7 +361,8 @@ export function AccountPanel({
                 <li>
                   <span>Indicator sets persistence</span>
                   <span className="panel-meta">
-                    Session-local (awaits backend BR-4 `indicator_sets`)
+                    {indicatorSaveStatus ||
+                      "Owner-scoped JSON (/account/data/indicator_sets)"}
                   </span>
                 </li>
               </ul>

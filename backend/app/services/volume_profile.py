@@ -44,6 +44,66 @@ def _allocate_volume(candles: pd.DataFrame, edges: np.ndarray) -> np.ndarray:
     return allocated
 
 
+def profile_reference_prices(
+    candles: pd.DataFrame,
+    *,
+    bin_count: int = DEFAULT_BIN_COUNT,
+    value_area_fraction: float = DEFAULT_VALUE_AREA_FRACTION,
+) -> dict[str, float]:
+    """Return the POC/VAH/VAL prices from one closed-candle profile window."""
+    if candles.empty:
+        raise ValueError("A volume profile requires at least one candle.")
+    if not 12 <= bin_count <= 200:
+        raise ValueError("bin_count must be between 12 and 200.")
+    if not np.isfinite(value_area_fraction) or not 0.5 <= value_area_fraction <= 0.9:
+        raise ValueError("value_area_fraction must be between 0.5 and 0.9.")
+
+    prices = candles[["low", "high", "close"]].to_numpy(dtype="float64")
+    volumes = candles["volume"].to_numpy(dtype="float64")
+    if not np.isfinite(prices).all() or not np.isfinite(volumes).all():
+        raise ValueError("Profile source contains non-finite price or volume data.")
+    if (candles["high"] < candles["low"]).any() or (candles["volume"] < 0).any():
+        raise ValueError("Profile source contains invalid OHLCV ranges.")
+
+    source_volume = float(candles["volume"].sum())
+    if source_volume <= 0:
+        raise ValueError("A volume profile requires positive source volume.")
+    price_low = float(candles["low"].min())
+    price_high = float(candles["high"].max())
+    if price_high <= price_low:
+        padding = max(abs(price_low) * 1e-9, 1e-9)
+        price_low -= padding
+        price_high += padding
+    edges = np.linspace(price_low, price_high, bin_count + 1, dtype="float64")
+    allocated = _allocate_volume(candles, edges)
+    poc_index = int(np.argmax(allocated))
+
+    target_volume = source_volume * value_area_fraction
+    left_index = right_index = poc_index
+    included_volume = float(allocated[poc_index])
+    while included_volume < target_volume and (
+        left_index > 0 or right_index < bin_count - 1
+    ):
+        left_volume = allocated[left_index - 1] if left_index > 0 else -np.inf
+        right_volume = (
+            allocated[right_index + 1]
+            if right_index < bin_count - 1
+            else -np.inf
+        )
+        if left_volume >= right_volume:
+            left_index -= 1
+            included_volume += float(allocated[left_index])
+        else:
+            right_index += 1
+            included_volume += float(allocated[right_index])
+
+    return {
+        "POC": float((edges[poc_index] + edges[poc_index + 1]) / 2),
+        "VAH": float(edges[right_index + 1]),
+        "VAL": float(edges[left_index]),
+    }
+
+
 def _profile_level(
     label: str,
     index: int,

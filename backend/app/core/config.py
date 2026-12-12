@@ -1,13 +1,16 @@
 from functools import lru_cache
+import os
 from pathlib import Path
 from typing import Any
 
 import yaml
 from pydantic import BaseModel
+from dotenv import load_dotenv
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 SETTINGS_FILE = PROJECT_ROOT / "config" / "settings.yaml"
+load_dotenv(PROJECT_ROOT / "backend" / ".env", override=False)
 
 
 class PathSettings(BaseModel):
@@ -27,6 +30,7 @@ class IndicatorPeriods(BaseModel):
 
 
 class Settings(BaseModel):
+    supabase_url: str | None = None
     project_root: Path
     exchange: str
     exchange_fallbacks: list[str]
@@ -95,4 +99,5 @@ def get_settings() -> Settings:
         else (PROJECT_ROOT / scaler_path).resolve()
     )
     settings_data["project_root"] = PROJECT_ROOT
+    settings_data["supabase_url"] = os.environ.get("SUPABASE_URL")
     return Settings.model_validate(settings_data)

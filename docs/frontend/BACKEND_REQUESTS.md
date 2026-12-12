@@ -1,6 +1,6 @@
 # Backend Requests from DATANEXIS Frontend
 
-**Status:** Open requests for a future approved backend phase. No backend code, migrations, or configuration have been modified by the frontend implementation.
+**Status:** BR-1, BR-2, BR-3, BR-5 and BR-6 are implemented in the current backend. BR-4's local account storage is historical and superseded. BR-7's Supabase auth boundary and RLS schema are implemented on `feature/supabase-auth`; live project setup and two-user RLS verification remain pending.
 **Reference Contract:** [API_CONTRACT.md](API_CONTRACT.md)
 **Frontend Usage:** While these endpoints are unimplemented, the frontend consumes them via explicit development-only mock fixtures (`VITE_USE_MOCKS=true`) and displays an explicit unavailable/unimplemented notice in live API mode.
 
@@ -99,42 +99,102 @@ The frontend must not author analytical claims or interpret indicator readings c
 
 ---
 
-## BR-4: Per-User `indicator_sets` Account Storage Category (implemented)
+## BR-4: Per-User `indicator_sets` Account Storage Category (legacy implementation superseded)
 
-**Status:** Implemented in the v0.50 persistence phase using the existing
-generic account-data routes and storage table. No database migration was needed.
-Focused account API tests pass for owner isolation, CRUD/export, malformed JSON,
-and the 256 KiB limit.
+**Historical status:** Implemented on the release branch using generic local
+account routes. That storage path is retired by BR-7; the current implementation
+uses the Supabase `indicator_sets` table with RLS. The former `/account/*`
+routes are not registered, and account export/deletion have not been migrated.
 
 ### Requirement
-Allow authenticated users to save, list, and delete named indicator configurations via `/account/data/indicator_sets/{item_id}` (and include `indicator_sets` in `GET /account/export`).
+Allow authenticated users to save, list, and delete named indicator configurations per symbol/timeframe.
 
 ### Contract
-- `DataCategory` includes `"indicator_sets"` in `backend/app/schemas/auth.py`.
-- Existing generic routes enforce owner isolation, `item_id` validation (`^[A-Za-z0-9._:-]+$`), and the 256 KiB JSON payload limit.
-- `GET /account/export` includes the category in its `data` object; account deletion continues to cascade its rows.
+- Current implementation uses Supabase `indicator_sets`, `user_id`, item ID and market fields. RLS scopes rows to `auth.uid()` and JSON is limited to 256 KiB.
+- The frontend validates selected configurations against `GET /indicators` before applying them.
 
 ### Implementation notes
-The category accepts generic JSON payloads. Semantic validation of indicator IDs and parameters is deferred until the indicator registry API is implemented; clients must not assume the stored payload has been validated against a registry.
+Do not treat a saved configuration as validated solely because it is stored. Indicator ID and parameter validation comes from the backend registry and series endpoints.
 
 ### Acceptance Tests
-1. `PUT /account/data/indicator_sets/BTCUSDT-1h` saves per-user indicator configs and returns `200`.
-2. User A cannot read, overwrite, or delete User B's `indicator_sets`.
-3. `GET /account/export` includes `data.indicator_sets`.
+1. Supabase upsert/list/delete is scoped to the active user's `indicator_sets` rows.
+2. RLS prevents User A from reading, overwriting, or deleting User B's rows.
+3. Account export is not currently implemented.
 
 ---
 
-## BR-5: Historical Partition Availability Metadata
+## BR-5: Historical Partition Availability Metadata (implemented)
 
-### Requirement
-Expose which `(symbol, timeframe)` combinations actually have installed local historical datasets (as opposed to merely being configured in `config/settings.yaml`, such as `5m` which currently returns `404`).
+**Status:** Implemented by `GET /symbols/availability` in `backend/app/api/routes.py`.
 
-### Proposed Contract
-- Extend `GET /symbols` (or add `GET /symbols/availability`) with installed partition metadata (`available_timeframes` per symbol, earliest/latest closed UTC timestamp, `dataset_version`).
-
-### Rationale
-Prevents the UI from having to trigger `404` requests to discover whether `5m` data is installed locally while keeping `404` handling intact.
+### Contract
+- Reports per-symbol available timeframes, first/last closed-candle timestamps, dataset version when present, and the validation cutoff.
+- Missing partitions return `available: false` with null bounds. Bounds describe candle-close times and cannot exceed the cutoff.
+- The endpoint inspects only configured monthly paths through validation and does not expose local filesystem paths. Availability does not promise continuity.
 
 ### Acceptance Tests
-1. Returns `15m`, `1h`, `4h`, `1d` as available and `5m` as unavailable when `data/cleaned/*/5m` is absent.
-2. Reflects actual closed-candle bounds without exposing internal filesystem paths.
+1. Reports configured symbols/timeframes and actual installed history without changing `GET /symbols`.
+2. Returns null bounds for absent history without exposing paths.
+3. A synthetic later-month sentinel verifies it never opens a post-validation partition.
+
+---
+
+## BR-6: Historical Volume-Profile Reaction Summary (implemented)
+
+**Status:** Implemented by `GET /levels/profile/reactions` in
+`backend/app/api/routes.py` and `backend/app/services/profile_reactions.py`.
+Focused tests cover causal as-of truncation, warmup reset after gaps, first-touch
+side, target/invalidation ordering, ambiguous same-bar outcomes, timeouts, and
+the typed route response.
+
+### Contract
+- Query: `symbol`, `timeframe` (`4h` or `1d`), optional `t`, `lookback_days`
+  (7–365, default 30), `bin_count` (12–200, default 48), and
+  `value_area_fraction` (0.5–0.9, default 0.70).
+- Response includes effective closed-candle `as_of`, dataset version,
+  candidate/eligible/excluded snapshot counts, and separate POC/VAH/VAL
+  summaries with no-touch, touch, positive, negative, unresolved, resolved
+  sample count, positive rate, Wilson bounds, and evidence status.
+- Rates and intervals are null below 30 resolved touches. The resolved rate is
+  descriptive because rolling source windows overlap; unresolved and no-touch
+  counts do not enter its denominator.
+- Uses closed training/validation history and protocol v1.2; no model artifact
+  or locked-test read is involved.
+
+---
+
+## BR-7: Supabase Authentication and RLS User Storage (implemented; live setup pending)
+
+**Status:** Source implementation is present on `feature/supabase-auth`. No
+Supabase credentials were available in this checkout, so no live signup,
+email, Postgres write, or cross-user project check has been run.
+
+### Implemented boundary
+- Frontend Supabase Auth supports signup, email-confirmation redirect/resend,
+  login, password recovery, logout, a 60-second email cooldown, and an optional
+  Turnstile site-key hook. Missing client configuration is explicit and fails
+  closed.
+- FastAPI verifies asymmetric Supabase access tokens through the public JWKS,
+  checking signature, expiry, issuer, `authenticated` audience, subject and
+  role. `/explain`, `/explain/indicators`, `/model/predict`, and
+  `/model/validation` require a valid bearer token. Market-data routes remain
+  public. HS256 is unsupported.
+- Supabase RLS tables cover profiles, preferences, drawings, indicator sets,
+  layouts, watchlists and notes. Frontend queries include the current user ID;
+  database policies using `auth.uid()` are the actual access boundary.
+- The former FastAPI `/auth/*` and `/account/*` routes are not registered.
+  Their legacy local service and migrations remain inactive; do not re-enable
+  or migrate them as part of Supabase setup. Reading history, account export,
+  and account deletion have not been migrated.
+- Setup, dashboard steps, and manual two-user SQL checks are documented in
+  [`SUPABASE_SETUP.md`](../SUPABASE_SETUP.md). The SQL test rolls back its
+  writes. No service-role key or database password is needed by the apps.
+
+### Automated checks
+1. Offline generated RSA/JWKS tests cover valid, expired, tampered,
+   wrong-issuer, wrong-audience, wrong-role, missing-token, missing-config, and
+   JWKS-outage behavior.
+2. Frontend tests mock Supabase Auth and RLS client responses; they never use a
+   real project credential or claim to verify live project isolation.
+3. Manually run the documented RLS script using two disposable test accounts
+   and verify signup, email, saved data and protected endpoints before release.

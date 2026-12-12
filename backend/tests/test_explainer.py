@@ -2,6 +2,7 @@ import pandas as pd
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from conftest import make_authenticated_client
 from app.schemas.evidence import EvidencePayload
 from app.services.bias import build_daily_bias
 from app.services.key_levels import build_key_levels
@@ -115,7 +116,7 @@ def test_forbidden_trade_advice_phrasing_is_detected():
 
 def test_explainer_endpoint_returns_glossary_and_disclaimer(synthetic_market):
     payload = _evidence_payload(synthetic_market)
-    client = TestClient(create_app(synthetic_market[0]))
+    client = make_authenticated_client(synthetic_market[0])
 
     response = client.get(
         "/explain",
@@ -138,7 +139,7 @@ def test_explainer_endpoint_returns_glossary_and_disclaimer(synthetic_market):
 
 def test_explainer_endpoint_can_skip_daily_context(synthetic_market):
     payload = _evidence_payload(synthetic_market)
-    client = TestClient(create_app(synthetic_market[0]))
+    client = make_authenticated_client(synthetic_market[0])
 
     response = client.get(
         "/explain",

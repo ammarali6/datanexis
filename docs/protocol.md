@@ -1,7 +1,7 @@
 # Datanexis Protocol
 
-**Version:** 0.9 (v0.50 Fractal Finder baseline protocol)
-**Status:** Definitions below are fixed BEFORE any model is trained. Items marked `[DECISION]` must be confirmed, then this file is frozen and any later change is logged in the Change Log at the bottom.
+**Version:** 1.2 (v0.50 profile reaction diagnostic)
+**Status:** Section 8c records the approved train/validation-only learned-path pilot; Section 12b defines causal volume-profile reaction outcomes. Later changes to these definitions require a new protocol version and Change Log entry.
 
 Principle: Python calculates every number. Text (template or optional local LLM) only explains a validated payload.
 
@@ -50,6 +50,14 @@ All indicators at time `t` use only candles closed at or before `t`.
 | True range | `max(high - low, abs(high - prev_close), abs(low - prev_close))`. |
 | ATR(14) | Wilder smoothing of true range, `alpha = 1/14`. |
 | Bollinger(20, 2) | Middle = SMA(20) of close. Upper/lower = middle ± 2 × rolling standard deviation with `ddof = 0` (population, as in TA-Lib). Also stored: `%B = (close - lower) / (upper - lower)` and `bandwidth = (upper - lower) / middle`. |
+| MACD(12, 26, 9) | MACD line = EMA(12, close) - EMA(26, close); signal = EMA(9, MACD line); histogram = MACD line - signal. All EMAs use `adjust = False`; the signal EMA starts at the first valid MACD line. `fast` must be smaller than `slow`. |
+
+Selectable indicator series use the formulas above with validated parameters from
+`GET /indicators`. They return `null` until their required lookback is
+available: EMA and ATR for the first `period - 1` candles; RSI for the first
+`period` candles; Bollinger bands for the first `period - 1` candles; MACD line
+until `slow - 1`, and signal/histogram until `slow + signal - 2`; volume has no
+warm-up. Points retain the UTC candle-open timestamp and use closed candles only.
 
 ### Candle geometry
 
@@ -169,6 +177,55 @@ Using confirmed pivots only:
   included in this baseline endpoint. Any validation-based method selection or
   model training needs a separately approved, train/validation-only job and a
   purged horizon.
+
+## 8c. Approved learned-path pilot
+
+- **Purpose:** one bounded research comparison for the Fractal Finder. This is
+  not production integration, model selection for the locked test, or a claim
+  that learned paths are forecasts.
+- **Sampling:** use the existing 1h features. Select one query per UTC day at
+  the 11:00 candle open, after the prior 48 closed hourly candles are available.
+  Require a complete, gap-free 48-row input and a complete, gap-free 24-bar
+  forward path; exclude warm-up and invalid ATR rows.
+- **Target:** the 24 values at steps 1 through 24 are
+  `(close[t+j] - close[t]) / ATR14[t]`. Step 0 is implicitly zero. The existing
+  nine ordered sequence features in `ml/sequences.py` are the CNN input.
+- **Chronological splits:** train through 2024-06-30; validation is
+  2024-07-01 through 2025-06-30. Each target path must finish inside its own
+  split. The first chronological half of valid validation queries is used only
+  for early stopping; purge any early-validation target whose horizon reaches
+  the first held-out evaluation query. Report final metrics only on the later
+  half. Never open or use the locked test period.
+- **Scaler and model:** fit a per-feature standard scaler on training windows
+  only. Train one seed (42) per symbol with a compact two-layer 1D CNN that
+  returns q25, median and q75 for each of 24 path steps. Use Adam at 0.001,
+  batch size 128, no more than 40 epochs, early stopping on early-validation
+  pinball loss with patience 5. This one-seed result is a pilot only; any
+  production or release model needs separate review and a multi-seed protocol.
+- **Retrieval baselines:** Euclidean retrieval uses the Section 8b independent
+  z-normalization, RMS distance, `k = 50`, and 72-bar spacing. DTW is a
+  sensitivity baseline only: rerank the 200 closest Euclidean candidates with
+  Sakoe-Chiba band radius 5, then apply the same `k` and spacing. Both baselines
+  use only candidates whose full 24-bar path ends before the query lookback
+  starts.
+- **Metrics:** primary score is per-query mean absolute error across the 24
+  ATR-normalized steps. Report the paired moving-block bootstrap 95% interval
+  for CNN minus each baseline (2,000 replicates; block length 7 daily queries),
+  sample N, the central 50% interval point coverage and mean width, candidate
+  counts, and all symbols separately. Do not tune against the final evaluation
+  block.
+- **Retention:** retain a candidate checkpoint for further review only when
+  the CNN beats Euclidean retrieval with a paired 95% interval upper bound below
+  zero and central 50% path coverage between 0.40 and 0.60. Otherwise retain
+  metrics only and keep the deterministic baseline. Passing this pilot does not
+  authorize model integration.
+- **Compute and data boundary:** run in the owner's Google Colab account with
+  seed 42, a hard cap of 15 compute units and a 2-hour training time cap, with
+  2 units reserved for setup, transfer and shutdown. Refuse the run if the
+  displayed runtime rate cannot fit that budget. Upload only engineered
+  sequence features, z-normalized close shapes, ATR-normalized paths and split
+  metadata; never upload raw OHLCV, credentials or locked-test data. Do not
+  train on the laptop.
 
 ---
 
@@ -321,6 +378,29 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
   at most three of each are returned. The response includes bins and a volume
   conservation check. Missing candles are never filled and source coverage is
   reported.
+- Historical profile reaction scores compare only the POC, VAH, and VAL from
+  rolling 4h or 1d profiles built at 00:00 UTC every 2 days from the preceding
+  `lookback_days` of closed source candles, starting at the first UTC midnight
+  with a complete source window. A profile snapshot is eligible only when its
+  full source window is present. The next 24 closed 1h candles are
+  searched for the first bar whose range touches a level after the prior close
+  approached from one side. The approach side is fixed from that prior close;
+  a prior close exactly at the level does not establish a side or count as a
+  touch.
+  The touch bar is excluded from outcome resolution because its intrabar event
+  order is unknown. ATR at touch is Wilder ATR over the prior 14 closed 1h
+  candles, known before the touch bar; events without positive ATR are
+  unresolved. The following 24 closed 1h candles resolve the event: a move of
+  0.5 ATR away from the level is positive, while a close through the level by
+  0.25 ATR toward the opposite side is negative. If both conditions occur in
+  one candle, the event is unresolved; if neither occurs by the end of the
+  horizon, it is also unresolved. Missing hours exclude the snapshot. Untouched
+  levels are counted separately. The positive rate uses only resolved touches
+  as its denominator; Wilson rate and interval are withheld below 30 resolved
+  events. Snapshot outcome windows do not overlap, but rolling source windows
+  do, so intervals are descriptive rather than independent-sample inference.
+  The API reports counts for touches, no-touch snapshots, resolved positives
+  and negatives, and unresolved events separately.
 - Newly added historical level/profile endpoints use the same train+validation
   cutoff as Section 12a and may not open monthly partitions after `val_end`.
 
@@ -412,3 +492,6 @@ in `ml/features.py`; numeric parameters are read from `config/settings.yaml`.
 | 2026-12-07 | 0.7 | Defined causal daily bias features/baselines, daily label, ATR-based Bias Check outcomes, ambiguity/gap handling, and same-session comparison | Keep bias inputs causal, outcomes reproducible, and the locked test period out of analysis |
 | 2026-12-07 | 0.8 | Defined the Colab daily-bias train/calibration/evaluation split and paired Brier/ECE retention rule | Prevent calibration leakage and require measurable validation improvement before keeping a model |
 | 2026-12-08 | 0.9 | Defined the deterministic Fractal Finder window, horizon, non-overlap, ATR path scaling, outcome groups, and disclosure | Keep historical path summaries causal, reproducible, and explicitly descriptive |
+| 2026-12-08 | 1.0 | Froze the approved one-seed, train/validation-only learned-path pilot, purged evaluation split, Euclidean/DTW baselines, metrics and 15-unit Colab cap | Make the bounded Fractal Finder comparison reproducible and prevent test leakage or open-ended compute use |
+| 2026-12-08 | 1.1 | Added selectable MACD parameters/formula and closed-candle warm-up/null semantics for the indicator-series API | Make the server registry and chart series reproducible and explicit about when each indicator becomes available |
+| 2026-12-08 | 1.2 | Defined causal rolling-profile reaction snapshots, side-aware touch outcomes, ATR thresholds, ambiguity/gap handling, sample counts and Wilson display threshold | Make the approved deterministic volume-profile reaction diagnostic reproducible and avoid intrabar-order assumptions |

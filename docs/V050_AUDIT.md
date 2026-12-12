@@ -1,37 +1,42 @@
 # DATANEXIS v0.50 audit
 
-**Audit scope:** source, docs, local file metadata, tests by inspection, and
-available compute. The initial Step 0 audit was read only. After the owner
-approved implementation, the Phase 1 statistics, Phase 2 key-level APIs, the
-Phase 3 daily-bias baseline/Bias Check APIs, the Phase 4 Fractal Finder
-baseline, the Phase 5 deterministic Explainer context, and Phase 6 per-user
-indicator-set persistence were added; the Phase 7 specification and Phase 8
-development-release package are prepared. One approved
-daily-bias classifier experiment completed on Colab CPU; it failed the
-predeclared retention rule, so no model artifact was kept. No expanded dataset
-was downloaded and the locked holdout was not accessed. The guarded
-final-evaluation file remains excluded from all test runs. The new TradingView
-chart tab was reviewed in source; interactive browser inspection was
-unavailable because the browser access host was unavailable.
+**Audit scope:** source, docs, local file metadata and tests by inspection.
+The initial Step 0 audit was read only. After owner approval, Phases 1-6
+added the statistics, key-level, bias/Bias Check, Fractal Finder baseline,
+deterministic Explainer and per-user persistence slices. Phase 7 API/spec
+work now includes implemented selectable indicator routes and frontend
+clients/widgets; Phase 8 remains a development-only package.
+Both approved Colab pilots (daily bias and Fractal Finder) failed their
+retention rules and kept no model weights. No expanded data was downloaded,
+and the final-evaluation test file remains excluded. A later desktop UI
+snapshot unexpectedly included post-cutoff content; no figures were analyzed,
+compared or used, so the holdout-isolation gate cannot be claimed. Frontend
+typecheck, tests and build pass. Antigravity's
+live-browser QA transcript reports chart pan, wheel zoom, price-axis scaling,
+fit/reset, fullscreen/Escape and drawing-tool isolation passing at replay
+cutoff 2025-06-30T07:00:00Z, with no console errors or unexpected 4xx/5xx
+requests. After reconnect, Codex could not independently repeat those checks
+because accessibility access failed; cross-origin toolbar inspection and the
+broader browser/accessibility review remain unverified.
 
 ## Feature audit
 
 | Feature / sub-part | Status | Evidence | Remaining work |
 | --- | --- | --- | --- |
-| F1a — Datanexis historical chart, live display, and timeframes | PARTIAL | `frontend/src/chart/KlineChartCanvas.tsx`, `frontend/src/chart/binanceLive.ts`, `backend/app/api/routes.py` (`GET /candles`), `config/settings.yaml` | UI supports 5m/15m/1h/4h/1d and separates forming live bars, but local 5m candles are absent and 15m derived features are absent. Verify the missing-data states in the UI. |
-| F1a — drawing tools, editing, undo/redo, and per-user saving | PARTIAL | `frontend/src/drawings/types.ts`, `frontend/src/drawings/history.ts`, `frontend/src/features/drawings/DrawingPanel.tsx`, `backend/app/api/routes.py` (`/account/data/drawings`) | Trend, ray, horizontal/vertical, channel, Fibonacci, rectangle, text, and measure are present; Long/Short position drawings are missing. Existing drawings are editable, undoable, redoable, and saved per user/symbol/timeframe. |
-| F1a — selectable backend indicators and theme presets | PARTIAL | `frontend/src/features/indicators/IndicatorsDialog.tsx`, `frontend/src/themes/registry.ts`, `docs/frontend/BACKEND_REQUESTS.md` BR-1–BR-4 | Four canvas themes and four candle presets exist. Configurable server registry, parameterized series, and indicator explanations remain proposed APIs. Generic per-user `indicator_sets` storage is implemented, but registry validation and frontend integration remain. |
-| F1b — free TradingView Advanced Chart option | DONE | `frontend/src/chart/TradingViewAdvancedChart.tsx`, `frontend/src/chart/tradingview.ts`, `frontend/src/widgets/price-chart.tsx`, commit `30625fa`, tag `v0.10` | Source maps both symbols, all five intervals and light/dark theme, leaves the side toolbar visible, keeps attribution, displays the requested label and has a script error/timeout fallback. Browser rendering and offline behavior were not visually verified. |
-| F2 — Fractal Finder with top matches and outcomes | PARTIAL | `backend/app/api/routes.py` (`GET /fractals`), `backend/app/services/fractals.py`, `backend/app/services/history.py` (`load_analysis_features`), `backend/tests/test_fractals.py`, protocol 0.9 | The backend now returns z-normalized non-overlapping 48-bar matches, 24-bar ATR-scaled paths, up/down q25/median/q75 groups and an explicit historical-only label. The loader caps at validation and does not open later partitions. DTW sensitivity comparison, learned-path comparison/model, and Antigravity chart rendering remain. |
-| F3 — daily bias at the day open | PARTIAL | `backend/app/services/bias.py` (`build_daily_bias_rows`, `build_daily_bias`), `backend/app/api/routes.py` (`GET /bias/daily`), `backend/tests/test_bias.py`, ignored run metrics `ml/results/daily_bias_20261207T192232Z-fe234890.json` | Causal day-open features and train-fitted base-rate/previous-day persistence baselines with Wilson/bootstrap intervals are implemented. One calibrated logistic-regression experiment used the first half of validation for calibration and the later half for evaluation, but failed the paired Brier retention rule against both baselines for both symbols. No model artifact was retained or integrated, so the API continues to serve its baseline output. |
-| F4 — user-defined Bias Check and invalidation | PARTIAL | `backend/app/services/bias.py` (`build_bias_check`, `_resolve_path`), `backend/app/api/routes.py` (`GET /bias/check`), `backend/tests/test_bias.py` | User-entered 1h ideas get ATR targets/invalidation, resolution time, excursions, ambiguous/gap/unresolved states and a same-session historical comparison. Persistence is deferred to Phase 6; validation and UI integration remain. |
-| F5 — historical time, distance, session and volatility statistics | PARTIAL | `backend/app/services/statistics.py`, `backend/app/api/routes.py` (`GET /statistics/daily`), `backend/tests/test_statistics.py`, and the updated `docs/frontend/API_CONTRACT.md` provide closed-1h day/session/time/target summaries, prior-only volatility filters, Wilson intervals and N<30 handling. | Antigravity still needs to render the API; verify the agreed definitions against the owner's product review before release. |
-| F6 — daily P1/P2 pivot zones | PARTIAL | `backend/app/services/key_levels.py`, `backend/app/api/routes.py` (`GET /levels/key`), `backend/tests/test_key_levels.py` | Confirmed daily P1/P2 and pivot-candle zones now have causal backend payloads. Antigravity display and browser validation remain. |
-| F7 — 4h/1d volume profile and reaction score | PARTIAL | `backend/app/services/volume_profile.py`, `backend/app/schemas/levels.py`, `backend/tests/test_key_levels.py` | Deterministic POC/VAH/VAL, configurable bins/value area, local volume nodes, source coverage and conservation are implemented. A trained reaction score remains a separately gated job; Antigravity display remains. |
-| F8 — Fibonacci evidence levels with checkboxes and labels | PARTIAL | `backend/app/services/key_levels.py`, `backend/app/api/routes.py` (`GET /levels/key`), `backend/tests/test_key_levels.py` | Evidence-based 0.5/0.618/0.75 retracements and optional ratios include confirmed source ranges. Frontend visibility checkboxes/display remain. |
-| F9 - trained explainer with validated fallback | PARTIAL | `backend/app/services/narration/explainer.py`, `backend/tests/test_explainer.py`, `GET /explain`, `docs/explainer_glossary.yaml`, and `docs/frontend/API_CONTRACT.md` | Deterministic templates cover evidence plus validated daily statistics, key levels/Fibonacci, and daily-bias baseline status for 1h requests. Numeric allow-list checks span every included source payload; malformed, mismatched symbol/as-of, or mismatched dataset-version context falls back safely, and advice wording is rejected. No trained/fine-tuned language model or integrated trained probability exists. Eight focused explainer tests pass. |
-| F10 — accounts, saved data, Model Lab, replay, layout, evidence and disclaimer | PARTIAL | `backend/app/schemas/auth.py`, `backend/app/services/authentication.py`, `backend/app/api/routes.py` account routes, `backend/tests/test_auth_api.py`, `frontend/src/App.tsx`, `frontend/src/features/account/AccountPanel.tsx`, `frontend/src/features/model-lab/ModelLabPanel.tsx`, `frontend/src/components/DisclaimerFooter.tsx` | Login/admin creation, generic owner-scoped JSON categories, export, and account deletion exist. `indicator_sets` is accepted, exported, and uses the existing 256 KiB payload limit; focused API tests cover cross-user isolation and payload rejection. Typed registry validation and UI integration remain. Notes, reading history, and watchlist persistence are not fully wired through the UI. |
-| F11 - release versioning and GitHub release workflow | PARTIAL | `.github/workflows/ci.yml`, `VERSION`, `CHANGELOG.md`, `docs/V050_RELEASE_CHECKLIST.md`, Git tag `v0.10`, branch `release/v0.50` | Development version `0.50.0-dev`, changelog and a blocker-aware release checklist are prepared. CI and the documented local pytest command explicitly exclude the locked final-evaluation file. The real v0.50 tag, pull request and GitHub Release remain withheld because required validation, frontend integration and owner review are incomplete. |
+| F1a - Datanexis historical chart, live display, and timeframes | PARTIAL | `frontend/src/chart/KlineChartCanvas.tsx`, `frontend/src/chart/viewport.ts`, `frontend/src/widgets/price-chart.tsx`, `backend/app/api/routes.py` (`GET /symbols/availability`, `GET /candles`), `backend/tests/test_api.py` | KLineCharts has drag pan, cursor-anchored wheel zoom, price-axis scaling, recent/all/reset controls, and fullscreen. `/symbols/availability` reports installed timeframes and candle-close bounds only through the validation cutoff; its synthetic test uses a later-month sentinel. The UI currently still needs integration and display verification. Candle requests retain path-free 404 states for missing data. Antigravity's gesture report passed at a safe cutoff; independent current browser review remains blocked by the stale preview. |
+| F1a — drawing tools, editing, undo/redo, and per-user saving | PARTIAL | `frontend/src/drawings/types.ts`, `frontend/src/drawings/history.ts`, `frontend/src/features/drawings/DrawingPanel.tsx`, `backend/app/api/routes.py` (`/account/data/drawings`) | Trend, ray, horizontal/vertical, channel, Fibonacci, rectangle, text, and measure are present. The owner approved geometry-only Long/Short annotations on 2026-12-08; Antigravity implementation and browser verification remain. Existing drawings are editable, undoable, redoable, and saved per user/symbol/timeframe. |
+| F1a - selectable backend indicators and theme presets | PARTIAL | `backend/app/services/indicator_api.py`, `backend/app/api/routes.py` (`/indicators`, `/indicators/series`, `/explain/indicators`), `backend/tests/test_indicator_api.py`, `frontend/src/features/indicators/IndicatorsDialog.tsx`, `frontend/src/api/client.ts` | Six backend indicators, validated parameters, closed-candle series, explanations, and indicator-set account storage are implemented. The live frontend calls the registry/series/explanation routes and saves per-market sets. Focused API tests and frontend checks pass; independent browser review remains. Four canvas themes and four candle presets exist. |
+| F1b - free TradingView Advanced Chart option | PARTIAL | `frontend/src/chart/TradingViewAdvancedChart.tsx`, `frontend/src/chart/tradingview.ts`, `frontend/src/widgets/price-chart.tsx`, `frontend/src/__tests__/tradingview.test.ts` | Symbol/timeframe/theme-only payload, visible side-toolbar configuration, exact boundary label, attribution, offline fallback/retry, and pending-script lifecycle have source and test coverage. Antigravity reported delayed-load Chromium checks passing; direct visual inspection of the cross-origin toolbar remains unavailable. |
+| F2 - Fractal Finder with top matches and outcomes | PARTIAL | `backend/app/api/routes.py` (`GET /fractals`), `backend/app/services/fractals.py`, `frontend/src/widgets/fractals.tsx`, `frontend/src/api/client.ts`, `backend/tests/test_fractals.py` | The backend returns z-normalized non-overlapping 48-bar matches, 24-bar ATR-scaled paths, up/down quantile groups and historical-only labels. The bounded CNN/Euclidean/DTW comparison completed; CNN retention failed for both symbols, so no weights were kept. The deterministic baseline and frontend widget are present; browser review remains. |
+| F3 - daily bias at the day open | PARTIAL | `backend/app/services/bias.py`, `backend/app/api/routes.py` (`GET /bias/daily`), `frontend/src/widgets/bias-research.tsx`, `backend/tests/test_bias.py` | Causal day-open features and train-fitted base-rate/persistence validation baselines are implemented. Live API reports `model_status=not_trained` and no probability; the Colab candidate failed retention for both symbols and the evaluation split is spent. The frontend surfaces the unavailable-model state; a valid model needs an untouched validation split. |
+| F4 - user-defined Bias Check and invalidation | PARTIAL | `backend/app/services/bias.py`, `backend/app/api/routes.py` (`GET /bias/check`), `frontend/src/widgets/bias-research.tsx`, `backend/tests/test_bias.py` | User-entered 1h ideas get ATR targets/invalidation, resolution time, excursions, ambiguous/gap/unresolved states and a same-session comparison. Per-user history is specified through existing owner-scoped `notes` storage, without a backend migration; frontend save/list/delete and browser review remain. |
+| F5 - historical time, distance, session and volatility statistics | PARTIAL | `backend/app/services/statistics.py`, `backend/app/api/routes.py` (`GET /statistics/daily`), `frontend/src/widgets/daily-statistics.tsx`, `backend/tests/test_statistics.py` | Closed-1h daily/session/time/target summaries, prior-only volatility filters, Wilson intervals and N<30 states are implemented, and the research widget consumes the API. Browser review remains. |
+| F6 - daily P1/P2 pivot zones | PARTIAL | `backend/app/services/key_levels.py`, `backend/app/api/routes.py` (`GET /levels/key`), `frontend/src/widgets/key-levels.tsx`, `backend/tests/test_key_levels.py` | Confirmed daily P1/P2 and pivot-candle zones have causal backend payloads and are rendered by the key-level widget. Browser validation remains. |
+| F7 - 4h/1d volume profile and reaction score | PARTIAL | `backend/app/services/volume_profile.py`, `backend/app/services/profile_reactions.py`, `backend/app/api/routes.py` (`GET /levels/profile/reactions`), `backend/tests/test_profile_reactions.py` | Deterministic POC/VAH/VAL and causal, two-day rolling reaction snapshots are implemented with a 0.5 ATR favorable threshold, 0.25 ATR close-through, unresolved/gap states, N and Wilson interval threshold. Protocol v1.2 freezes the rule. Antigravity display integration and browser review remain. |
+| F8 - Fibonacci evidence levels with checkboxes and labels | PARTIAL | `backend/app/services/key_levels.py`, `backend/app/api/routes.py` (`GET /levels/key`), `frontend/src/widgets/key-levels.tsx`, `backend/tests/test_key_levels.py` | Evidence-based 0.5/0.618/0.75 retracements and optional ratios include confirmed source ranges; the widget has visibility checkboxes and labels. Browser validation remains. |
+| F9 - validated explainer with fallback | DONE for the approved v0.50 scope | `backend/app/services/narration/explainer.py`, `backend/tests/test_explainer.py`, `GET /explain`, `docs/explainer_glossary.yaml`, and `docs/frontend/API_CONTRACT.md` | The owner accepted the deterministic template plus numeric validator as the v0.50 default; a trained narrator is optional and deferred. Templates cover evidence, validated statistics, levels/Fibonacci, and daily-bias status. Mismatched or incomplete context falls back safely, unsupported numbers are rejected, and advice wording is blocked. |
+| F10 - accounts, saved data, Model Lab, replay, layout, evidence and disclaimer | PARTIAL | `backend/app/schemas/auth.py`, `backend/app/services/authentication.py`, `backend/app/api/routes.py`, `frontend/src/App.tsx`, `frontend/src/features/account/AccountPanel.tsx`, `frontend/src/features/model-lab/ModelLabPanel.tsx` | Login/admin creation, owner-scoped JSON categories, export, deletion, indicator-set save/load, Model Lab, replay, layouts and disclaimers exist. Notes, reading history and watchlist persistence remain incomplete; final browser/accessibility review remains. |
+| F11 - release versioning and GitHub release workflow | PARTIAL | `.github/workflows/ci.yml`, `VERSION`, `CHANGELOG.md`, `docs/V050_RELEASE_CHECKLIST.md`, tag `v0.10`, branch `release/v0.50` | Development version `0.50.0-dev`, changelog and blocker-aware checklist are prepared. CI and local test instructions exclude the locked final-evaluation file. Keep the real v0.50 tag, pull request and GitHub Release withheld until validation and owner review gates pass. |
 | F12 — expanded history and symbols | PARTIAL | `config/settings.yaml`, local `data/raw`, `data/cleaned`, `data/derived`, `ml/results` | Local data version is `2026-11-28`; raw/cleaned/derived total about 118.3 MiB. Cleaned data has BTCUSDT and ETHUSDT, 15m/1h/4h/1d from 2021-01 through 2026-11. Derived features exist for 1h/4h/1d, not 15m. No 5m partition or added symbols exist. Ask before any download. |
 
 ## Training and local data inventory
@@ -57,21 +62,23 @@ unavailable because the browser access host was unavailable.
 
 - `nvidia-smi` is not installed or discoverable on this machine. Local PyTorch
   is `2.15.0+cpu`; `torch.cuda.is_available()` is false and device count is 0.
-  The lab PC GPU remains unverified. On 2026-12-08, one CPU-only daily-bias
-  training cell ran for 37 seconds on Colab. Its UI displayed 200 units before
-  and 199.98 after at about 0.08 units/hour while connected; the two-decimal
-  balance is rounded, not a precise charge log. The runtime was then deleted;
-  Colab displays 199.98 units remaining, 0 active sessions, 0 units/hour and
-  no connected runtime. No GPU/TPU was used.
+  The lab PC GPU remains unverified. On 2026-12-08, the CPU-only daily-bias
+  training cell ran for 37 seconds; the bounded Fractal Finder CPU pilot ran
+  for 122.665 seconds. Its runner estimated 0.0027 units for training.
+  Colab displayed 199.97 at pilot preflight, 199.96 while active, and 199.95
+  after deletion. These rounded balances are not an exact charge record.
+  Colab now shows zero active sessions, approximately 0 units/hour and no
+  connected runtime. Neither run used a GPU/TPU.
 - Backend tests cover API, ingestion/validation, features, pivots, zones,
   analogs, leakage, model API, explainer, training preparation, splits and auth.
   New bias/Colab tests cover label-day feature isolation, validation splits and
   baselines, export hashing/split guards, as-of truncation, outcome ties, gaps,
   and locked-date rejection. Frontend tests cover API clients/errors,
   registries, drawings, mock guards and TradingView symbol/timeframe mappings.
-  The Phase 3/Colab-preparation broad run passed 115 backend tests
-  with `backend/tests/test_final_evaluation.py` excluded. The guarded file was
-  not run or inspected.
+  The Phase 3/Colab-preparation broad run passed 115 backend tests with
+  `backend/tests/test_final_evaluation.py` excluded. The latest full local suite
+  passed 155 tests with that file excluded. The guarded file was not run or
+  inspected.
 - The active branch is `release/v0.50`, created from `feature/frontend` at
   `30625fa` (`v0.10`). Existing uncommitted user files were preserved. The
   Phase 1 change scope is isolated from those user files.
@@ -80,11 +87,23 @@ unavailable because the browser access host was unavailable.
 
 Source review shows a React/Vite dashboard with the top symbol/timeframe and
 live controls, the Datanexis/TradingView chart tabs, evidence widgets, Model Lab,
-account panel, replay, theme/layout controls and disclaimer footer. The React
-source was inspected, but no screenshot, narrow-viewport pass, or browser
-interaction check could be completed because the browser access host reported
-unavailable. Do not treat the older `docs/PLAN_60.md` browser-validation claims
-as validation of the later TradingView tab.
+account panel, replay, theme/layout controls and disclaimer footer. The
+Antigravity conversation records live chart interaction checks passing, but
+Codex could not independently repeat them after the accessibility host failed.
+Narrow-viewport/accessibility review and direct visual inspection of the
+cross-origin TradingView toolbar remain outstanding. A read-only
+`GET /levels/key` check at the 2025-06-30T07:00:00Z cutoff returned that exact
+`as_of` and May as the previous month. The embedded preview also showed a
+2025-07-01T00:00:00Z marker, so its active app instance and cutoff still need
+reconciliation before claiming safe-date browser validation. Do not treat the older
+`docs/PLAN_60.md` browser-validation claims as validation of the later
+TradingView tab.
+
+During a desktop UI inventory on 2026-12-09, an Antigravity accessibility
+snapshot unexpectedly included a stale preview containing post-cutoff content.
+Inspection stopped immediately; no figures were analyzed, compared, or used in
+decisions. The no-exposure gate cannot be claimed, and the preview must be
+closed or replaced before any further browser verification.
 
 ## Audit process note
 

@@ -3,9 +3,9 @@ from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
-from fastapi import APIRouter, Depends, Header, HTTPException, Path as ApiPath, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.config import Settings
 from app.schemas.evidence import (
@@ -20,28 +20,29 @@ from app.schemas.evidence import (
     HealthPayload,
     RowsPayload,
     SymbolsPayload,
+    SymbolAvailabilityPayload,
+    SymbolsAvailabilityPayload,
+    TimeframeAvailabilityPayload,
     ZonesResponsePayload,
     ZonePayload,
 )
 from app.schemas.explainer import EvidenceExplanationPayload
-from app.schemas.auth import (
-    AdminCreateUserPayload,
-    BootstrapAdminPayload,
-    CredentialsPayload,
-    DataCategory,
-    DeleteAccountPayload,
-    RefreshPayload,
-    TokenPayload,
-    UserDataItemPayload,
-    UserDataListPayload,
-    UserDataPayload,
-    UserPayload,
-)
 from app.schemas.model import ModelPredictionPayload, ModelValidationPayload
 from app.schemas.ohlcv import timeframe_to_timedelta
 from app.schemas.statistics import DailyStatisticsPayload
-from app.schemas.levels import KeyLevelsPayload, VolumeProfilePayload
+from app.schemas.levels import (
+    KeyLevelsPayload,
+    ProfileReactionsPayload,
+    VolumeProfilePayload,
+)
 from app.schemas.bias import BiasCheckPayload, DailyBiasPayload
+from app.schemas.indicators import (
+    IndicatorExplanationPayload,
+    IndicatorExplanationRequest,
+    IndicatorRegistryPayload,
+    IndicatorSeriesPayload,
+    IndicatorSeriesRequest,
+)
 from app.services.analogs.retrieval import find_analogs
 from app.services.analogs.uncertainty import summarize
 from app.services.fractals import (
@@ -52,31 +53,27 @@ from app.services.fractals import (
 )
 from app.services.evidence_service import (
     build_evidence,
-    closed_rows,
-    load_closed_candles,
-    load_closed_features,
     validate_market,
 )
 from app.services.statistics import build_daily_statistics
 from app.services.bias import build_bias_check, build_daily_bias
 from app.services.key_levels import build_key_levels
 from app.services.volume_profile import build_volume_profile
-from app.services.history import dataset_version, load_analysis_features
+from app.services.profile_reactions import build_profile_reactions
+from app.services.indicator_api import REGISTRY as INDICATOR_REGISTRY
+from app.services.indicator_api import build_indicator_explanation, build_indicator_series
+from app.services.history import (
+    analysis_candle_bounds,
+    dataset_version,
+    load_analysis_candles,
+    load_analysis_features,
+)
 from app.services.narration.explainer import explain_evidence
 from app.services.features.zones import zones_at
-from app.services.authentication import (
-    AuthenticatedUser,
-    AuthenticationService,
-    BootstrapComplete,
-    BootstrapForbidden,
-    BootstrapUnavailable,
-    InvalidCredentials,
-    InvalidRefreshToken,
-    InvalidUserData,
-    LastAdministrator,
-    LoginThrottled,
-    UserAlreadyExists,
-    UserNotFound,
+from app.services.supabase_auth import (
+    InvalidSupabaseToken,
+    SupabaseJWKSUnavailable,
+    SupabaseUser,
 )
 from ml.features import ML_FEATURE_COLUMNS, build_ml_features
 from ml.registry import ModelArtifactError
@@ -84,41 +81,42 @@ from ml.sequences import build_latest_sequence
 
 
 router = APIRouter()
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def _settings(request: Request) -> Settings:
     return request.app.state.settings
 
 
-def _auth_service(request: Request) -> AuthenticationService:
-    return request.app.state.auth_service
-
-
-def _current_user(
+def get_current_user(
     request: Request,
-    authorization: str | None = Header(default=None),
-) -> AuthenticatedUser:
-    scheme, separator, token = (authorization or "").partition(" ")
-    if scheme.lower() != "bearer" or not separator or not token.strip():
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> SupabaseUser:
+    if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
             status_code=401,
             detail="Authentication required.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    verifier = request.app.state.supabase_jwt_verifier
+    if verifier is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Supabase authentication is not configured on this API.",
+        )
     try:
-        return _auth_service(request).authenticate(token.strip())
-    except InvalidCredentials as exc:
+        return verifier.verify(credentials.credentials)
+    except InvalidSupabaseToken as exc:
         raise HTTPException(
             status_code=401,
-            detail=str(exc),
+            detail="Bearer token is invalid or expired.",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
-
-
-def _admin_user(user: AuthenticatedUser = Depends(_current_user)) -> AuthenticatedUser:
-    if user.role != "admin":
-        raise HTTPException(status_code=403, detail="Administrator access required.")
-    return user
+    except SupabaseJWKSUnavailable as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Supabase signing keys are temporarily unavailable.",
+        ) from exc
 
 
 def _validate_pair(settings: Settings, symbol: str, timeframe: str) -> None:
@@ -165,170 +163,58 @@ def health() -> HealthPayload:
     return HealthPayload(status="ok")
 
 
-@router.post("/auth/bootstrap", response_model=UserPayload, status_code=201)
-def bootstrap_admin(
-    request: Request,
-    payload: BootstrapAdminPayload,
-) -> UserPayload:
-    try:
-        user = _auth_service(request).bootstrap_admin(
-            payload.bootstrap_token,
-            payload.username,
-            payload.password,
-        )
-    except BootstrapUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except BootstrapForbidden as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    except BootstrapComplete as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return UserPayload(id=user.id, username=user.username, role=user.role)
-
-
-@router.post("/auth/admin/users", response_model=UserPayload, status_code=201)
-def admin_create_user(
-    request: Request,
-    payload: AdminCreateUserPayload,
-    _admin: AuthenticatedUser = Depends(_admin_user),
-) -> UserPayload:
-    try:
-        user = _auth_service(request).create_user(payload.username, payload.password)
-    except UserAlreadyExists as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return UserPayload(id=user.id, username=user.username, role=user.role)
-
-
-@router.post("/auth/login", response_model=TokenPayload)
-def login(request: Request, payload: CredentialsPayload) -> TokenPayload:
-    remote_address = request.client.host if request.client is not None else "unknown"
-    try:
-        tokens = _auth_service(request).login(
-            payload.username,
-            payload.password,
-            remote_address,
-        )
-    except LoginThrottled as exc:
-        raise HTTPException(status_code=429, detail=str(exc)) from exc
-    except InvalidCredentials as exc:
-        raise HTTPException(
-            status_code=401,
-            detail=str(exc),
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from exc
-    return TokenPayload.model_validate(tokens)
-
-
-@router.post("/auth/refresh", response_model=TokenPayload)
-def refresh_tokens(
-    request: Request,
-    payload: RefreshPayload,
-) -> TokenPayload:
-    try:
-        tokens = _auth_service(request).refresh(payload.refresh_token)
-    except InvalidRefreshToken as exc:
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
-    return TokenPayload.model_validate(tokens)
-
-
-@router.post("/auth/logout", status_code=204)
-def logout(
-    request: Request,
-    user: AuthenticatedUser = Depends(_current_user),
-) -> Response:
-    _auth_service(request).logout(user.session_id)
-    return Response(status_code=204)
-
-
-@router.get("/auth/me", response_model=UserPayload)
-def current_account(
-    request: Request,
-    current: AuthenticatedUser = Depends(_current_user),
-) -> UserPayload:
-    try:
-        user = _auth_service(request).get_user(current.id)
-    except UserNotFound as exc:
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
-    return UserPayload(id=user.id, username=user.username, role=user.role)
-
-
-@router.get("/account/export")
-def export_account(
-    request: Request,
-    user: AuthenticatedUser = Depends(_current_user),
-) -> dict[str, Any]:
-    try:
-        return _auth_service(request).export_user_data(user.id)
-    except UserNotFound as exc:
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
-
-
-@router.delete("/auth/me", status_code=204)
-def delete_account(
-    request: Request,
-    payload: DeleteAccountPayload,
-    user: AuthenticatedUser = Depends(_current_user),
-) -> Response:
-    try:
-        _auth_service(request).delete_account(user.id, payload.password)
-    except InvalidCredentials as exc:
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
-    except LastAdministrator as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except UserNotFound as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return Response(status_code=204)
-
-
-@router.get("/account/data/{category}", response_model=UserDataListPayload)
-def list_account_data(
-    request: Request,
-    category: DataCategory,
-    user: AuthenticatedUser = Depends(_current_user),
-) -> UserDataListPayload:
-    items = _auth_service(request).list_user_data(user.id, category)
-    return UserDataListPayload.model_validate({"category": category, "items": items})
-
-
-@router.put(
-    "/account/data/{category}/{item_id}",
-    response_model=UserDataItemPayload,
-)
-def save_account_data(
-    request: Request,
-    category: DataCategory,
-    item_id: str = ApiPath(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$"),
-    payload: UserDataPayload = ...,
-    user: AuthenticatedUser = Depends(_current_user),
-) -> UserDataItemPayload:
-    try:
-        _auth_service(request).save_user_data(
-            user.id,
-            category,
-            item_id,
-            payload.data,
-        )
-    except InvalidUserData as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return UserDataItemPayload(item_id=item_id, data=payload.data)
-
-
-@router.delete("/account/data/{category}/{item_id}", status_code=204)
-def delete_account_data(
-    request: Request,
-    category: DataCategory,
-    item_id: str = ApiPath(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$"),
-    user: AuthenticatedUser = Depends(_current_user),
-) -> Response:
-    removed = _auth_service(request).delete_user_data(user.id, category, item_id)
-    if not removed:
-        raise HTTPException(status_code=404, detail="Account data item not found.")
-    return Response(status_code=204)
-
-
 @router.get("/symbols", response_model=SymbolsPayload)
 def symbols(request: Request) -> SymbolsPayload:
     settings = _settings(request)
     return SymbolsPayload(symbols=settings.symbols, timeframes=settings.timeframes)
+
+
+@router.get(
+    "/symbols/availability",
+    response_model=SymbolsAvailabilityPayload,
+)
+def symbols_availability(request: Request) -> SymbolsAvailabilityPayload:
+    settings = _settings(request)
+    symbol_availability: list[SymbolAvailabilityPayload] = []
+    for symbol in settings.symbols:
+        timeframe_availability: list[TimeframeAvailabilityPayload] = []
+        for timeframe in settings.timeframes:
+            earliest, latest, _ = analysis_candle_bounds(
+                symbol,
+                timeframe,
+                settings,
+            )
+            available = earliest is not None and latest is not None
+            timeframe_availability.append(
+                TimeframeAvailabilityPayload(
+                    timeframe=timeframe,
+                    available=available,
+                    earliest_closed_at=earliest,
+                    latest_closed_at=latest,
+                )
+            )
+        symbol_availability.append(
+            SymbolAvailabilityPayload(
+                symbol=symbol,
+                available_timeframes=[
+                    item.timeframe
+                    for item in timeframe_availability
+                    if item.available
+                ],
+                timeframes=timeframe_availability,
+            )
+        )
+
+    try:
+        version = dataset_version(settings)
+    except (FileNotFoundError, ValueError):
+        version = None
+    history_cutoff = pd.Timestamp(settings.val_end, tz="UTC") + pd.Timedelta(days=1)
+    return SymbolsAvailabilityPayload(
+        dataset_version=version,
+        history_cutoff=history_cutoff,
+        symbols=symbol_availability,
+    )
 
 
 @router.get("/candles", response_model=RowsPayload)
@@ -351,13 +237,16 @@ def candles(
             ),
         )
     try:
-        frame, _ = load_closed_candles(
+        frame, _, _ = load_analysis_candles(
             symbol, timeframe, _cutoff(end), settings
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=404,
+            detail=f"No {timeframe} candle history is available for {symbol} at the requested cutoff.",
+        ) from exc
     frame = frame.tail(limit)
     as_of = _as_of_for_frame(frame, timeframe)
     return RowsPayload(
@@ -392,7 +281,10 @@ def daily_statistics(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=404,
+            detail=f"No daily-statistics history is available for {symbol} at the requested cutoff.",
+        ) from exc
 
 
 @router.get("/bias/daily", response_model=DailyBiasPayload)
@@ -463,13 +355,16 @@ def features(
             ),
         )
     try:
-        frame, _ = load_closed_features(
+        frame, _, _ = load_analysis_features(
             symbol, timeframe, _cutoff(end), settings
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=404,
+            detail=f"No {timeframe} precomputed feature data is available for {symbol} at the requested cutoff.",
+        ) from exc
     frame = frame.tail(limit)
     as_of = _as_of_for_frame(frame, timeframe)
     return RowsPayload(
@@ -478,6 +373,47 @@ def features(
         as_of=as_of.to_pydatetime(),
         rows=_row_dicts(frame),
     )
+
+
+@router.get("/indicators", response_model=IndicatorRegistryPayload)
+def get_indicators() -> IndicatorRegistryPayload:
+    return INDICATOR_REGISTRY.model_copy(deep=True)
+
+
+@router.post("/indicators/series", response_model=IndicatorSeriesPayload)
+def indicator_series(
+    request: Request,
+    payload: IndicatorSeriesRequest,
+) -> IndicatorSeriesPayload:
+    settings = _settings(request)
+    _validate_pair(settings, payload.symbol, payload.timeframe)
+    if payload.limit > settings.api_max_rows:
+        raise HTTPException(
+            status_code=422,
+            detail=f"limit must be between 1 and {settings.api_max_rows}.",
+        )
+    try:
+        return build_indicator_series(payload, settings)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/explain/indicators", response_model=IndicatorExplanationPayload)
+def explain_indicators(
+    request: Request,
+    payload: IndicatorExplanationRequest,
+    _user: SupabaseUser = Depends(get_current_user),
+) -> IndicatorExplanationPayload:
+    settings = _settings(request)
+    _validate_pair(settings, payload.symbol, payload.timeframe)
+    try:
+        return build_indicator_explanation(payload, settings)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.get("/zones", response_model=ZonesResponsePayload)
@@ -490,7 +426,7 @@ def get_zones(
     settings = _settings(request)
     _validate_pair(settings, symbol, timeframe)
     try:
-        frame, _ = load_closed_features(symbol, timeframe, _cutoff(t), settings)
+        frame, _, _ = load_analysis_features(symbol, timeframe, _cutoff(t), settings)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError as exc:
@@ -557,6 +493,35 @@ def get_volume_profile(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.get("/levels/profile/reactions", response_model=ProfileReactionsPayload)
+def get_profile_reactions(
+    request: Request,
+    symbol: str,
+    timeframe: str,
+    t: datetime | None = None,
+    lookback_days: int = Query(default=30, ge=7, le=365),
+    bin_count: int = Query(default=48, ge=12, le=200),
+    value_area_fraction: float = Query(default=0.70, ge=0.5, le=0.9),
+) -> ProfileReactionsPayload:
+    settings = _settings(request)
+    if symbol not in settings.symbols:
+        raise HTTPException(status_code=404, detail=f"Unknown symbol: {symbol}")
+    try:
+        return build_profile_reactions(
+            symbol,
+            timeframe,
+            t,
+            lookback_days=lookback_days,
+            bin_count=bin_count,
+            value_area_fraction=value_area_fraction,
+            settings=settings,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @router.get("/analogs", response_model=AnalogsResponsePayload)
 def get_analogs(
     request: Request,
@@ -567,7 +532,7 @@ def get_analogs(
     settings = _settings(request)
     _validate_pair(settings, symbol, timeframe)
     try:
-        frame, _ = load_closed_features(symbol, timeframe, _cutoff(t), settings)
+        frame, _, _ = load_analysis_features(symbol, timeframe, _cutoff(t), settings)
         row = frame.iloc[-1]
         as_of = _as_of_for_frame(frame, timeframe)
         results = find_analogs(
@@ -738,6 +703,7 @@ def explain(
     timeframe: str,
     t: datetime | None = None,
     include_context: bool = Query(default=True),
+    _user: SupabaseUser = Depends(get_current_user),
 ) -> EvidenceExplanationPayload:
     settings = _settings(request)
     _validate_pair(settings, symbol, timeframe)
@@ -764,6 +730,7 @@ def model_predict(
     timeframe: str,
     family: str = Query(default="gru_ensemble"),
     t: datetime | None = None,
+    _user: SupabaseUser = Depends(get_current_user),
 ) -> ModelPredictionPayload:
     settings = _settings(request)
     _validate_pair(settings, symbol, timeframe)
@@ -787,7 +754,7 @@ def model_predict(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     try:
-        frame, _ = load_closed_features(symbol, timeframe, t, settings)
+        frame, _, _ = load_analysis_features(symbol, timeframe, t, settings)
         row = frame.iloc[-1]
         if family == "gru_ensemble":
             model_features = build_latest_sequence(frame, settings=settings)
@@ -843,6 +810,7 @@ def model_predict(
 def model_validation(
     request: Request,
     symbol: str,
+    _user: SupabaseUser = Depends(get_current_user),
 ) -> ModelValidationPayload:
     settings = _settings(request)
     if symbol not in settings.symbols:

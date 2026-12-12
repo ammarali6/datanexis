@@ -17,8 +17,6 @@ function errorBadgeLabel(error: unknown): string {
       return "MISSING LOCAL HISTORY (404)";
     case "unsupported-market":
       return "UNSUPPORTED MARKET (404)";
-    case "not-implemented":
-      return "BACKEND NOT IMPLEMENTED";
     case "unauthorized":
       return "SESSION EXPIRED / UNAUTHORIZED (401)";
     case "forbidden":

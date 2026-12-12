@@ -9,7 +9,9 @@ export type DrawingToolName =
   | "fibonacciLine"
   | "dnRectangle"
   | "simpleAnnotation"
-  | "dnMeasure";
+  | "dnMeasure"
+  | "dnLongPosition"
+  | "dnShortPosition";
 
 export type ActiveDrawingTool = "cursor" | DrawingToolName;
 
@@ -85,6 +87,18 @@ export const DRAWING_TOOLS: DrawingToolDescriptor[] = [
     shortLabel: "MEAS",
     label: "Measure / ruler",
     hint: "Click 2 points to measure delta, %, and bars",
+  },
+  {
+    id: "dnLongPosition",
+    shortLabel: "LONG",
+    label: "Long annotation (geometry)",
+    hint: "Click Entry, Stop, then Target (anchors, distances & R:R only)",
+  },
+  {
+    id: "dnShortPosition",
+    shortLabel: "SHORT",
+    label: "Short annotation (geometry)",
+    hint: "Click Entry, Stop, then Target (anchors, distances & R:R only)",
   },
 ];
 
@@ -198,6 +212,22 @@ export function validateDrawingsPayload(
         };
       }
       points.push({ timestamp, value });
+    }
+
+    if (
+      (obj.tool === "dnLongPosition" || obj.tool === "dnShortPosition") &&
+      (points.length !== 3 ||
+        points.some(
+          (pt) =>
+            typeof pt.value !== "number" ||
+            !Number.isFinite(pt.value) ||
+            pt.value <= 0,
+        ))
+    ) {
+      return {
+        ok: false,
+        error: `Drawing #${i + 1} (${obj.tool}) requires exactly 3 positive price anchors (entry, stop, target).`,
+      };
     }
 
     const color =

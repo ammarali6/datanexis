@@ -1,4 +1,8 @@
-import type { IndicatorDefinition, IndicatorSelection } from "../api/types";
+import type {
+  IndicatorDefinition,
+  IndicatorSelection,
+  Timeframe,
+} from "../api/types";
 
 export type IndicatorCategory = "Trend" | "Momentum" | "Volatility" | "Volume";
 
@@ -27,10 +31,19 @@ export type ActiveIndicatorConfig = IndicatorSelection & {
   placement: "overlay" | "pane";
 };
 
+export const MAX_INDICATOR_INSTANCES = 24;
+export const MAX_SAVED_INDICATORS = MAX_INDICATOR_INSTANCES;
+
 export function validateIndicatorParams(
   definition: IndicatorDefinition,
   params: Record<string, number | string | boolean>,
 ): string | null {
+  const allowedIds = new Set(definition.parameters.map((p) => p.id));
+  const unknownKeys = Object.keys(params).filter((key) => !allowedIds.has(key));
+  if (unknownKeys.length > 0) {
+    return `Unsupported parameter(s) for ${definition.id}: ${unknownKeys.join(", ")}.`;
+  }
+
   for (const schema of definition.parameters) {
     const raw = params[schema.id];
     if (raw === undefined) {
@@ -62,7 +75,67 @@ export function validateIndicatorParams(
       }
     }
   }
+
+  if (
+    definition.id === "macd" &&
+    typeof params.fast === "number" &&
+    typeof params.slow === "number" &&
+    params.fast >= params.slow
+  ) {
+    return 'MACD "fast" must be smaller than "slow".';
+  }
+
   return null;
+}
+
+export function validateIndicatorSelections(
+  definitions: IndicatorDefinition[],
+  selections: IndicatorSelection[],
+): { listError: string | null; itemErrors: Map<string, string> } {
+  const itemErrors = new Map<string, string>();
+  let listError: string | null = null;
+
+  if (selections.length > MAX_INDICATOR_INSTANCES) {
+    listError = `At most ${MAX_INDICATOR_INSTANCES} indicator instances may be selected.`;
+  }
+
+  const defById = new Map(definitions.map((d) => [d.id, d]));
+  const seenInstances = new Set<string>();
+
+  for (const item of selections) {
+    if (!item.instance_id.trim()) {
+      itemErrors.set(item.instance_id, "Indicator instance_id is required.");
+      continue;
+    }
+    if (seenInstances.has(item.instance_id)) {
+      itemErrors.set(
+        item.instance_id,
+        `Duplicate instance_id "${item.instance_id}".`,
+      );
+      if (!listError) {
+        listError = `Duplicate indicator instance_id "${item.instance_id}".`;
+      }
+      continue;
+    }
+    seenInstances.add(item.instance_id);
+
+    const def = defById.get(item.id);
+    if (!def) {
+      if (definitions.length > 0) {
+        itemErrors.set(
+          item.instance_id,
+          `Unsupported indicator "${item.id}" (not in server registry).`,
+        );
+      }
+      continue;
+    }
+    const err = validateIndicatorParams(def, item.params);
+    if (err) {
+      itemErrors.set(item.instance_id, err);
+    }
+  }
+
+  return { listError, itemErrors };
 }
 
 export function buildDefaultParams(
@@ -73,4 +146,93 @@ export function buildDefaultParams(
     params[schema.id] = schema.default;
   }
   return params;
+}
+
+export function indicatorSetStorageItemId(
+  symbol: string,
+  timeframe: Timeframe,
+): string {
+  return `${symbol.replace(/[^A-Za-z0-9._:-]/g, "")}-${timeframe}`;
+}
+
+export function parseSavedIndicatorSet(
+  raw: unknown,
+): { ok: true; indicators: ActiveIndicatorConfig[] } | { ok: false; error: string } {
+  const list = Array.isArray(raw)
+    ? raw
+    : typeof raw === "object" &&
+        raw !== null &&
+        "indicators" in raw &&
+        Array.isArray((raw as { indicators?: unknown }).indicators)
+      ? (raw as { indicators: unknown[] }).indicators
+      : null;
+
+  if (!list) {
+    return { ok: false, error: "Expected an indicators array." };
+  }
+  if (list.length > MAX_SAVED_INDICATORS) {
+    return {
+      ok: false,
+      error: `Saved indicator set exceeds maximum of ${MAX_SAVED_INDICATORS} entries.`,
+    };
+  }
+
+  const parsed: ActiveIndicatorConfig[] = [];
+  const seenInstances = new Set<string>();
+
+  for (const entry of list) {
+    if (typeof entry !== "object" || entry === null) {
+      return { ok: false, error: "Indicator entry must be an object." };
+    }
+    const obj = entry as Record<string, unknown>;
+    if (typeof obj.id !== "string" || !obj.id.trim()) {
+      return { ok: false, error: "Indicator entry missing valid id." };
+    }
+    if (typeof obj.instance_id !== "string" || !obj.instance_id.trim()) {
+      return { ok: false, error: "Indicator entry missing valid instance_id." };
+    }
+    if (seenInstances.has(obj.instance_id)) {
+      return {
+        ok: false,
+        error: `Duplicate instance_id "${obj.instance_id}".`,
+      };
+    }
+    seenInstances.add(obj.instance_id);
+
+    const rawParams = obj.params;
+    if (
+      typeof rawParams !== "object" ||
+      rawParams === null ||
+      Array.isArray(rawParams)
+    ) {
+      return { ok: false, error: "Indicator params must be an object." };
+    }
+    const params: Record<string, number | string | boolean> = {};
+    for (const [k, v] of Object.entries(rawParams as Record<string, unknown>)) {
+      if (
+        (typeof v === "number" && Number.isFinite(v)) ||
+        typeof v === "string" ||
+        typeof v === "boolean"
+      ) {
+        params[k] = v;
+      } else {
+        return {
+          ok: false,
+          error: `Unsupported parameter value for "${k}".`,
+        };
+      }
+    }
+
+    const placement = obj.placement === "pane" ? "pane" : "overlay";
+    const visible = typeof obj.visible === "boolean" ? obj.visible : true;
+    parsed.push({
+      id: obj.id,
+      instance_id: obj.instance_id,
+      params,
+      placement,
+      visible,
+    });
+  }
+
+  return { ok: true, indicators: parsed };
 }

@@ -11,6 +11,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from app.main import create_app
+from conftest import make_authenticated_client
 from app.schemas.model import ModelPredictionPayload
 from ml.features import ML_FEATURE_COLUMNS
 from ml.registry import (
@@ -88,7 +89,7 @@ def test_model_prediction_api_returns_validated_deterministic_probability(
 ):
     settings, timestamps, _, _ = synthetic_market
     _create_logistic_artifact(settings, tmp_path, monkeypatch)
-    client = TestClient(create_app(settings))
+    client = make_authenticated_client(settings)
     params = {
         "symbol": "BTC/USDT",
         "timeframe": "1h",
@@ -113,7 +114,7 @@ def test_model_prediction_api_returns_validated_deterministic_probability(
 
 def test_model_prediction_rejects_non_primary_timeframe(synthetic_market):
     settings, _, _, _ = synthetic_market
-    client = TestClient(create_app(settings))
+    client = make_authenticated_client(settings)
 
     response = client.get(
         "/model/predict",
@@ -141,7 +142,7 @@ def test_missing_model_artifact_is_an_explicit_service_error(
         json.dumps(_validation_report(settings)),
         encoding="utf-8",
     )
-    client = TestClient(create_app(settings))
+    client = make_authenticated_client(settings)
 
     response = client.get(
         "/model/predict",
@@ -198,7 +199,7 @@ def test_model_validation_api_exports_validation_only_report(
 ):
     settings, _, _, _ = synthetic_market
     _create_logistic_artifact(settings, tmp_path, monkeypatch)
-    client = TestClient(create_app(settings))
+    client = make_authenticated_client(settings)
 
     response = client.get("/model/validation", params={"symbol": "BTC/USDT"})
 

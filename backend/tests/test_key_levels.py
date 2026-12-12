@@ -224,6 +224,9 @@ def test_volume_profile_conserves_volume_and_builds_value_area(monkeypatch):
     assert payload.poc.label == "POC"
     assert payload.vah.label == "VAH"
     assert payload.val.label == "VAL"
+    assert profile_service.profile_reference_prices(frame.tail(180)) == pytest.approx(
+        {"POC": payload.poc.price, "VAH": payload.vah.price, "VAL": payload.val.price}
+    )
     assert len(payload.high_volume_nodes) <= 3
     assert len(payload.low_volume_nodes) <= 3
 

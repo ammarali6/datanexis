@@ -1,4 +1,12 @@
 import {
+  computePositionGeometryFromPoints,
+  formatAnchorPrice,
+  formatPositionGeometrySummary,
+  formatRewardToRisk,
+  formatSignedDelta,
+  isPositionDrawingTool,
+} from "../../drawings/geometry";
+import {
   DRAWING_SWATCHES,
   DRAWING_TOOLS,
   MAX_DRAWING_IMPORT_BYTES,
@@ -61,7 +69,23 @@ export function DrawingPanel({
   onSetImportError,
 }: DrawingPanelProps) {
   const selected = drawings.find((d) => d.id === selectedId) ?? null;
+  const selectedPositionGeometry = selected
+    ? computePositionGeometryFromPoints(selected.tool, selected.points)
+    : null;
   const activeToolMeta = DRAWING_TOOLS.find((t) => t.id === activeTool);
+
+  function updatePositionAnchorPrice(
+    drawing: DrawingRecord,
+    anchorIndex: 0 | 1 | 2,
+    rawValue: string,
+  ) {
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed) || parsed <= 0) return;
+    const nextPoints = drawing.points.map((pt, idx) =>
+      idx === anchorIndex ? { ...pt, value: parsed } : pt,
+    );
+    onUpdateDrawing(drawing.id, { points: nextPoints });
+  }
 
   function handleExportJson() {
     onSetImportError("");
@@ -345,71 +369,187 @@ export function DrawingPanel({
               </label>
             )}
           </div>
+
+          {isPositionDrawingTool(selected.tool) && (
+            <div
+              className="position-geometry-summary"
+              aria-label="Position annotation geometry"
+            >
+              <p className="panel-meta">
+                Geometry-only annotation: entry/stop/target price anchors,
+                distances, and reward-to-risk ratio only. No orders, quantities,
+                position sizing, or trading advice.
+              </p>
+
+              <div className="research-filter-row">
+                <label className="compact-field">
+                  <span>Entry anchor</span>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.0001"
+                    disabled={selected.locked}
+                    value={selected.points[0]?.value ?? ""}
+                    onChange={(e) =>
+                      updatePositionAnchorPrice(selected, 0, e.target.value)
+                    }
+                    className="compact-num-input"
+                  />
+                </label>
+                <label className="compact-field">
+                  <span>Stop anchor</span>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.0001"
+                    disabled={selected.locked}
+                    value={selected.points[1]?.value ?? ""}
+                    onChange={(e) =>
+                      updatePositionAnchorPrice(selected, 1, e.target.value)
+                    }
+                    className="compact-num-input"
+                  />
+                </label>
+                <label className="compact-field">
+                  <span>Target anchor</span>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.0001"
+                    disabled={selected.locked}
+                    value={selected.points[2]?.value ?? ""}
+                    onChange={(e) =>
+                      updatePositionAnchorPrice(selected, 2, e.target.value)
+                    }
+                    className="compact-num-input"
+                  />
+                </label>
+              </div>
+
+              {selectedPositionGeometry && (
+                <>
+                  <div className="metric-grid">
+                    <div className="metric-card">
+                      <span>Target Distance</span>
+                      <strong>
+                        {formatSignedDelta(
+                          selectedPositionGeometry.target -
+                            selectedPositionGeometry.entry,
+                        )}{" "}
+                        (
+                        {selectedPositionGeometry.targetDistancePct !== null
+                          ? `${selectedPositionGeometry.targetDistancePct >= 0 ? "+" : ""}${selectedPositionGeometry.targetDistancePct.toFixed(2)}%`
+                          : "—"}
+                        )
+                      </strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>Stop Distance</span>
+                      <strong>
+                        {formatSignedDelta(
+                          selectedPositionGeometry.stop -
+                            selectedPositionGeometry.entry,
+                        )}{" "}
+                        (
+                        {selectedPositionGeometry.stopDistancePct !== null
+                          ? `${selectedPositionGeometry.stopDistancePct >= 0 ? "-" : "+"}${Math.abs(selectedPositionGeometry.stopDistancePct).toFixed(2)}%`
+                          : "—"}
+                        )
+                      </strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>Reward-to-Risk (R:R)</span>
+                      <strong>
+                        {formatRewardToRisk(
+                          selectedPositionGeometry.rewardToRiskRatio,
+                        )}
+                      </strong>
+                    </div>
+                  </div>
+                  {selectedPositionGeometry.validationNote && (
+                    <p className="param-error" role="status">
+                      {selectedPositionGeometry.validationNote}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {drawings.length > 0 && (
         <ul className="drawing-list-grid" aria-label="Saved drawings list">
-          {drawings.map((drawing) => (
-            <li
-              key={drawing.id}
-              className={
-                drawing.id === selectedId
-                  ? "drawing-row-card is-selected"
-                  : "drawing-row-card"
-              }
-            >
-              <button
-                type="button"
-                className="drawing-select-btn"
-                onClick={() => onSelectDrawing(drawing.id)}
+          {drawings.map((drawing) => {
+            const posGeo = computePositionGeometryFromPoints(
+              drawing.tool,
+              drawing.points,
+            );
+            return (
+              <li
+                key={drawing.id}
+                className={
+                  drawing.id === selectedId
+                    ? "drawing-row-card is-selected"
+                    : "drawing-row-card"
+                }
               >
-                <span
-                  className="color-dot"
-                  style={{ backgroundColor: drawing.color }}
-                  aria-hidden="true"
-                />
-                <span>
-                  {drawingToolLabel(drawing.tool)}
-                  {drawing.tool === "simpleAnnotation" && drawing.text
-                    ? `: "${drawing.text}"`
-                    : ""}
-                </span>
-                <span className="panel-meta">
-                  {drawing.locked ? "Locked" : "Unlocked"} ·{" "}
-                  {drawing.visible ? "Shown" : "Hidden"}
-                </span>
-              </button>
-              <div className="added-item-actions">
                 <button
                   type="button"
-                  className="mini-btn"
-                  onClick={() =>
-                    onUpdateDrawing(drawing.id, { visible: !drawing.visible })
-                  }
+                  className="drawing-select-btn"
+                  onClick={() => onSelectDrawing(drawing.id)}
                 >
-                  {drawing.visible ? "Hide" : "Show"}
+                  <span
+                    className="color-dot"
+                    style={{ backgroundColor: drawing.color }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {drawingToolLabel(drawing.tool)}
+                    {drawing.tool === "simpleAnnotation" && drawing.text
+                      ? `: "${drawing.text}"`
+                      : posGeo
+                        ? ` · ${formatPositionGeometrySummary(posGeo)}`
+                        : drawing.points[0]?.value !== undefined
+                          ? ` · ${formatAnchorPrice(drawing.points[0].value)}`
+                          : ""}
+                  </span>
+                  <span className="panel-meta">
+                    {drawing.locked ? "Locked" : "Unlocked"} ·{" "}
+                    {drawing.visible ? "Shown" : "Hidden"}
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  className="mini-btn"
-                  onClick={() =>
-                    onUpdateDrawing(drawing.id, { locked: !drawing.locked })
-                  }
-                >
-                  {drawing.locked ? "Unlock" : "Lock"}
-                </button>
-                <button
-                  type="button"
-                  className="mini-btn"
-                  disabled={drawing.locked}
-                  onClick={() => onDeleteDrawing(drawing.id)}
-                >
-                  Delete
-                </button>
-              </div>
-            </li>
-          ))}
+                <div className="added-item-actions">
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    onClick={() =>
+                      onUpdateDrawing(drawing.id, { visible: !drawing.visible })
+                    }
+                  >
+                    {drawing.visible ? "Hide" : "Show"}
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    onClick={() =>
+                      onUpdateDrawing(drawing.id, { locked: !drawing.locked })
+                    }
+                  >
+                    {drawing.locked ? "Unlock" : "Lock"}
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    disabled={drawing.locked}
+                    onClick={() => onDeleteDrawing(drawing.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

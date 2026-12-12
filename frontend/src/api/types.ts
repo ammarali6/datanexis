@@ -9,7 +9,7 @@ export type AuthTokens = {
 };
 
 export type UserResponse = {
-  id: number;
+  id: number | string;
   username: string;
   role: UserRole;
 };
@@ -38,6 +38,25 @@ export type HealthResponse = {
 export type SymbolsResponse = {
   symbols: string[];
   timeframes: Timeframe[];
+};
+
+export type TimeframeAvailability = {
+  timeframe: Timeframe;
+  available: boolean;
+  earliest_closed_at: string | null;
+  latest_closed_at: string | null;
+};
+
+export type SymbolAvailability = {
+  symbol: string;
+  available_timeframes: Timeframe[];
+  timeframes: TimeframeAvailability[];
+};
+
+export type SymbolsAvailabilityResponse = {
+  dataset_version: string | null;
+  history_cutoff: string;
+  symbols: SymbolAvailability[];
 };
 
 export type Candle = {
@@ -98,6 +117,362 @@ export type AnalogsResponse = {
   as_of: string;
   summary: AnalogSummary;
   analogs: Analog[];
+};
+
+export type FractalPathPoint = {
+  step: number;
+  timestamp: string;
+  atr_multiple: number;
+  price: number;
+};
+
+export type FractalDistributionPoint = {
+  step: number;
+  timestamp: string;
+  median_atr_multiple: number;
+  q25_atr_multiple: number;
+  q75_atr_multiple: number;
+  median_price: number;
+  q25_price: number;
+  q75_price: number;
+};
+
+export type FractalAnalog = Analog & {
+  path: FractalPathPoint[];
+};
+
+export type FractalOutcomeGroup = {
+  outcome: "up" | "down" | string;
+  n: number;
+  status: "ok" | "insufficient_evidence" | string;
+  path: FractalDistributionPoint[];
+};
+
+export type FractalsResponse = {
+  schema_version: string;
+  dataset_version: string;
+  symbol: string;
+  timeframe: Timeframe;
+  as_of: string;
+  method: "z_normalized_close_window_euclidean" | string;
+  window_candles: number;
+  horizon_candles: number;
+  status: "ok" | "insufficient_evidence" | string;
+  summary: AnalogSummary;
+  analogs: FractalAnalog[];
+  outcome_groups: FractalOutcomeGroup[];
+  label: string;
+  disclaimer: string;
+  unavailable_reason: string | null;
+};
+
+export type RateStatistic = {
+  n: number;
+  events: number;
+  rate: number | null;
+  ci_low: number | null;
+  ci_high: number | null;
+  status: "ok" | "insufficient_evidence";
+};
+
+export type PeriodStatistic = {
+  period: string;
+  n: number;
+  bullish_close: RateStatistic;
+};
+
+export type HourStatistic = {
+  hour_utc: number;
+  occurrence: RateStatistic;
+};
+
+export type SessionStatistic = {
+  session: string;
+  start_hour_utc: number;
+  end_hour_utc: number;
+  daily_high: RateStatistic;
+  daily_low: RateStatistic;
+};
+
+export type DailyStatisticsResponse = {
+  symbol: string;
+  source_timeframe: "1h";
+  timezone: "UTC";
+  as_of: string;
+  dataset_version: string;
+  data_start: string | null;
+  data_end: string | null;
+  sample_count: number;
+  status: "ok" | "insufficient_evidence";
+  bullish_close: RateStatistic;
+  bearish_or_flat_close: RateStatistic;
+  flat_days: number;
+  weekday: PeriodStatistic[];
+  month: PeriodStatistic[];
+  time_of_high_utc: HourStatistic[];
+  time_of_low_utc: HourStatistic[];
+  open_range_distance: {
+    n: number;
+    high_atr_median: number | null;
+    high_atr_p25: number | null;
+    high_atr_p75: number | null;
+    low_atr_median: number | null;
+    low_atr_p25: number | null;
+    low_atr_p75: number | null;
+    status: "ok" | "insufficient_evidence";
+  };
+  target_time: {
+    target_atr: number;
+    upper: {
+      hit_rate: RateStatistic;
+      median_hours_to_target: number | null;
+      hit_time_sample_count: number;
+    };
+    lower: {
+      hit_rate: RateStatistic;
+      median_hours_to_target: number | null;
+      hit_time_sample_count: number;
+    };
+  };
+  sessions: SessionStatistic[];
+  eligible_days_before_volatility_filter: number;
+  excluded_partial_days: number;
+  excluded_incomplete_days: number;
+  excluded_atr_warmup_days: number;
+  min_volatility_pct: number | null;
+  max_volatility_pct: number | null;
+  volatility_definition: string;
+  multiple_comparison_warning: string;
+  disclaimer: string;
+};
+
+export type DailyPivotPoint = {
+  label: "P1" | "P2";
+  pivot_type: "high" | "low";
+  price: number;
+  zone_lower: number;
+  zone_upper: number;
+  zone_definition: "pivot_candle_high_low";
+  pivot_time: string;
+  confirmed_at: string;
+};
+
+export type ReferenceLevel = {
+  level_id: string;
+  level_type: string;
+  label: string;
+  price: number;
+  source_timeframe: "1h";
+  source_range_start: string;
+  source_range_end: string;
+  source_range_label: string;
+  source_complete: boolean;
+  known_at: string;
+};
+
+export type FibonacciAnchor = {
+  pivot_type: "high" | "low";
+  price: number;
+  pivot_time: string;
+  confirmed_at: string;
+};
+
+export type FibonacciLevel = {
+  ratio: number;
+  label: string;
+  price: number;
+};
+
+export type KeyLevelsResponse = {
+  symbol: string;
+  source_timeframe: "1h";
+  as_of: string;
+  dataset_version: string;
+  utc_day: string;
+  daily_pivot_status: "complete" | "partial" | "no_pivots";
+  daily_pivots: DailyPivotPoint[];
+  reference_levels: ReferenceLevel[];
+  fibonacci: {
+    status: "available" | "unavailable";
+    direction: "up" | "down" | null;
+    source_range_label: string | null;
+    first_anchor: FibonacciAnchor | null;
+    second_anchor: FibonacciAnchor | null;
+    levels: FibonacciLevel[];
+    includes_optional_levels: boolean;
+  };
+  disclaimer: string;
+};
+
+export type VolumeProfileBin = {
+  index: number;
+  price_low: number;
+  price_high: number;
+  allocated_volume: number;
+  volume_share: number;
+};
+
+export type VolumeProfileLevel = {
+  label: string;
+  price: number;
+  bin_low: number;
+  bin_high: number;
+  allocated_volume: number;
+  volume_share: number;
+};
+
+export type VolumeProfileResponse = {
+  symbol: string;
+  timeframe: "4h" | "1d";
+  as_of: string;
+  dataset_version: string;
+  requested_range_start: string;
+  source_range_start: string;
+  source_range_end: string;
+  source_range_label: string;
+  source_candle_count: number;
+  expected_candle_count: number;
+  missing_candle_count: number;
+  source_complete: boolean;
+  source_volume: number;
+  allocated_volume: number;
+  volume_conservation_error: number;
+  value_area_fraction: number;
+  bin_count: number;
+  price_low: number;
+  price_high: number;
+  poc: VolumeProfileLevel;
+  vah: VolumeProfileLevel;
+  val: VolumeProfileLevel;
+  high_volume_nodes: VolumeProfileLevel[];
+  low_volume_nodes: VolumeProfileLevel[];
+  bins: VolumeProfileBin[];
+  disclaimer: string;
+};
+
+export type ProfileReactionScore = {
+  label: "POC" | "VAH" | "VAL";
+  eligible_snapshot_count: number;
+  no_touch_count: number;
+  touch_count: number;
+  sample_count: number;
+  positive_count: number;
+  negative_count: number;
+  unresolved_count: number;
+  positive_rate: number | null;
+  ci_low: number | null;
+  ci_high: number | null;
+  status: "ok" | "insufficient_evidence";
+};
+
+export type ProfileReactionsResponse = {
+  symbol: string;
+  timeframe: "4h" | "1d";
+  as_of: string;
+  dataset_version: string;
+  lookback_days: number;
+  snapshot_interval_days: number;
+  first_snapshot_at: string | null;
+  last_snapshot_at: string | null;
+  candidate_snapshot_count: number;
+  eligible_snapshot_count: number;
+  excluded_incomplete_profile_count: number;
+  excluded_incomplete_outcome_count: number;
+  scores: ProfileReactionScore[];
+  status: "ok" | "insufficient_evidence";
+  disclaimer: string;
+};
+
+export type BootstrapInterval = {
+  low: number | null;
+  high: number | null;
+};
+
+export type DailyBiasBaseline = {
+  name: "training_base_rate" | "previous_day_persistence";
+  training_bullish_rate: number | null;
+  validation_accuracy: RateStatistic;
+  validation_accuracy_bootstrap_95: BootstrapInterval;
+};
+
+export type DailyBiasResponse = {
+  symbol: string;
+  source_timeframe: "1h";
+  timezone: "UTC";
+  as_of: string;
+  dataset_version: string;
+  status: "model_pending" | "insufficient_history";
+  train_start: string | null;
+  train_end: string | null;
+  validation_start: string | null;
+  validation_end: string | null;
+  train_sample_count: number;
+  validation_sample_count: number;
+  calibration_start: string | null;
+  calibration_end: string | null;
+  calibration_sample_count: number;
+  evaluation_start: string | null;
+  evaluation_end: string | null;
+  evaluation_sample_count: number;
+  baselines: DailyBiasBaseline[];
+  prediction_probability_bullish: null;
+  model_status: "not_trained" | "artifact_unavailable";
+  label_definition: string;
+  feature_definition: string;
+  disclaimer: string;
+};
+
+export type BiasCheckComparison = {
+  session: string;
+  n: number;
+  target_hits: number;
+  invalidations: number;
+  ambiguous: number;
+  unresolved: number;
+  data_gaps: number;
+  target_rate: RateStatistic;
+  target_rate_bootstrap_95: BootstrapInterval;
+  median_bars_to_resolution: number | null;
+  median_adverse_excursion_atr: number | null;
+  definition: string;
+};
+
+export type BiasCheckResponse = {
+  symbol: string;
+  source_timeframe: "1h";
+  direction: "long" | "short";
+  entered_at: string;
+  entry_price: number;
+  atr_at_entry: number | null;
+  target_atr: number;
+  invalidation_atr: number;
+  horizon_bars: number;
+  target_price: number | null;
+  invalidation_price: number | null;
+  status:
+    | "target_hit"
+    | "invalidation_hit"
+    | "ambiguous_same_bar"
+    | "unresolved"
+    | "in_progress"
+    | "data_gap"
+    | "insufficient_history";
+  resolved_at: string | null;
+  bars_observed: number;
+  favorable_excursion_atr: number | null;
+  adverse_excursion_atr: number | null;
+  comparison: BiasCheckComparison;
+  dataset_version: string;
+  as_of: string;
+  note: string;
+  disclaimer: string;
+};
+
+export type BiasCheckHistoryRecord = {
+  schema_version: 1;
+  kind: "bias_check";
+  saved_at: string;
+  response: BiasCheckResponse;
 };
 
 export type PivotPoint = {
@@ -232,7 +607,8 @@ export type AccountDataCategory =
   | "layouts"
   | "watchlists"
   | "notes"
-  | "reading_history";
+  | "reading_history"
+  | "indicator_sets";
 
 export type AccountDataItem<T = Record<string, unknown>> = {
   item_id: string;

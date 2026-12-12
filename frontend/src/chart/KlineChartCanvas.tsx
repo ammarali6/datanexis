@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   dispose,
   init,
@@ -17,11 +17,20 @@ import type {
   Timeframe,
   Zone,
 } from "../api/types";
-import type {
-  ActiveDrawingTool,
-  DrawingPoint,
-  DrawingRecord,
-  DrawingToolName,
+import {
+  computePositionGeometry,
+  formatAnchorPrice,
+  formatRewardToRisk,
+  formatSignedDelta,
+  type PositionDirection,
+  type PositionDrawingToolName,
+} from "../drawings/geometry";
+import {
+  type ActiveDrawingTool,
+  DRAWING_TOOLS,
+  type DrawingPoint,
+  type DrawingRecord,
+  type DrawingToolName,
 } from "../drawings/types";
 import { getIndicatorAdapter } from "../indicators/registry";
 import type { ActiveIndicatorConfig } from "../indicators/types";
@@ -30,7 +39,19 @@ import {
   type CanvasThemeDescriptor,
   resolveCandleColors,
 } from "../themes/types";
+import {
+  type BackendIndicatorLookup,
+  buildBackendIndicatorLookup,
+  resolveBackendIndicatorCalc,
+} from "./indicatorLookup";
 import type { LiveCandleUpdate } from "./binanceLive";
+import {
+  CANDLE_Y_AXIS_GAP,
+  CHART_BAR_SPACE_LIMIT,
+  clampZoomStep,
+  computeFitAllViewport,
+  computeRecentViewport,
+} from "./viewport";
 
 let customPrimitivesRegistered = false;
 
@@ -186,6 +207,288 @@ function ensureCustomPrimitivesRegistered(): void {
     },
   });
 
+  const registerPositionAnnotationOverlay = (
+    name: PositionDrawingToolName,
+    direction: PositionDirection,
+  ) => {
+    const dirLabel = direction === "long" ? "LONG" : "SHORT";
+    const accentColor = direction === "long" ? "#22c55e" : "#ef4444";
+
+    registerOverlay({
+      name,
+      totalStep: 4,
+      needDefaultPointFigure: true,
+      needDefaultXAxisFigure: true,
+      needDefaultYAxisFigure: true,
+      createPointFigures: ({ coordinates, overlay }) => {
+        if (coordinates.length === 0) return [];
+        const pts = overlay.points ?? [];
+        const pEntry = Number(pts[0]?.value);
+        const pStop = Number(pts[1]?.value);
+        const pTarget = Number(pts[2]?.value);
+
+        if (coordinates.length === 1) {
+          const c0 = coordinates[0];
+          const entryText = Number.isFinite(pEntry)
+            ? `${dirLabel} ENTRY ${formatAnchorPrice(pEntry)}`
+            : `${dirLabel} ENTRY`;
+          return [
+            {
+              type: "line",
+              attrs: {
+                coordinates: [
+                  { x: c0.x, y: c0.y },
+                  { x: c0.x + 96, y: c0.y },
+                ],
+              },
+              styles: { style: "solid", color: accentColor, size: 2 },
+            },
+            {
+              type: "text",
+              attrs: { x: c0.x + 4, y: Math.max(18, c0.y - 8), text: entryText },
+              styles: {
+                color: "#f8fafc",
+                backgroundColor: "rgba(15, 23, 42, 0.9)",
+                borderColor: accentColor,
+                borderSize: 1,
+                borderRadius: 4,
+                paddingLeft: 5,
+                paddingRight: 5,
+                paddingTop: 2,
+                paddingBottom: 2,
+                size: 11,
+              },
+            },
+          ];
+        }
+
+        if (coordinates.length === 2) {
+          const xMin = Math.min(coordinates[0].x, coordinates[1].x);
+          const boxWidth = Math.max(96, Math.abs(coordinates[1].x - coordinates[0].x));
+          const yEntry = coordinates[0].y;
+          const yStop = coordinates[1].y;
+          const stopDelta =
+            Number.isFinite(pEntry) && Number.isFinite(pStop)
+              ? pStop - pEntry
+              : null;
+          const stopText =
+            Number.isFinite(pStop) && stopDelta !== null
+              ? `STOP ${formatAnchorPrice(pStop)} (${formatSignedDelta(stopDelta)})`
+              : "STOP";
+          return [
+            {
+              type: "rect",
+              attrs: {
+                x: xMin,
+                y: Math.min(yEntry, yStop),
+                width: boxWidth,
+                height: Math.max(1, Math.abs(yStop - yEntry)),
+              },
+              styles: {
+                style: "stroke_fill",
+                color: "rgba(239, 68, 68, 0.14)",
+                borderColor: "#ef4444",
+                borderSize: 1,
+                borderStyle: "dashed",
+              },
+            },
+            {
+              type: "line",
+              attrs: {
+                coordinates: [
+                  { x: xMin, y: yEntry },
+                  { x: xMin + boxWidth, y: yEntry },
+                ],
+              },
+              styles: { style: "solid", color: "#e2e8f0", size: 2 },
+            },
+            {
+              type: "text",
+              attrs: { x: xMin + 4, y: yStop, text: stopText },
+              styles: {
+                color: "#fecaca",
+                backgroundColor: "rgba(15, 23, 42, 0.9)",
+                borderColor: "#ef4444",
+                borderSize: 1,
+                borderRadius: 4,
+                paddingLeft: 5,
+                paddingRight: 5,
+                paddingTop: 2,
+                paddingBottom: 2,
+                size: 10,
+              },
+            },
+          ];
+        }
+
+        const xMin = Math.min(
+          coordinates[0].x,
+          coordinates[1].x,
+          coordinates[2].x,
+        );
+        const xMax = Math.max(
+          coordinates[0].x,
+          coordinates[1].x,
+          coordinates[2].x,
+        );
+        const boxWidth = Math.max(110, xMax - xMin);
+        const xRight = xMin + boxWidth;
+        const yEntry = coordinates[0].y;
+        const yStop = coordinates[1].y;
+        const yTarget = coordinates[2].y;
+        const topY = Math.max(18, Math.min(yEntry, yStop, yTarget) - 10);
+
+        const geometry = computePositionGeometry(
+          direction,
+          pEntry,
+          pStop,
+          pTarget,
+        );
+
+        const headerText = geometry
+          ? `${dirLabel} · R:R ${formatRewardToRisk(geometry.rewardToRiskRatio)}${
+              geometry.isValidGeometry ? "" : " (check anchors)"
+            }`
+          : `${dirLabel} · R:R N/A`;
+
+        const targetText =
+          geometry && geometry.targetDistancePct !== null
+            ? `TARGET ${formatAnchorPrice(geometry.target)} (${formatSignedDelta(
+                geometry.target - geometry.entry,
+              )} / ${geometry.targetDistancePct >= 0 ? "+" : ""}${geometry.targetDistancePct.toFixed(2)}%)`
+            : "TARGET";
+
+        const entryText = geometry
+          ? `ENTRY ${formatAnchorPrice(geometry.entry)}`
+          : "ENTRY";
+
+        const stopText =
+          geometry && geometry.stopDistancePct !== null
+            ? `STOP ${formatAnchorPrice(geometry.stop)} (${formatSignedDelta(
+                geometry.stop - geometry.entry,
+              )} / ${geometry.stopDistancePct >= 0 ? "-" : "+"}${Math.abs(geometry.stopDistancePct).toFixed(2)}%)`
+            : "STOP";
+
+        return [
+          {
+            type: "rect",
+            attrs: {
+              x: xMin,
+              y: Math.min(yEntry, yTarget),
+              width: boxWidth,
+              height: Math.max(1, Math.abs(yTarget - yEntry)),
+            },
+            styles: {
+              style: "stroke_fill",
+              color: "rgba(34, 197, 94, 0.14)",
+              borderColor: "#22c55e",
+              borderSize: 1,
+              borderStyle: "solid",
+            },
+          },
+          {
+            type: "rect",
+            attrs: {
+              x: xMin,
+              y: Math.min(yEntry, yStop),
+              width: boxWidth,
+              height: Math.max(1, Math.abs(yStop - yEntry)),
+            },
+            styles: {
+              style: "stroke_fill",
+              color: "rgba(239, 68, 68, 0.14)",
+              borderColor: "#ef4444",
+              borderSize: 1,
+              borderStyle: "dashed",
+            },
+          },
+          {
+            type: "line",
+            attrs: {
+              coordinates: [
+                { x: xMin, y: yEntry },
+                { x: xRight, y: yEntry },
+              ],
+            },
+            styles: { style: "solid", color: accentColor, size: 2 },
+          },
+          {
+            type: "text",
+            attrs: {
+              x: xMin + boxWidth / 2,
+              y: topY,
+              text: headerText,
+              align: "center",
+            },
+            styles: {
+              color: "#f8fafc",
+              backgroundColor: "rgba(15, 23, 42, 0.92)",
+              borderColor: accentColor,
+              borderSize: 1,
+              borderRadius: 4,
+              paddingLeft: 6,
+              paddingRight: 6,
+              paddingTop: 3,
+              paddingBottom: 3,
+              size: 11,
+            },
+          },
+          {
+            type: "text",
+            attrs: { x: xMin + 6, y: yTarget, text: targetText },
+            styles: {
+              color: "#bbf7d0",
+              backgroundColor: "rgba(15, 23, 42, 0.88)",
+              borderColor: "#22c55e",
+              borderSize: 1,
+              borderRadius: 4,
+              paddingLeft: 5,
+              paddingRight: 5,
+              paddingTop: 2,
+              paddingBottom: 2,
+              size: 10,
+            },
+          },
+          {
+            type: "text",
+            attrs: { x: xMin + 6, y: yEntry, text: entryText },
+            styles: {
+              color: "#f8fafc",
+              backgroundColor: "rgba(15, 23, 42, 0.88)",
+              borderColor: "#94a3b8",
+              borderSize: 1,
+              borderRadius: 4,
+              paddingLeft: 5,
+              paddingRight: 5,
+              paddingTop: 2,
+              paddingBottom: 2,
+              size: 10,
+            },
+          },
+          {
+            type: "text",
+            attrs: { x: xMin + 6, y: yStop, text: stopText },
+            styles: {
+              color: "#fecaca",
+              backgroundColor: "rgba(15, 23, 42, 0.88)",
+              borderColor: "#ef4444",
+              borderSize: 1,
+              borderRadius: 4,
+              paddingLeft: 5,
+              paddingRight: 5,
+              paddingTop: 2,
+              paddingBottom: 2,
+              size: 10,
+            },
+          },
+        ];
+      },
+    });
+  };
+
+  registerPositionAnnotationOverlay("dnLongPosition", "long");
+  registerPositionAnnotationOverlay("dnShortPosition", "short");
+
   registerOverlay({
     name: "dnZoneBand",
     totalStep: 3,
@@ -234,19 +537,14 @@ function ensureCustomPrimitivesRegistered(): void {
   registerIndicator<
     Record<string, number | null>,
     unknown,
-    Map<number, Record<string, number | null>> | undefined
+    BackendIndicatorLookup | undefined
   >({
     name: BACKEND_SERIES_INDICATOR,
     shortName: "Indicator",
     series: "normal",
     precision: 2,
-    calc: (dataList, indicator) => {
-      const lookup = indicator.extendData;
-      if (!(lookup instanceof Map)) {
-        return dataList.map(() => ({}));
-      }
-      return dataList.map((bar) => lookup.get(bar.timestamp) ?? {});
-    },
+    calc: (dataList, indicator) =>
+      resolveBackendIndicatorCalc(dataList, indicator.extendData),
     shouldUpdate: (prev, current) => ({
       calc:
         prev.extendData !== current.extendData ||
@@ -284,6 +582,7 @@ type KlineChartCanvasProps = {
   activeIndicators: ActiveIndicatorConfig[];
   indicatorSeries: IndicatorSeriesResponse | null;
   activeTool: ActiveDrawingTool;
+  onCancelDrawingTool?: () => void;
   magnet: boolean;
   drawings: DrawingRecord[];
   onDrawingCreated: (drawing: DrawingRecord) => void;
@@ -363,6 +662,7 @@ export function KlineChartCanvas({
   activeIndicators,
   indicatorSeries,
   activeTool,
+  onCancelDrawingTool,
   magnet,
   drawings,
   onDrawingCreated,
@@ -395,6 +695,7 @@ export function KlineChartCanvas({
   };
 
   const [hovered, setHovered] = useState<OhlcvHoverSnapshot | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const klineBars = useMemo<KLineData[]>(
     () =>
@@ -415,6 +716,42 @@ export function KlineChartCanvas({
     [klineBars],
   );
 
+  const applyViewport = useCallback((mode: "recent" | "all") => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const totalBars = candlesRef.current.length;
+    if (totalBars === 0) return;
+
+    const mainWidth =
+      chart.getSize("candle_pane", "main")?.width ??
+      containerRef.current?.clientWidth ??
+      720;
+
+    const next =
+      mode === "all"
+        ? computeFitAllViewport(mainWidth, totalBars)
+        : computeRecentViewport(mainWidth, totalBars);
+
+    chart.setBarSpace(next.barSpace);
+    chart.setOffsetRightDistance(next.rightOffsetPx);
+    chart.scrollToRealTime(0);
+    chart.overrideYAxis({
+      paneId: "candle_pane",
+      scrollZoomEnabled: true,
+      gap: CANDLE_Y_AXIS_GAP,
+    });
+  }, []);
+
+  const handleZoomStep = useCallback((factor: number) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const current = chart.getBarSpace().bar;
+    const next = clampZoomStep(current, factor);
+    if (current <= 0 || next === current) return;
+    const mainWidth = chart.getSize("candle_pane", "main")?.width ?? 720;
+    chart.zoomAtCoordinate(next / current, { x: mainWidth / 2, y: 0 });
+  }, []);
+
   // Initialize chart instance once
   useEffect(() => {
     const el = containerRef.current;
@@ -425,12 +762,27 @@ export function KlineChartCanvas({
     const chart = init(el, {
       timezone: "UTC",
       locale: "en-US",
-      zoomAnchor: "cursor",
+      zoomAnchor: { main: "cursor", xAxis: "cursor" },
+      layout: {
+        barSpaceLimit: CHART_BAR_SPACE_LIMIT,
+        pane: {
+          height: 84,
+          minHeight: 56,
+          dragEnabled: true,
+        },
+        yAxis: {
+          position: "right",
+          scrollZoomEnabled: true,
+          gap: CANDLE_Y_AXIS_GAP,
+        },
+      },
     });
     if (!chart) return;
     chartRef.current = chart;
 
     chart.setTimezone("UTC");
+    chart.setScrollEnabled(true);
+    chart.setZoomEnabled(true);
 
     chart.setDataLoader({
       getBars: ({ type, callback }) => {
@@ -586,7 +938,18 @@ export function KlineChartCanvas({
     chart.setPeriod(PERIOD_MAP[timeframe]);
     chart.resetData();
     chart.removeOverlay({ groupId: "dn-live-marker" });
-  }, [symbol, timeframe, klineBars]);
+
+    let cancelled = false;
+    const rafId = window.requestAnimationFrame(() => {
+      if (!cancelled) {
+        applyViewport("recent");
+      }
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [symbol, timeframe, klineBars, applyViewport]);
 
   // Synchronize backend-computed indicator series onto overlay or sub-panes
   useEffect(() => {
@@ -611,20 +974,7 @@ export function KlineChartCanvas({
       if (!seriesItem || seriesItem.outputs.length === 0) continue;
 
       const adapter = getIndicatorAdapter(config.id);
-      const lookup = new Map<number, Record<string, number | null>>();
-
-      for (const output of seriesItem.outputs) {
-        for (const pt of output.points) {
-          const ts = Date.parse(pt.timestamp);
-          if (Number.isNaN(ts)) continue;
-          let row = lookup.get(ts);
-          if (!row) {
-            row = {};
-            lookup.set(ts, row);
-          }
-          row[output.output_id] = pt.value;
-        }
-      }
+      const lookup = buildBackendIndicatorLookup(seriesItem);
 
       const figures: IndicatorFigure<unknown>[] = seriesItem.outputs.map(
         (output) => {
@@ -662,7 +1012,7 @@ export function KlineChartCanvas({
           ? "candle_pane"
           : `dnx-pane-${config.instance_id}`;
 
-      chart.createIndicator(
+      const createdId = chart.createIndicator(
         {
           id: config.instance_id,
           name: BACKEND_SERIES_INDICATOR,
@@ -679,6 +1029,14 @@ export function KlineChartCanvas({
         },
         config.placement === "overlay",
       );
+      if (createdId && config.placement === "pane") {
+        chart.setPaneOptions({
+          id: paneId,
+          height: 84,
+          minHeight: 56,
+          dragEnabled: true,
+        });
+      }
     }
   }, [activeIndicators, indicatorSeries, klineBars]);
 
@@ -728,6 +1086,48 @@ export function KlineChartCanvas({
     }
   }, [drawings, timeframe, klineBars]);
 
+  // Isolate pan vs drawing tool gestures; keep cursor-anchored wheel zoom active
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.setScrollEnabled(activeTool === "cursor");
+    chart.setZoomEnabled(true);
+  }, [activeTool]);
+
+  // Manage fullscreen body lock, Escape handling, and canvas resize
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (chart) {
+      const rafId = window.requestAnimationFrame(() => {
+        chart.resize();
+      });
+      if (!isFullscreen) {
+        return () => window.cancelAnimationFrame(rafId);
+      }
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        document.body.style.overflow = prevOverflow;
+      };
+    }
+    return undefined;
+  }, [isFullscreen]);
+
+  useEffect(() => {
+    if (!isFullscreen && activeTool === "cursor") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (activeTool !== "cursor" && onCancelDrawingTool) {
+        onCancelDrawingTool();
+      } else if (isFullscreen) {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isFullscreen, activeTool, onCancelDrawingTool]);
+
   // Start interactive drawing placement when activeTool !== "cursor"
   useEffect(() => {
     const chart = chartRef.current;
@@ -744,7 +1144,12 @@ export function KlineChartCanvas({
 
     const draftId = `dnx-${crypto.randomUUID()}`;
     const toolName: DrawingToolName = activeTool;
-    const defaultColor = "#3b82f6";
+    const defaultColor =
+      toolName === "dnLongPosition"
+        ? "#22c55e"
+        : toolName === "dnShortPosition"
+          ? "#ef4444"
+          : "#3b82f6";
     const defaultText = toolName === "simpleAnnotation" ? "Note" : undefined;
 
     inProgressOverlayIdRef.current = draftId;
@@ -874,9 +1279,16 @@ export function KlineChartCanvas({
   }, [candles, lastClosedTimestamp, liveActive, liveBar]);
 
   const activeHud = hovered ?? fallbackLatest;
+  const activeToolMeta =
+    activeTool !== "cursor"
+      ? DRAWING_TOOLS.find((t) => t.id === activeTool) ?? null
+      : null;
 
   return (
-    <div className="chart-stage">
+    <div
+      className={`chart-stage${isFullscreen ? " is-fullscreen" : ""}`}
+      data-fullscreen={isFullscreen ? "true" : "false"}
+    >
       <div className="chart-hud" aria-label="OHLCV readout">
         <div className="chart-hud-values">
           <span className="hud-symbol">
@@ -903,7 +1315,8 @@ export function KlineChartCanvas({
             type="button"
             className="mini-btn"
             aria-label="Zoom in chart"
-            onClick={() => chartRef.current?.zoomAtCoordinate(1.15)}
+            title="Zoom in"
+            onClick={() => handleZoomStep(1.25)}
           >
             +
           </button>
@@ -911,32 +1324,83 @@ export function KlineChartCanvas({
             type="button"
             className="mini-btn"
             aria-label="Zoom out chart"
-            onClick={() => chartRef.current?.zoomAtCoordinate(0.85)}
+            title="Zoom out"
+            onClick={() => handleZoomStep(0.8)}
           >
             −
           </button>
           <button
             type="button"
             className="mini-btn"
-            onClick={() => chartRef.current?.scrollToRealTime(150)}
+            aria-label="Fit recent 100 bars"
+            title="Fit ~100 most recent bars and auto-scale price axis"
+            onClick={() => applyViewport("recent")}
           >
-            Reset view
+            Fit recent
+          </button>
+          <button
+            type="button"
+            className="mini-btn"
+            aria-label="Fit all loaded bars"
+            title="Fit all loaded closed bars in view"
+            onClick={() => applyViewport("all")}
+          >
+            Fit all
+          </button>
+          <button
+            type="button"
+            className="mini-btn"
+            aria-label="Reset view to latest bar"
+            title="Scroll to latest closed bar and auto-fit price scale"
+            onClick={() => applyViewport("recent")}
+          >
+            Reset latest
+          </button>
+          <button
+            type="button"
+            className={`mini-btn${isFullscreen ? " primary-btn" : ""}`}
+            aria-pressed={isFullscreen}
+            aria-label={isFullscreen ? "Exit fullscreen chart" : "Expand chart to fullscreen"}
+            onClick={() => setIsFullscreen((v) => !v)}
+          >
+            {isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen"}
           </button>
         </div>
       </div>
 
+      {activeToolMeta && (
+        <div className="active-tool-banner" role="status">
+          <span>
+            <strong>Drawing tool active: {activeToolMeta.label}</strong> ·{" "}
+            {activeToolMeta.hint} (drag-pan paused while placing points)
+          </span>
+          {onCancelDrawingTool && (
+            <button
+              type="button"
+              className="mini-btn"
+              onClick={onCancelDrawingTool}
+            >
+              Cancel tool (Esc)
+            </button>
+          )}
+        </div>
+      )}
+
       <div
         ref={containerRef}
-        className="kline-canvas"
+        className={`kline-canvas ${activeTool === "cursor" ? "is-pan-mode" : "is-drawing-mode"}`}
         style={
-          canvasHeightPx ? { height: `${canvasHeightPx}px` } : undefined
+          !isFullscreen && canvasHeightPx
+            ? { height: `${canvasHeightPx}px` }
+            : undefined
         }
         role="img"
         aria-label={`${symbol} ${timeframe} candlestick chart as of ${asOfUtc} UTC`}
       />
 
       <p className="chart-boundary-note">
-        {candlePreset.directionCue} · Closed historical bars come from the
+        {candlePreset.directionCue} · Drag chart to pan · Scroll to zoom at
+        cursor · Drag price axis to scale · Closed historical bars come from the
         DATANEXIS backend (`GET /candles`, as-of {asOfUtc} UTC). Optional
         Binance Spot live updates are display-only.
       </p>

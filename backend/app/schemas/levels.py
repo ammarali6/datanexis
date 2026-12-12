@@ -110,3 +110,36 @@ class VolumeProfilePayload(BaseModel):
     low_volume_nodes: list[VolumeProfileLevel]
     bins: list[VolumeProfileBin]
     disclaimer: str = EDUCATIONAL_DISCLAIMER
+
+
+class ProfileReactionScore(BaseModel):
+    label: Literal["POC", "VAH", "VAL"]
+    eligible_snapshot_count: int
+    no_touch_count: int
+    touch_count: int
+    sample_count: int
+    positive_count: int
+    negative_count: int
+    unresolved_count: int
+    positive_rate: float | None
+    ci_low: float | None
+    ci_high: float | None
+    status: Literal["ok", "insufficient_evidence"]
+
+
+class ProfileReactionsPayload(BaseModel):
+    symbol: str
+    timeframe: Literal["4h", "1d"]
+    as_of: datetime
+    dataset_version: str
+    lookback_days: int
+    snapshot_interval_days: int
+    first_snapshot_at: datetime | None
+    last_snapshot_at: datetime | None
+    candidate_snapshot_count: int
+    eligible_snapshot_count: int
+    excluded_incomplete_profile_count: int
+    excluded_incomplete_outcome_count: int
+    scores: list[ProfileReactionScore]
+    status: Literal["ok", "insufficient_evidence"]
+    disclaimer: str = EDUCATIONAL_DISCLAIMER

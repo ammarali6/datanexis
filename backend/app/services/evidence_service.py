@@ -1,6 +1,5 @@
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -21,6 +20,7 @@ from app.schemas.evidence import (
     ZonePayload,
 )
 from app.schemas.ohlcv import timeframe_to_timedelta
+from app.services.history import load_analysis_candles, load_analysis_features
 from app.services.analogs.retrieval import find_analogs
 from app.services.analogs.uncertainty import summarize
 from app.services.features.zones import zones_at
@@ -40,43 +40,6 @@ def validate_market(symbol: str, timeframe: str, settings: Settings) -> None:
         raise ValueError(f"Unknown timeframe: {timeframe}")
 
 
-def _load_partitions(
-    directory: Path,
-    symbol: str,
-    timeframe: str,
-) -> pd.DataFrame:
-    partition = directory / symbol.replace("/", "") / timeframe
-    paths = sorted(partition.glob("*.parquet"))
-    if not paths:
-        raise FileNotFoundError(
-            f"No {timeframe} data found for {symbol} in {partition}."
-        )
-    return (
-        pd.concat([pd.read_parquet(path) for path in paths], ignore_index=True)
-        .sort_values("timestamp")
-        .drop_duplicates("timestamp", keep="last")
-        .reset_index(drop=True)
-    )
-
-
-def closed_rows(
-    frame: pd.DataFrame,
-    timeframe: str,
-    t: datetime | str | pd.Timestamp | None = None,
-) -> tuple[pd.DataFrame, pd.Timestamp]:
-    now = pd.Timestamp.now(tz="UTC")
-    cutoff = now if t is None else _utc_timestamp(t)
-    if cutoff > now:
-        raise ValueError("The requested time is in the future.")
-
-    timestamps = pd.to_datetime(frame["timestamp"], utc=True)
-    close_times = timestamps + pd.Timedelta(timeframe_to_timedelta(timeframe))
-    closed = frame.loc[close_times.le(cutoff)].copy().reset_index(drop=True)
-    if closed.empty:
-        raise FileNotFoundError("No closed candle is available at the requested time.")
-    return closed, cutoff
-
-
 def load_closed_candles(
     symbol: str,
     timeframe: str,
@@ -84,9 +47,10 @@ def load_closed_candles(
     settings: Settings | None = None,
 ) -> tuple[pd.DataFrame, pd.Timestamp]:
     settings = settings or get_settings()
-    validate_market(symbol, timeframe, settings)
-    frame = _load_partitions(settings.paths.cleaned, symbol, timeframe)
-    return closed_rows(frame, timeframe, t)
+    frame, effective_as_of, _ = load_analysis_candles(
+        symbol, timeframe, t, settings
+    )
+    return frame, effective_as_of
 
 
 def load_closed_features(
@@ -96,9 +60,10 @@ def load_closed_features(
     settings: Settings | None = None,
 ) -> tuple[pd.DataFrame, pd.Timestamp]:
     settings = settings or get_settings()
-    validate_market(symbol, timeframe, settings)
-    frame = _load_partitions(settings.paths.derived, symbol, timeframe)
-    return closed_rows(frame, timeframe, t)
+    frame, effective_as_of, _ = load_analysis_features(
+        symbol, timeframe, t, settings
+    )
+    return frame, effective_as_of
 
 
 def _nullable_float(value: Any) -> float | None:
@@ -130,7 +95,7 @@ def build_evidence(
     settings: Settings | None = None,
 ) -> EvidencePayload:
     settings = settings or get_settings()
-    frame, _ = load_closed_features(symbol, timeframe, t, settings)
+    frame, _, _ = load_analysis_features(symbol, timeframe, t, settings)
     row = frame.iloc[-1]
     candle_duration = pd.Timedelta(timeframe_to_timedelta(timeframe))
     as_of = _utc_timestamp(row["timestamp"]) + candle_duration

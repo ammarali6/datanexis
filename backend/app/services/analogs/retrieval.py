@@ -170,7 +170,10 @@ def find_analogs(
         raise ValueError(
             f"Analogs are available only on {settings.primary_timeframe}."
         )
-    features = load_feature_data(symbol, timeframe, settings)
+    target_as_of = _utc_timestamp(t) + pd.Timedelta(
+        timeframe_to_timedelta(timeframe)
+    )
+    features = load_feature_data(symbol, timeframe, settings, as_of=target_as_of)
     return find_analogs_in_data(
         features,
         t,

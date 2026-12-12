@@ -1,75 +1,45 @@
 # Prompt for Google Antigravity
 
+Paste the block below into the existing DATANEXIS Antigravity project. The final product name is pending; keep `DATANEXIS` as a replaceable placeholder.
+
 ```text
-You are implementing the DATANEXIS frontend redesign. Start in PLAN MODE.
+You are continuing the existing DATANEXIS frontend in this repository. Implement a public-facing user experience redesign based on the current source and the owner's visual direction: accessible black-and-white neumorphism, inspired by a softly elevated dashboard reference. Do not copy the reference product's brand, text, or exact layout. The owner will provide the final product name later.
 
-## First actions
+## Start safely
 
-1. Inspect the repository state, current branch, `frontend/`, `docs/frontend/FRONTEND_SPEC.md`, `docs/frontend/API_CONTRACT.md`, `docs/frontend/BACKEND_TASKS.md`, `.agent/rules/datanexis-frontend.md`, and `.agent/workflows/verify-ui.md`.
-2. Do not edit files in plan mode. Return a short implementation plan with architecture, risks, dependencies, phase acceptance checks, and backend blockers.
-3. Wait for plan approval before implementation. Preserve all user changes and unrelated report files.
-4. After approval, use the active `release/v0.50` branch if it is available and safe. Inspect `git status`; preserve all user changes, never use `git add -A`, and do not stage unrelated files. Do not reset, discard, amend, force-push, or switch branches if that risks untracked or modified files.
+1. Inspect `git status`, current branch, `frontend/`, `docs/frontend/FRONTEND_SPEC.md`, `docs/frontend/API_CONTRACT.md`, `docs/frontend/BACKEND_REQUESTS.md`, `.agent/rules/datanexis-frontend.md`, and `.agent/workflows/verify-ui.md`.
+2. Preserve all existing edits, untracked files, reports, and user work. Do not reset, discard, stage, commit, push, amend or switch branches. Never use `git add -A`.
+3. Read the latest public-access, auth, and design requirements in `FRONTEND_SPEC.md`; they supersede older dark-first/admin-created-account assumptions in the existing source and handoff.
+4. Work in `frontend/` only. Do not edit backend code, migrations, production environment files, credentials, datasets, model artifacts or locked evaluation data. Record any new backend needs in `BACKEND_REQUESTS.md`.
 
-## Product and scope
+## Product experience
 
-Continue the existing DATANEXIS frontend in `frontend/` using React, Vite and TypeScript. Inspect the current implementation before editing; do not replace the working scaffold or duplicate existing features. Keep the original DATANEXIS identity, dark-first chart workspace, accessible canvas/candle presets, and English UI. Do not build order entry, trade execution, buy/sell commands, or position sizing.
+- Build a welcoming access page shown before the protected dashboard. It should provide clear Sign up and Sign in paths, email verification and password recovery states, and a short plain-language description of DATANEXIS as an educational historical research dashboard.
+- After verified sign-in, take the user into a clean, useful dashboard with clear labels, sensible defaults and a simple navigation hierarchy. Keep admin, account management, API diagnostics, mock-data controls and developer tools out of normal user navigation; any admin area must be role-protected.
+- The user wants a monochrome black-and-white interface. Make light silver/porcelain the default and provide a charcoal/graphite theme. Use gentle raised/inset surfaces for cards, fields and controls, with restrained depth. Maintain WCAG-conscious text/control contrast, visible keyboard focus, clear borders where needed, reduced motion, and status cues that do not depend on color or shadow alone. Keep the DATANEXIS chart readable and preserve all existing chart/evidence functionality.
+- Use `DATANEXIS` as a temporary, easy-to-replace product name. Do not invent brand copy or capabilities.
 
-Deliver:
-- Historical Binance Spot candles from the existing FastAPI API and optional public Binance live kline candles for 5m, 15m, 1h, 4h and 1d.
-- Two adjacent chart tabs: the existing **Datanexis chart** and **Full TradingView chart**. Keep Datanexis selected by default. The TradingView tab uses the free Advanced Chart widget script `https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js`, with `BINANCE:BTCUSDT` / `BINANCE:ETHUSDT`, our `5m/15m/1h/4h/1d` mapped to `5/15/60/240/D`, and only the selected symbol, interval and light/dark theme passed to the widget. Keep TradingView branding, attribution and the side drawing toolbar visible, and show the exact label `TradingView chart for free exploration. Not part of the Datanexis evidence.` If the script cannot load, show an offline/unavailable fallback. Send no Datanexis data into the widget and read nothing from it into DATANEXIS.
-- Full drawing tools: trend line, ray, horizontal/vertical lines, channels, Fibonacci retracement, rectangle, text and measure; editing, hide/show, lock, undo/redo and per-user save.
-- Long/Short position drawings are recorded as missing in the audit and remain out of scope until the owner approves them. Do not add order behavior, sizing or advice; any later approval permits geometry-only annotations.
-- Backend-computed indicators managed by a registry/dialog: add, configure, hide, remove, overlay or sub-pane. Initial list: EMA 20/50, RSI 14, MACD, Bollinger Bands, ATR and Volume.
-- 3–4 canvas presets and 3–4 candle presets.
-- Login and per-user preferences, drawings, indicator sets and layouts.
-- Evidence dashboard, zones, analogs, replay, backend-only Explain, Model Lab and visible educational disclaimer.
-- Research panels backed by `/statistics/daily`, `/bias/daily`, `/bias/check`, `/levels/key`, `/levels/profile` and `/fractals`, including N/intervals, as-of/version, partial/missing-data states and historical-only labels.
-- Extensible one-file additions for widget, indicator adapter and theme.
+## Hosted public account boundary
 
-## Non-negotiable backend boundary
+- Supabase Auth/Postgres integration is present in the current source. Before changing it, inspect `frontend/src/auth/`, `frontend/src/lib/supabaseUserData.ts`, `backend/app/services/supabase_auth.py`, the SQL migration, and `docs/SUPABASE_SETUP.md`.
+- Live project configuration and dashboard setup are separate from source code. If configuration is missing, preserve the not-configured state; never use mocks to claim a real sign-up or saved server record.
+- The browser may receive only the Supabase URL and public publishable/legacy anon key. Never place service-role keys, database passwords, SMTP credentials or JWT signing secrets in client code, Vite variables, logs, screenshots, docs or commits.
+- Supabase Auth stores identity. Saved preferences, drawings, layouts, indicator sets, watchlist entries and notes use direct Supabase tables protected by RLS. FastAPI independently verifies asymmetric Supabase JWTs for protected research endpoints. The retired FastAPI account routes are not active.
+- Do not imply that email confirmation, recovery, saved-data persistence, export, account deletion or cross-user isolation has been verified until the live dashboard steps in `docs/SUPABASE_SETUP.md` are complete.
 
-Do not change backend Python, migrations, configuration or existing API behavior. The backend already provides health, symbols, candles, fixed feature rows, zones, analogs, evidence, deterministic `/explain`, model prediction/validation, authentication, account export/deletion and generic owner-scoped JSON storage. Read the API contract for exact paths, payloads, limits and auth requirements.
+## Preserve data and evidence rules
 
-Indicator registry, configurable indicator-series API, and selected-indicator explanation API are not implemented. The authenticated `indicator_sets` account-data category now uses the existing generic owner-scoped CRUD and export routes; its generic JSON payload is not validated against indicator definitions. When the UI needs unimplemented APIs, create/update `docs/frontend/BACKEND_REQUESTS.md` with the requirement, proposed contract, rationale and acceptance tests. Continue using explicit mocks for unimplemented paths until a separately approved backend implementation exists. Do not pretend a mock result came from the live backend.
+- FastAPI remains authoritative for candles, indicators, levels, evidence, statistics, explanations and model outputs. Do not calculate or fabricate analysis in the browser, silently fall back to mock values, or claim missing APIs exist.
+- Respect UTC/as-of metadata, closed candles, dataset versions, missing-data states, and the locked test cutoff. Never inspect the locked final test, start model training, or download data.
+- Binance live bars remain display-only; replay pauses them. TradingView remains an isolated exploration widget: send only selected symbol, mapped timeframe and display theme; never send DATANEXIS data or read TradingView state/output. Keep TradingView branding, attribution, its side toolbar, the exact boundary label, and the offline fallback.
+- Keep the educational disclaimer and historical-only language visible. Do not add orders, buy/sell commands, sizing, or personalized financial advice.
 
-Use `/candles` for stored closed-candle history and `/features` only for currently available precomputed features. Existing `GET /features` is not the new configurable indicator registry. Existing generic account categories include preferences, drawings, layouts, watchlists, notes, reading history and indicator_sets.
+## Implementation and review
 
-The configured 5m timeframe may have no local history. Treat API 404 as a real missing-data state; never fill it with fabricated values. Binance live candles are optional, display-only and never change evidence, model, zones, analogs or stored bars. Replay disables live updates. The TradingView widget is an isolated exploration surface: pass only symbol, interval and display theme; do not pass Datanexis payloads or consume widget output. Review TradingView's current widget terms before final release; `THIRD_PARTY_NOTICES.md` already records the embed. Do not train models or use the locked test set.
-
-## Architecture requirements
-
-- Strict typed API client; centralize auth refresh and explicit errors.
-- Keep server-derived data and front-end presentation separate.
-- Provide deterministic fixture-backed UI via explicit development-only mock mode with a persistent MOCK DATA badge. Never auto-fallback from API failures; disable mocks in production.
-- Keep time in UTC at API boundaries; label local replay input clearly.
-- Store settings with existing owner-scoped APIs where possible; record any missing API capability in `BACKEND_REQUESTS.md`.
-- Implement one-file discovery for widgets, indicator display adapters and themes. Do not scatter central registry edits or formulas across components.
-- Keep secrets/tokens out of fixtures, logs, source and commits.
-
-## Required implementation phases
-
-Inspect the existing source and work only on remaining approved gaps. Do not rebuild completed features. Finish and verify each approved phase before committing it:
-
-1. **Scaffold and mocks** — app shell, typed API client, routes, fixture scenarios, explicit mock banner, loading/empty/error states.
-2. Chart, live data and source tabs - preserve the current Datanexis chart; add/verify the adjacent Full TradingView chart tab and its strict display-only boundary.
-3. **Indicators** — registry-driven dialog and backend series integration; use fixtures and add backend requests where endpoints are absent.
-4. **Drawings** — every required drawing type, editing, styles, selection, undo/redo, validation and account persistence.
-5. **Themes** — 3–4 canvas and candle presets, preview/reset, accessibility checks and one-file theme extension.
-6. **Auth** — existing local API bootstrap/login/refresh/logout/admin user creation and isolated account settings.
-7. Evidence panels and replay - daily statistics, daily-bias baseline status, Bias Check, key levels/Fibonacci, volume profile, fractal paths, zones, analogs, market structure/data quality, UTC replay and live pause.
-8. **Explain and Model Lab** — backend-generated Explain only; validation-only metrics, prediction/evidence/feature drivers and honest unavailable states.
-9. **Customizable layout** — one-file widget modules, visibility/add/remove/order/resize and per-user layout save/restore.
-10. **Polish and tests** — responsive/accessibility pass, empty/error states, browser/network checks, docs/backend requests finalization.
-
-## Verification and commits
-
-- Use the browser agent after every phase using `.agent/workflows/verify-ui.md`. Record which checks used mocks versus live API. If browser agent is unavailable, report the limitation; do not claim browser verification.
-- Run `npm ci`, typecheck, lint if configured, and production build as applicable; run focused tests and the available backend suite using the documented command that excludes the spent locked final-evaluation file.
-- Before each phase commit, inspect `git diff`, `git status`, and ensure no `.env`, database, model/data artifacts, report files or secrets are staged.
-- Make one coherent commit per completed approved phase on `release/v0.50`, using the repository imperative commit style. Never amend commits or force-push.
-- Do not claim end-to-end live indicator success until the corresponding backend API exists. Keep outstanding backend tasks in `docs/frontend/BACKEND_REQUESTS.md`.
-- Verify the TradingView symbol/timeframe/theme mapping, attribution, side toolbar, exact boundary label and offline fallback. Before final release, review the current TradingView widget terms; keep that review as an explicit release gate.
-- At completion, report commits, tests, browser checks, backend blockers, known limitations and the exact local run command.
-
-Return the implementation plan in PLAN MODE and wait for the user's approval before editing.
+1. First give a short implementation plan tied to the actual current code. Then implement the redesign in the existing patterns without replacing already-working features.
+2. Make the layout responsive and accessible. Include sign-up/sign-in/recovery screens and their honest provider-configuration states, plus a user-first dashboard hierarchy and separated protected admin/developer affordances.
+3. Add or update focused frontend tests for the new flows and key accessibility states. Run the existing frontend typecheck, tests, and production build using repository scripts; do not run model training or backend suites as part of this UI task.
+4. Follow `.agent/workflows/verify-ui.md` for browser review if the Antigravity browser is available. If it is not, report that limitation and do not claim browser verification.
+5. Update the frontend spec or API/backend handoff if actual implementation reveals a mismatch. Do not stage or commit any work.
+6. Report changed files, checks, browser-review status, what works, what is blocked on hosted provider/backend setup, and the exact next configuration steps. Do not ask the owner for branding details now; they will send the final name later.
 ```

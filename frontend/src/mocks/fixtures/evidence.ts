@@ -46,13 +46,23 @@ export function buildSyntheticAnalogs(
   timeframe: Timeframe,
   asOf = MOCK_AS_OF_UTC,
 ): AnalogsResponse {
-  const nearest = [
-    "2026-09-14T11:00:00Z",
-    "2026-07-03T16:00:00Z",
-    "2026-04-21T08:00:00Z",
-    "2025-12-19T19:00:00Z",
-    "2025-08-11T04:00:00Z",
+  const parsedAsOf = Date.parse(asOf);
+  const baseMs = Number.isNaN(parsedAsOf)
+    ? Date.parse(MOCK_AS_OF_UTC)
+    : parsedAsOf;
+  const hourMs = 3600 * 1000;
+  const dayMs = 24 * hourMs;
+  const offsetHours = [
+    45 * 24 + 10,
+    92 * 24 + 5,
+    148 * 24 + 13,
+    210 * 24 + 2,
+    285 * 24 + 17,
   ];
+  const nearest = offsetHours.map((hrs) => {
+    const snapped = Math.floor((baseMs - hrs * hourMs) / hourMs) * hourMs;
+    return new Date(Math.min(snapped, baseMs - dayMs)).toISOString();
+  });
   return {
     symbol,
     timeframe,

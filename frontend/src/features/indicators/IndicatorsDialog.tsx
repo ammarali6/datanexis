@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { isDatanexisApiError } from "../../api/errors";
 import type { DataService } from "../../api/service";
 import type { IndicatorDefinition } from "../../api/types";
 import { StatePanel } from "../../components/StatePanel";
@@ -10,8 +9,9 @@ import {
 import {
   type ActiveIndicatorConfig,
   type IndicatorCategory,
+  MAX_INDICATOR_INSTANCES,
   buildDefaultParams,
-  validateIndicatorParams,
+  validateIndicatorSelections,
 } from "../../indicators/types";
 
 type IndicatorsDialogProps = {
@@ -19,6 +19,8 @@ type IndicatorsDialogProps = {
   onClose: () => void;
   service: DataService;
   activeIndicators: ActiveIndicatorConfig[];
+  signedIn: boolean;
+  saveStatus: string;
   onApply: (next: ActiveIndicatorConfig[]) => void;
 };
 
@@ -44,10 +46,13 @@ export function IndicatorsDialog({
   onClose,
   service,
   activeIndicators,
+  signedIn,
+  saveStatus,
   onApply,
 }: IndicatorsDialogProps) {
   const [registryLoading, setRegistryLoading] = useState(false);
   const [registryError, setRegistryError] = useState<unknown>(null);
+  const [registryRetrySeq, setRegistryRetrySeq] = useState(0);
   const [definitions, setDefinitions] = useState<IndicatorDefinition[]>([]);
 
   const [search, setSearch] = useState("");
@@ -83,7 +88,7 @@ export function IndicatorsDialog({
     return () => {
       active = false;
     };
-  }, [open, service, activeIndicators]);
+  }, [open, service, activeIndicators, registryRetrySeq]);
 
   useEffect(() => {
     if (!open) return;
@@ -118,31 +123,19 @@ export function IndicatorsDialog({
     });
   }, [definitions, search, category]);
 
-  const validationErrors = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const item of draft) {
-      const def = definitionById.get(item.id);
-      if (!def) {
-        if (definitions.length > 0) {
-          map.set(
-            item.instance_id,
-            `Unsupported indicator "${item.id}" (not in server registry).`,
-          );
-        }
-        continue;
-      }
-      const err = validateIndicatorParams(def, item.params);
-      if (err) map.set(item.instance_id, err);
-    }
-    return map;
-  }, [draft, definitionById, definitions.length]);
+  const { listError, itemErrors: validationErrors } = useMemo(
+    () => validateIndicatorSelections(definitions, draft),
+    [definitions, draft],
+  );
 
   if (!open) return null;
 
-  const hasValidationErrors = validationErrors.size > 0;
+  const hasValidationErrors = listError !== null || validationErrors.size > 0;
   const isRegistryUnavailable = registryError !== null;
+  const atMaxInstances = draft.length >= MAX_INDICATOR_INSTANCES;
 
   function handleAdd(def: IndicatorDefinition) {
+    if (draft.length >= MAX_INDICATOR_INSTANCES) return;
     const adapter = getIndicatorAdapter(def.id);
     const defaultPlacement =
       adapter?.defaultPlacement ?? def.outputs[0]?.placement ?? "overlay";
@@ -252,12 +245,7 @@ export function IndicatorsDialog({
             variant="error"
             title="Backend indicator registry unavailable"
             error={registryError}
-            message={
-              isDatanexisApiError(registryError) &&
-              registryError.kind === "not-implemented"
-                ? `${registryError.detail} Browser-side indicator formulas are disabled by specification; switch to explicit dev mock mode (VITE_USE_MOCKS=true) to test the registry UI until BR-1/BR-2 are built.`
-                : undefined
-            }
+            onRetry={() => setRegistryRetrySeq((n) => n + 1)}
           />
         )}
 
@@ -308,6 +296,12 @@ export function IndicatorsDialog({
                       <button
                         type="button"
                         className="mini-btn primary-btn"
+                        disabled={atMaxInstances}
+                        title={
+                          atMaxInstances
+                            ? `Maximum ${MAX_INDICATOR_INSTANCES} indicator instances reached`
+                            : undefined
+                        }
                         onClick={() => handleAdd(def)}
                       >
                         Add
@@ -325,7 +319,9 @@ export function IndicatorsDialog({
 
             <div className="indicators-added">
               <div className="panel-header">
-                <h3>Active set ({draft.length})</h3>
+                <h3>
+                  Active set ({draft.length}/{MAX_INDICATOR_INSTANCES})
+                </h3>
                 <button
                   type="button"
                   className="mini-btn"
@@ -334,6 +330,12 @@ export function IndicatorsDialog({
                   Reset defaults
                 </button>
               </div>
+
+              {listError && (
+                <p className="param-error" role="alert">
+                  {listError}
+                </p>
+              )}
 
               {draft.length === 0 && (
                 <p className="panel-meta">
@@ -490,9 +492,11 @@ export function IndicatorsDialog({
                 })}
               </ul>
               <p className="panel-meta">
-                Note: Per-user server saving of `indicator_sets` awaits backend
-                BR-4 (`docs/frontend/BACKEND_REQUESTS.md`).
+                {signedIn
+                  ? "Signed-in indicator sets save per symbol/timeframe to owner-scoped generic JSON storage (/account/data/indicator_sets/{item_id}) and are validated against the live registry when applied or queried."
+                  : "Signed out: indicator selections remain session-local and unsaved. Sign in to save per-user indicator sets."}
               </p>
+              {saveStatus && <p className="panel-meta">{saveStatus}</p>}
             </div>
           </div>
         )}

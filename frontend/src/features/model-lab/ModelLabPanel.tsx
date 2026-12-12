@@ -1,4 +1,5 @@
 import type {
+  DailyBiasResponse,
   ModelPrediction,
   ModelValidation,
   Timeframe,
@@ -23,6 +24,9 @@ type ModelLabPanelProps = {
   prediction: ModelPrediction | null;
   predictionLoading: boolean;
   predictionError: unknown;
+  dailyBias: DailyBiasResponse | null;
+  dailyBiasLoading: boolean;
+  dailyBiasError: unknown;
   onRetry: () => void;
 };
 
@@ -43,6 +47,9 @@ export function ModelLabPanel({
   prediction,
   predictionLoading,
   predictionError,
+  dailyBias,
+  dailyBiasLoading,
+  dailyBiasError,
   onRetry,
 }: ModelLabPanelProps) {
   return (
@@ -249,6 +256,118 @@ export function ModelLabPanel({
           )}
         </section>
       </div>
+
+      <section className="panel" aria-label="Daily bias validation baselines">
+        <div className="panel-header">
+          <h2>Daily Bias Research Status ({symbol} · 1h source)</h2>
+          <span className="panel-meta">
+            {dailyBias
+              ? `Dataset ${dailyBias.dataset_version} · As-of (UTC): ${dailyBias.as_of}`
+              : "GET /bias/daily"}
+          </span>
+        </div>
+
+        {dailyBiasLoading && (
+          <StatePanel
+            variant="loading"
+            title="Loading daily-bias baselines"
+            message="Fetching validation baselines and model retention status..."
+          />
+        )}
+
+        {!dailyBiasLoading && dailyBiasError !== null && (
+          <StatePanel
+            variant="error"
+            title="Daily-bias status unavailable"
+            error={dailyBiasError}
+            onRetry={onRetry}
+          />
+        )}
+
+        {!dailyBiasLoading && !dailyBiasError && dailyBias && (
+          <div className="evidence-panel-body">
+            <div className="metric-grid">
+              <div className="metric-card">
+                <span>Daily Bullish Probability</span>
+                <strong>Unavailable ({dailyBias.model_status})</strong>
+              </div>
+              <div className="metric-card">
+                <span>Status</span>
+                <strong>{dailyBias.status}</strong>
+              </div>
+              <div className="metric-card">
+                <span>Train / Val Days</span>
+                <strong>
+                  {dailyBias.train_sample_count} / {dailyBias.validation_sample_count}
+                </strong>
+              </div>
+              <div className="metric-card">
+                <span>Eval Split Days</span>
+                <strong>{dailyBias.evaluation_sample_count}</strong>
+              </div>
+            </div>
+
+            <div className="notice-banner" role="note">
+              No daily-bias model met the predeclared validation retention rule,
+              so <code>prediction_probability_bullish</code> is{" "}
+              <strong>unavailable</strong> (never rendered as 0% or a directional
+              prediction).
+            </div>
+
+            {dailyBias.baselines.length > 0 && (
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Baseline</th>
+                      <th>Train Bullish Rate</th>
+                      <th>Eval N</th>
+                      <th>Validation Accuracy</th>
+                      <th>95% Wilson CI</th>
+                      <th>95% Bootstrap CI</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dailyBias.baselines.map((b) => (
+                      <tr key={b.name}>
+                        <td>
+                          <strong>{b.name}</strong>
+                        </td>
+                        <td>
+                          {b.training_bullish_rate !== null
+                            ? `${(b.training_bullish_rate * 100).toFixed(2)}%`
+                            : "—"}
+                        </td>
+                        <td>{b.validation_accuracy.n}</td>
+                        <td>
+                          {b.validation_accuracy.status === "ok" &&
+                          b.validation_accuracy.rate !== null
+                            ? `${(b.validation_accuracy.rate * 100).toFixed(2)}% (${b.validation_accuracy.events}/${b.validation_accuracy.n})`
+                            : "Insufficient evidence (N < 30)"}
+                        </td>
+                        <td>
+                          {b.validation_accuracy.ci_low !== null &&
+                          b.validation_accuracy.ci_high !== null
+                            ? `[${(b.validation_accuracy.ci_low * 100).toFixed(1)}%, ${(b.validation_accuracy.ci_high * 100).toFixed(1)}%]`
+                            : "—"}
+                        </td>
+                        <td>
+                          {b.validation_accuracy_bootstrap_95.low !== null &&
+                          b.validation_accuracy_bootstrap_95.high !== null
+                            ? `[${(b.validation_accuracy_bootstrap_95.low * 100).toFixed(1)}%, ${(b.validation_accuracy_bootstrap_95.high * 100).toFixed(1)}%]`
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <p className="panel-meta">{dailyBias.disclaimer}</p>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

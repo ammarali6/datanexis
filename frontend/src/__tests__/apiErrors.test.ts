@@ -18,16 +18,28 @@ describe("API error classification and UTC helpers", () => {
     expect(err.kind).toBe("unsupported-market");
   });
 
-  it("classifies 404 on proposed indicator endpoints as not-implemented", () => {
-    expect(classifyHttpError(404, "Not Found", "/indicators").kind).toBe(
-      "not-implemented",
-    );
+  it("classifies 404 on indicator endpoints as missing-dataset or unsupported-market", () => {
     expect(
-      classifyHttpError(404, "Not Found", "/indicators/series").kind,
-    ).toBe("not-implemented");
+      classifyHttpError(
+        404,
+        "Local 5m candle history is missing",
+        "/indicators/series",
+      ).kind,
+    ).toBe("missing-dataset");
     expect(
-      classifyHttpError(404, "Not Found", "/explain/indicators").kind,
-    ).toBe("not-implemented");
+      classifyHttpError(
+        404,
+        "Unknown symbol: SOL/USDT",
+        "/explain/indicators",
+      ).kind,
+    ).toBe("unsupported-market");
+    expect(
+      classifyHttpError(
+        422,
+        'MACD "fast" must be smaller than "slow".',
+        "/indicators/series",
+      ).kind,
+    ).toBe("validation");
   });
 
   it("extracts string and Pydantic array error details", () => {

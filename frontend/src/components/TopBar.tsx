@@ -1,4 +1,12 @@
-import type { Timeframe, UserResponse } from "../api/types";
+import {
+  formatTimeframeBounds,
+  getTimeframeAvailability,
+} from "../api/availability";
+import type {
+  SymbolsAvailabilityResponse,
+  Timeframe,
+  UserResponse,
+} from "../api/types";
 import type { LiveFeedState } from "../chart/binanceLive";
 
 export type AppRoute = "dashboard" | "model-lab" | "account";
@@ -8,6 +16,7 @@ type TopBarProps = {
   onChangeRoute: (route: AppRoute) => void;
   symbols: string[];
   timeframes: Timeframe[];
+  symbolsAvailability: SymbolsAvailabilityResponse | null;
   symbol: string;
   timeframe: Timeframe;
   onChangeSymbol: (symbol: string) => void;
@@ -45,6 +54,7 @@ export function TopBar({
   onChangeRoute,
   symbols,
   timeframes,
+  symbolsAvailability,
   symbol,
   timeframe,
   onChangeSymbol,
@@ -144,17 +154,46 @@ export function TopBar({
         </label>
 
         <div className="timeframe-group" role="group" aria-label="Timeframe">
-          {timeframes.map((tf) => (
-            <button
-              key={tf}
-              type="button"
-              className={timeframe === tf ? "tf-btn active" : "tf-btn"}
-              aria-pressed={timeframe === tf}
-              onClick={() => onChangeTimeframe(tf)}
-            >
-              {tf}
-            </button>
-          ))}
+          {timeframes.map((tf) => {
+            const tfAvail = getTimeframeAvailability(
+              symbolsAvailability,
+              symbol,
+              tf,
+            );
+            const isMissingLocal = tfAvail !== null && !tfAvail.available;
+            const boundsTitle = tfAvail
+              ? tfAvail.available
+                ? `${tf}: installed closed history (${formatTimeframeBounds(tfAvail)} UTC)`
+                : `${tf}: configured only — no local closed history installed for ${symbol}`
+              : `${tf}`;
+            return (
+              <button
+                key={tf}
+                type="button"
+                className={`tf-btn${timeframe === tf ? " active" : ""}${
+                  isMissingLocal ? " is-unavailable" : ""
+                }`}
+                aria-pressed={timeframe === tf}
+                aria-label={
+                  isMissingLocal
+                    ? `${tf} (no local history installed)`
+                    : tf
+                }
+                data-available={
+                  tfAvail === null ? "unknown" : tfAvail.available ? "true" : "false"
+                }
+                title={boundsTitle}
+                onClick={() => onChangeTimeframe(tf)}
+              >
+                <span>{tf}</span>
+                {isMissingLocal && (
+                  <span className="tf-avail-tag" aria-hidden="true">
+                    N/A
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         <div className="live-control-group">
